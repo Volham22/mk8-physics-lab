@@ -1,0 +1,13 @@
+{
+  "id": "suyu-nro-smoke-v1",
+  "version": 1,
+  "synthetic": true,
+  "game": "MK8 Lab smoke guest",
+  "game_version": "1.0.0",
+  "game_build_id": "unknown",
+  "source": "smoke_guest.S",
+  "entry_relative": {
+    "marker": {"offset": 4096, "hex": "4d4b384c41422d53555955"},
+    "counter": {"offset": 8192, "size": 8, "byte_order": "little"}
+  }
+}

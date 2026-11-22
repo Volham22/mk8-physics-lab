@@ -1,6 +1,6 @@
 # MK8 Physics Lab
 
-A Linux workspace for collecting and comparing telemetry ahead of an independent Rust vehicle model. The current endpoint is a deterministic fake emulator backed by a packaged synthetic profile. Real emulator integration is untested.
+A Linux workspace for collecting and comparing telemetry ahead of an independent Rust vehicle model. It includes a deterministic fake endpoint and a read-only instrumentation bridge for a pinned Suyu Linux CLI build.
 
 | Component | Current scope |
 | --- | --- |
@@ -39,6 +39,10 @@ The baseline capture emits six samples. Each contains a measured fixture value o
 The comparator joins the union of frame IDs, counts unavailable values for each input, and computes mean absolute error only where both observations exist. Stream acknowledgements and end events account for frames absent from both inputs.
 
 See the [wire protocol](docs/protocol-v1.md), [message schema](schemas/protocol.v1.schema.json), [experiment schema](schemas/experiment.v1.schema.json), and [synthetic profile](mk8lab/profiles/synthetic-v1.json).
+
+## Run the Suyu bridge
+
+The Suyu guide records the pinned source, build commands, and original AArch64 smoke workload. Start there to build the instrumented emulator and verify it locally. [Suyu bridge guide](docs/suyu-bridge.md)
 
 ## Development checks
 

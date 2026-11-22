@@ -60,6 +60,14 @@
           "params": {"$ref": "#/$defs/readParams"}
         }},
         {"properties": {
+          "method": {"const": "memory.regions"},
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {"address": {"$ref": "#/$defs/address"}}
+          }
+        }},
+        {"properties": {
           "method": {"const": "telemetry.subscribe"},
           "params": {"$ref": "#/$defs/subscribeParams"}
         }}
@@ -76,6 +84,7 @@
           {"$ref": "#/$defs/systemInfo"},
           {"$ref": "#/$defs/gameStatus"},
           {"$ref": "#/$defs/memoryResult"},
+          {"$ref": "#/$defs/regionsResult"},
           {"$ref": "#/$defs/subscription"},
           {"$ref": "#/$defs/captureIdle"},
           {"$ref": "#/$defs/captureSummary"}
@@ -102,6 +111,7 @@
         "state": {"enum": ["running", "paused"]},
         "synthetic": {"type": "boolean"},
         "game": {"type": "string", "minLength": 1},
+        "program_id": {"$ref": "#/$defs/address"},
         "game_version": {"type": "string", "minLength": 1},
         "game_build_id": {"type": "string", "minLength": 1},
         "profile_id": {"type": "string", "minLength": 1},
@@ -116,6 +126,30 @@
       "properties": {
         "address": {"type": "string", "pattern": "^0x[0-9a-f]{16}$"},
         "data_hex": {"type": "string", "pattern": "^([0-9a-f]{2}){1,4096}$"}
+      }
+    },
+    "regionsResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry_address", "start", "end", "next_address", "regions"],
+      "properties": {
+        "entry_address": {"$ref": "#/$defs/address"},
+        "start": {"$ref": "#/$defs/address"},
+        "end": {"$ref": "#/$defs/address"},
+        "next_address": {"oneOf": [{"$ref": "#/$defs/address"}, {"type": "null"}]},
+        "regions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["address", "size", "kind"],
+            "properties": {
+              "address": {"$ref": "#/$defs/address"},
+              "size": {"type": "integer", "minimum": 1},
+              "kind": {"enum": ["ordinary", "debug", "gpu_cached"]}
+            }
+          }
+        }
       }
     },
     "subscription": {

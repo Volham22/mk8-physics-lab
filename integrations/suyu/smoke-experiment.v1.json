@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "suyu-smoke",
+  "profile": "suyu-nro-smoke-v1",
+  "frames": 12,
+  "channels": ["host_monotonic_ns", "guest_time_ns", "guest_ticks", "unavailable_signal"]
+}

@@ -20,12 +20,15 @@ The endpoint replies in v1 with `version_mismatch` when it can read the request 
 | `system.info` | `{}` | Endpoint implementation, build, capabilities, and optional settings. The fixture reports its configured drop indices. |
 | `game.status` | `{}` | Running state, synthetic flag, game and profile identifiers and versions, game build ID, and available channel names. |
 | `memory.read` | `address`, `size` | Canonical address and lowercase byte sequence in `data_hex`. |
+| `memory.regions` | Optional `address` | An endpoint-specific window of mapped guest pages. Advertised by endpoints that support mapping inspection. |
 | `telemetry.subscribe` | `frames`, `channels` | Acknowledgement with `first_frame` and `frames`, followed by ordered events. |
 | `capture.start` | `{}` | An active capture summary with its ID and zeroed counters. |
 | `capture.status` | `{}` | The active capture summary or `{"state":"idle"}`. |
 | `capture.stop` | `{}` | The summary with state `stopped` and final counters. |
 
 Addresses are unsigned 64-bit strings with a `0x` prefix and 1–16 hexadecimal digits. Sizes are integers in 1–4,096. A read requires every byte in the requested range to be mapped. Ill-formed or unmapped addresses return `invalid_address`. The fixture reads only the bytes declared in its synthetic profile.
+
+The Suyu endpoint returns `memory_unavailable` for debugger-tagged pages, GPU-cached pages, failed copies, and mappings that visibly change during a copy. It reports the loaded program ID as `program_id` in `game.status`. A `memory.regions` response gives the application `entry_address`, the scanned half-open interval `[start, end)`, a `next_address` cursor (null at the end of the address space), and contiguous mapped runs with `address`, byte `size`, and `kind` (`ordinary`, `debug`, or `gpu_cached`). With no address supplied, Suyu scans from the entry point. With an address, it rounds down to the containing page. A window includes up to 256 pages and can contain no mapped runs.
 
 ## Telemetry and captures
 
@@ -39,6 +42,8 @@ A subscription requests 1–10,000 source frames and a nonempty list of unique c
 ```
 
 Samples include a strictly increasing frame ID and source-relative nanosecond timestamp, both unsigned 64-bit integers. Each sample's `values` contains the requested channels. A finite number is an available reading, and `null` marks an unavailable channel for that frame. A dropped frame has no sample event. The terminal `telemetry.end` is required even if every frame drops. Its counts must sum to the acknowledged window size and match the number of received sample events.
+
+Suyu advertises `core_timing_periodic` in `system.info.settings.telemetry_source`. Here `frame` is the ordinal of a periodic core timing observation, and `time_ns` is elapsed Linux `CLOCK_MONOTONIC` time since the first observation. The advertised channels include `host_monotonic_ns` (absolute monotonic-clock timestamp), `guest_time_ns` (emulated clock nanoseconds), and `guest_ticks` (emulated CNTPCT). A slow reader can lose sample events when its window falls behind the bounded ring. Gaps and the terminal count report those losses. The capture header records the endpoint's source and period.
 
 An active capture counts emitted and dropped frames across subscriptions on its connection. Only one capture per connection can be active. Starting twice returns `capture_active` and stopping without an active capture returns `capture_not_active`. Disconnecting discards the connection's server-side state. The fixture gets its bytes, timestamps, channels, and synthetic build identity from the versioned profile.
 

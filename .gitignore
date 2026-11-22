@@ -4,6 +4,7 @@
 /.venv/
 /.ruff_cache/
 /captures/
+/game_image/
 *.egg-info/
 __pycache__/
 *.py[cod]

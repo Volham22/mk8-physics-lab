@@ -1,4 +1,4 @@
-"""Command-line entry point for synthetic telemetry experiments."""
+"""Command-line entry point for emulator telemetry experiments."""
 
 import argparse
 import json
@@ -31,6 +31,8 @@ def _parser() -> argparse.ArgumentParser:
     read = commands.add_parser("read", help="read a byte range from the endpoint")
     read.add_argument("address")
     read.add_argument("size", type=int)
+    regions = commands.add_parser("regions", help="report the endpoint's guest memory mappings")
+    regions.add_argument("address", nargs="?")
     subscribe = commands.add_parser("subscribe", help="print a finite telemetry stream")
     subscribe.add_argument("frames", type=int)
     subscribe.add_argument("channels", nargs="+")
@@ -119,6 +121,9 @@ def main(argv: list[str] | None = None) -> int:
                         client.request("memory.read", {"address": args.address, "size": args.size})
                     )
                 )
+            elif args.command == "regions":
+                params = {} if args.address is None else {"address": args.address}
+                print(json.dumps(client.request("memory.regions", params)))
             elif args.command == "subscribe":
                 for event in client.subscribe(args.frames, args.channels):
                     print(json.dumps(event))
