@@ -29,3 +29,20 @@ Every physics change must report:
 - Treat missing channels and dropped frames as missing observations.
 - Describe emulator integration as verified only after testing a real emulator build.
 - Use the Linux checks in README.md when changing the workspace.
+
+## Suyu emulator caveats
+
+- Guest mappings can change during telemetry reads. Use the bridge's bounded
+  read-only API, which checks page tags before and after copying. Treat
+  `memory_unavailable` as a missing observation. Retry only as a new observation
+  with its own timestamp. Live reads and region scans can reflect concurrent
+  guest changes.
+- The pinned Suyu v0.0.3 XCI loader can crash before the bridge opens its socket.
+  Run `integrations/suyu/apply.sh build/suyu` and rebuild `suyu-cmd`. The patch
+  fixes the integrity tree's data-layer lookup and registers bundled updates
+  before loading the title. Check `game.status` for the loaded version and build ID.
+- Mario Kart 8 Deluxe 4.0.0 logged a guest instruction fetch from an unmapped
+  address about 8.8 seconds into startup, including in a control run with the
+  bridge disabled. The root cause and a runtime workaround are unverified.
+  Compare with a bridge-disabled control that keeps the same title update and
+  renderer before attributing this fault to telemetry. [Suyu validation notes](docs/suyu-bridge.md#validation-results)
