@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "synthetic-v1",
+  "game": "synthetic-fixture",
+  "game_version": "1.0.0",
+  "game_build_id": "synthetic-memory-v1",
+  "memory": {
+    "base": "0x0000000000001000",
+    "hex": "000102030405060708090a0b0c0d0e0f"
+  },
+  "channel_offsets": {
+    "test_signal": 0,
+    "unavailable_signal": null
+  },
+  "frame_period_ns": 16666667
+}

@@ -1,0 +1,61 @@
+# MK8 Physics Lab
+
+A Linux workspace for collecting and comparing telemetry ahead of an independent Rust vehicle model. The current endpoint is a deterministic fake emulator backed by a packaged synthetic profile. Real emulator integration is untested.
+
+| Component | Current scope |
+| --- | --- |
+| `telemetry-schema` | Rust v1 telemetry and experiment data types |
+| `kart-dynamics` | Reserved for the emulator-independent vehicle model |
+| `kart-rapier` | Headless Bevy and Rapier dependency boundary |
+| `simulation-runner` | CLI that validates experiment definitions |
+| `telemetry-comparator` | Library that aligns samples by frame and compares available values |
+| `mk8lab` | Python client, CLI, and synthetic emulator server |
+
+The direct engine dependencies are Bevy 0.20.0 and bevy_rapier3d 0.37.0. Cargo.lock pins the resolved tree. The workspace uses Rust 1.97.1 and Python 3.11 or newer. The Python runtime uses the standard library.
+
+## Run the synthetic experiments
+
+From the repository root, start the server in one terminal. The socket sits inside a temporary directory and the server removes the socket on normal shutdown, including Ctrl-C.
+
+```sh
+LAB_DIR=$(mktemp -d)
+printf '%s\n' "$LAB_DIR"
+python3 -m mk8lab --socket "$LAB_DIR/emulator.sock" serve
+```
+
+In another terminal, set `LAB_DIR` to the printed path.
+
+```sh
+python3 -m mk8lab --socket "$LAB_DIR/emulator.sock" info
+python3 -m mk8lab --socket "$LAB_DIR/emulator.sock" status
+python3 -m mk8lab --socket "$LAB_DIR/emulator.sock" read 0x1000 4
+python3 -m mk8lab --socket "$LAB_DIR/emulator.sock" subscribe 4 test_signal unavailable_signal
+python3 -m mk8lab --socket "$LAB_DIR/emulator.sock" capture experiments/synthetic-baseline.v1.json "$LAB_DIR/baseline.ndjson"
+cargo run --locked -p simulation-runner -- experiments/synthetic-baseline.v1.json
+```
+
+The baseline capture emits six samples. Each contains a measured fixture value of zero for `test_signal` and `null` for `unavailable_signal`. To run the gap experiment, stop the server and start it again with `serve --drop-frame 0 --drop-frame 3 --drop-frame 7`. Capture `experiments/synthetic-gaps.v1.json` to a new output path. It emits frames 1, 2, 4, 5, and 6 and reports three drops.
+
+The comparator joins the union of frame IDs, counts unavailable values for each input, and computes mean absolute error only where both observations exist. Stream acknowledgements and end events account for frames absent from both inputs.
+
+See the [wire protocol](docs/protocol-v1.md), [message schema](schemas/protocol.v1.schema.json), [experiment schema](schemas/experiment.v1.schema.json), and [synthetic profile](mk8lab/profiles/synthetic-v1.json).
+
+## Development checks
+
+Run on Linux with permission to bind filesystem Unix sockets. The first Cargo invocation can download the pinned toolchain and dependencies. Add `--offline` to Cargo build checks once the dependency cache is populated.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pip install .
+
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+ruff format --check mk8lab tests
+ruff check mk8lab tests
+python -m unittest discover -s tests -v
+```
+
+The installed package exposes the same CLI as `python -m mk8lab` under the command `mk8lab`.

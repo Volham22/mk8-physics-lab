@@ -1,0 +1,48 @@
+use std::{env, fs, process::ExitCode};
+use telemetry_schema::Experiment;
+
+fn run() -> Result<Experiment, String> {
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let [path] = args.as_slice() else {
+        return Err("usage: simulation-runner EXPERIMENT.json".into());
+    };
+    let data = fs::read(path).map_err(|err| err.to_string())?;
+    let experiment: Experiment = serde_json::from_slice(&data).map_err(|err| err.to_string())?;
+    experiment.validate()?;
+    Ok(experiment)
+}
+
+fn main() -> ExitCode {
+    match run() {
+        Ok(experiment) => {
+            println!(
+                "Validated {} ({} frames, profile {}, channels {})",
+                experiment.name,
+                experiment.frames,
+                experiment.profile,
+                experiment.channels.join(", ")
+            );
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!("{err}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_checked_in_experiment_definitions() {
+        for definition in [
+            include_str!("../../../experiments/synthetic-baseline.v1.json"),
+            include_str!("../../../experiments/synthetic-gaps.v1.json"),
+        ] {
+            let experiment: Experiment = serde_json::from_str(definition).unwrap();
+            assert_eq!(experiment.validate(), Ok(()));
+        }
+    }
+}

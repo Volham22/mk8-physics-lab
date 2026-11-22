@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "synthetic-gaps",
+  "profile": "synthetic-v1",
+  "frames": 8,
+  "channels": ["test_signal"]
+}

@@ -1,0 +1,10 @@
+/target/
+/build/
+/dist/
+/.venv/
+/.ruff_cache/
+/captures/
+*.egg-info/
+__pycache__/
+*.py[cod]
+*.sock

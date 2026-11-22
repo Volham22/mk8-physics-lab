@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "synthetic-baseline",
+  "profile": "synthetic-v1",
+  "frames": 6,
+  "channels": ["test_signal", "unavailable_signal"]
+}

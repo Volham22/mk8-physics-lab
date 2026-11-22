@@ -1,0 +1,206 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MK8 Lab emulator protocol v1 message",
+  "oneOf": [
+    {"$ref": "#/$defs/request"},
+    {"$ref": "#/$defs/success"},
+    {"$ref": "#/$defs/errorReply"},
+    {"$ref": "#/$defs/sampleEvent"},
+    {"$ref": "#/$defs/endEvent"}
+  ],
+  "$defs": {
+    "id": {"type": "integer", "minimum": 1, "maximum": 9007199254740991},
+    "u64": {"type": "integer", "minimum": 0, "maximum": 18446744073709551615},
+    "frameCount": {"type": "integer", "minimum": 1, "maximum": 10000},
+    "address": {"type": "string", "pattern": "^0x[0-9a-fA-F]{1,16}$"},
+    "channels": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "noArgsMethods": {
+      "enum": ["system.info", "game.status", "capture.start", "capture.status", "capture.stop"]
+    },
+    "subscribeParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frames", "channels"],
+      "properties": {
+        "frames": {"$ref": "#/$defs/frameCount"},
+        "channels": {"$ref": "#/$defs/channels"}
+      }
+    },
+    "readParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["address", "size"],
+      "properties": {
+        "address": {"$ref": "#/$defs/address"},
+        "size": {"type": "integer", "minimum": 1, "maximum": 4096}
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id", "method", "params"],
+      "properties": {
+        "version": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "method": {"type": "string"},
+        "params": {"type": "object"}
+      },
+      "oneOf": [
+        {"properties": {
+          "method": {"$ref": "#/$defs/noArgsMethods"},
+          "params": {"maxProperties": 0}
+        }},
+        {"properties": {
+          "method": {"const": "memory.read"},
+          "params": {"$ref": "#/$defs/readParams"}
+        }},
+        {"properties": {
+          "method": {"const": "telemetry.subscribe"},
+          "params": {"$ref": "#/$defs/subscribeParams"}
+        }}
+      ]
+    },
+    "success": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id", "result"],
+      "properties": {
+        "version": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "result": {"oneOf": [
+          {"$ref": "#/$defs/systemInfo"},
+          {"$ref": "#/$defs/gameStatus"},
+          {"$ref": "#/$defs/memoryResult"},
+          {"$ref": "#/$defs/subscription"},
+          {"$ref": "#/$defs/captureIdle"},
+          {"$ref": "#/$defs/captureSummary"}
+        ]}
+      }
+    },
+    "systemInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["implementation", "build", "capabilities"],
+      "properties": {
+        "implementation": {"type": "string", "minLength": 1},
+        "build": {"type": "string", "minLength": 1},
+        "capabilities": {"$ref": "#/$defs/channels"},
+        "settings": {"type": "object"}
+      }
+    },
+    "gameStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "synthetic", "game", "game_version", "game_build_id", "profile_id",
+                   "profile_version", "channels"],
+      "properties": {
+        "state": {"enum": ["running", "paused"]},
+        "synthetic": {"type": "boolean"},
+        "game": {"type": "string", "minLength": 1},
+        "game_version": {"type": "string", "minLength": 1},
+        "game_build_id": {"type": "string", "minLength": 1},
+        "profile_id": {"type": "string", "minLength": 1},
+        "profile_version": {"type": "integer", "minimum": 1},
+        "channels": {"$ref": "#/$defs/channels"}
+      }
+    },
+    "memoryResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["address", "data_hex"],
+      "properties": {
+        "address": {"type": "string", "pattern": "^0x[0-9a-f]{16}$"},
+        "data_hex": {"type": "string", "pattern": "^([0-9a-f]{2}){1,4096}$"}
+      }
+    },
+    "subscription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["first_frame", "frames"],
+      "properties": {
+        "first_frame": {"$ref": "#/$defs/u64"},
+        "frames": {"$ref": "#/$defs/frameCount"}
+      }
+    },
+    "captureIdle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {"state": {"const": "idle"}}
+    },
+    "captureSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capture_id", "state", "emitted", "dropped"],
+      "properties": {
+        "capture_id": {"$ref": "#/$defs/id"},
+        "state": {"enum": ["active", "stopped"]},
+        "emitted": {"$ref": "#/$defs/u64"},
+        "dropped": {"$ref": "#/$defs/u64"}
+      }
+    },
+    "errorReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id", "error"],
+      "properties": {
+        "version": {"const": 1},
+        "id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["code", "message"],
+          "properties": {
+            "code": {"enum": ["invalid_message", "invalid_request", "version_mismatch",
+                              "method_not_found", "invalid_params", "invalid_address",
+                              "capture_active", "capture_not_active"]},
+            "message": {"type": "string"}
+          }
+        }
+      }
+    },
+    "sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["frame", "time_ns", "values"],
+      "properties": {
+        "frame": {"$ref": "#/$defs/u64"},
+        "time_ns": {"$ref": "#/$defs/u64"},
+        "values": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"minLength": 1},
+          "additionalProperties": {"type": ["number", "null"]}
+        }
+      }
+    },
+    "sampleEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id", "event", "sample"],
+      "properties": {
+        "version": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "event": {"const": "telemetry.sample"},
+        "sample": {"$ref": "#/$defs/sample"}
+      }
+    },
+    "endEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "id", "event", "emitted", "dropped"],
+      "properties": {
+        "version": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "event": {"const": "telemetry.end"},
+        "emitted": {"type": "integer", "minimum": 0, "maximum": 10000},
+        "dropped": {"type": "integer", "minimum": 0, "maximum": 10000}
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+# Emulator protocol v1
+
+## Transport
+
+Use an `AF_UNIX` stream socket with UTF-8 JSON Lines. Each message is one JSON object terminated by LF and occupies at most 65,536 bytes including LF. Duplicate object keys and nonfinite numbers are invalid. The fake fixture uses a mode-0600 socket. Launch it in a private directory whose path fits Linux's Unix socket pathname limit.
+
+Send one request at a time. Each request carries `version`, a positive integer `id` up to 2⁵³−1, a `method`, and a `params` object. IDs correlate replies and events to requests. Use a fresh ID for each request on a connection. Success replies carry `result` and failures carry an `error` object with a machine-readable `code` and a human-readable `message`.
+
+```jsonl
+{"version":1,"id":1,"method":"memory.read","params":{"address":"0x1000","size":4}}
+{"version":1,"id":1,"result":{"address":"0x0000000000001000","data_hex":"00010203"}}
+```
+
+The endpoint replies in v1 with `version_mismatch` when it can read the request ID but receives another integer protocol version. A malformed line gets `invalid_message` with a null ID. An invalid request ID gets `invalid_request` with a null ID. The fake endpoint resumes at the next line after an ordinary parse error and closes after an oversized line. EOF in a line or before a required reply or end event leaves the operation incomplete. The client closes on transport or protocol errors. Open a new connection to retry.
+
+## Methods
+
+| Method | Parameters | Success result |
+| --- | --- | --- |
+| `system.info` | `{}` | Endpoint implementation, build, capabilities, and optional settings. The fixture reports its configured drop indices. |
+| `game.status` | `{}` | Running state, synthetic flag, game and profile identifiers and versions, game build ID, and available channel names. |
+| `memory.read` | `address`, `size` | Canonical address and lowercase byte sequence in `data_hex`. |
+| `telemetry.subscribe` | `frames`, `channels` | Acknowledgement with `first_frame` and `frames`, followed by ordered events. |
+| `capture.start` | `{}` | An active capture summary with its ID and zeroed counters. |
+| `capture.status` | `{}` | The active capture summary or `{"state":"idle"}`. |
+| `capture.stop` | `{}` | The summary with state `stopped` and final counters. |
+
+Addresses are unsigned 64-bit strings with a `0x` prefix and 1–16 hexadecimal digits. Sizes are integers in 1–4,096. A read requires every byte in the requested range to be mapped. Ill-formed or unmapped addresses return `invalid_address`. The fixture reads only the bytes declared in its synthetic profile.
+
+## Telemetry and captures
+
+A subscription requests 1–10,000 source frames and a nonempty list of unique channel names. The acknowledgement advertises the half-open frame window `[first_frame, first_frame + frames)`. The fake endpoint's first window starts at frame zero for each connection, and successive windows are contiguous. Fixture drop indices apply relative to the start of each window.
+
+```jsonl
+{"version":1,"id":2,"method":"telemetry.subscribe","params":{"frames":2,"channels":["test_signal","unavailable_signal"]}}
+{"version":1,"id":2,"result":{"first_frame":0,"frames":2}}
+{"version":1,"id":2,"event":"telemetry.sample","sample":{"frame":0,"time_ns":0,"values":{"test_signal":0,"unavailable_signal":null}}}
+{"version":1,"id":2,"event":"telemetry.end","emitted":1,"dropped":1}
+```
+
+Samples include a strictly increasing frame ID and source-relative nanosecond timestamp, both unsigned 64-bit integers. Each sample's `values` contains the requested channels. A finite number is an available reading, and `null` marks an unavailable channel for that frame. A dropped frame has no sample event. The terminal `telemetry.end` is required even if every frame drops. Its counts must sum to the acknowledged window size and match the number of received sample events.
+
+An active capture counts emitted and dropped frames across subscriptions on its connection. Only one capture per connection can be active. Starting twice returns `capture_active` and stopping without an active capture returns `capture_not_active`. Disconnecting discards the connection's server-side state. The fixture gets its bytes, timestamps, channels, and synthetic build identity from the versioned profile.
+
+The CLI verifies the requested profile and writes an exclusive-create NDJSON capture. The header records the experiment and endpoint, game, and profile metadata. The subscription acknowledgement and events follow byte-for-byte as received. The footer is written after the end event and matching capture summary. An interrupted run can leave a partial file without a footer. Retain the original capture alongside any derived data.
+
+The [message schema](../schemas/protocol.v1.schema.json) checks individual envelopes and their payload shapes. Correlation IDs, integer token forms, frame ordering, and counter agreement are checked at the protocol layer.

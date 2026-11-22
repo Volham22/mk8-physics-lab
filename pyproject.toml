@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools==80.10.2"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mk8lab"
+version = "0.1.0"
+description = "Linux Unix-socket telemetry lab with a synthetic emulator fixture"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+mk8lab = "mk8lab.cli:main"
+
+[tool.setuptools]
+packages = ["mk8lab"]
+
+[tool.setuptools.package-data]
+mk8lab = ["profiles/*.json"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
