@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from mk8lab.client import Client
+from mk8lab.discovery import capture as discover_capture
 from mk8lab.protocol import RemoteError, encode, read_message
 
 HERE = Path(__file__).resolve().parent
@@ -65,12 +66,23 @@ def verify(socket_path: Path, output: Path) -> dict:
         for key in ("synthetic", "game", "game_version", "game_build_id"):
             assert game[key] == PROFILE[key], game
         assert game["profile_id"] == PROFILE["id"]
-        assert {"memory.regions", "memory.read", "telemetry.subscribe"} <= set(info["capabilities"])
+        assert {"memory.layout", "memory.regions", "memory.read", "telemetry.subscribe"} <= set(
+            info["capabilities"]
+        )
+        layout = client.request("memory.layout")
+        assert layout["architecture"] == "aarch64"
+        assert layout["pointer_bits"] == 64 and layout["byte_order"] == "little"
+        assert layout["module_bases"] == []
         regions = client.request("memory.regions")
+        assert regions["entry_address"] == layout["entry_address"]
         entry = int(regions["entry_address"], 16)
         following = client.request("memory.regions", {"address": regions["next_address"]})
         assert following["start"] == regions["end"]
         assert following["entry_address"] == regions["entry_address"]
+        wider = client.request("memory.regions", {"address": regions["start"], "pages": 512})
+        assert wider["start"] == regions["start"]
+        assert int(wider["end"], 16) > int(regions["end"], 16)
+        expect_error(client, "memory.regions", {"pages": 512}, "invalid_params")
         marker = PROFILE["entry_relative"]["marker"]
         counter = PROFILE["entry_relative"]["counter"]
         expected = bytes.fromhex(marker["hex"])
@@ -153,10 +165,40 @@ def verify(socket_path: Path, output: Path) -> dict:
                 event["sample"]["frame"] != first + index
                 for index, event in enumerate(rest[:-1], start=1)
             )
+        plan = output / "discovery-plan.v1.json"
+        with plan.open("x") as stream:
+            json.dump(
+                {
+                    "version": 1,
+                    "synthetic": True,
+                    "condition": "AArch64 fixture counter, exercising capture scheduling",
+                    "interval_ms": 40,
+                    "ranges": [
+                        {"address": hex(entry + counter["offset"]), "size": counter["size"]}
+                    ],
+                    "phases": [
+                        {"scenario": scenario, "samples": 4}
+                        for scenario in ("stationary", "accelerating", "coasting", "left", "right")
+                    ],
+                },
+                stream,
+            )
+        raw_sweeps = output / "discovery.ndjson"
+        discover_capture(client, output / "emulator.log", plan, raw_sweeps)
+        observations = [json.loads(line) for line in raw_sweeps.read_text().splitlines()]
+        assert observations[0]["game"]["synthetic"]
+        assert observations[-1] == {"record": "discovery.footer", "samples": 20}
+        reads = [record for record in observations if "data_hex" in record]
+        counts = [
+            int.from_bytes(bytes.fromhex(record["data_hex"]), counter["byte_order"])
+            for record in reads
+        ]
+        assert len(counts) >= 15 and counts[-1] > counts[0], counts
     return {
         "emulator_build": info["build"],
         "synthetic": game["synthetic"],
         "ordinary": {"emitted": len(samples), "dropped": 0, "counter_delta": normal_progress},
+        "discovery_fixture_reads": len(reads),
         "counter_updates_per_host_second_idle": round(idle_delta / idle_elapsed),
         "backpressure": {
             **rest[-1],

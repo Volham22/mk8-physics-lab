@@ -20,7 +20,8 @@ The endpoint replies in v1 with `version_mismatch` when it can read the request 
 | `system.info` | `{}` | Endpoint implementation, build, capabilities, and optional settings. The fixture reports its configured drop indices. |
 | `game.status` | `{}` | Running state, synthetic flag, game and profile identifiers and versions, game build ID, and available channel names. |
 | `memory.read` | `address`, `size` | Canonical address and lowercase byte sequence in `data_hex`. |
-| `memory.regions` | Optional `address` | An endpoint-specific window of mapped guest pages. Advertised by endpoints that support mapping inspection. |
+| `memory.regions` | Optional `address` and `pages` | An endpoint-specific window of mapped guest pages. Advertised by endpoints that support mapping inspection. |
+| `memory.layout` | `{}` | Suyu launch session, guest CPU and pointer representation, entry address, statically loaded module bases and virtual region bounds. |
 | `telemetry.subscribe` | `frames`, `channels` | Acknowledgement with `first_frame` and `frames`, followed by ordered events. |
 | `capture.start` | `{}` | An active capture summary with its ID and zeroed counters. |
 | `capture.status` | `{}` | The active capture summary or `{"state":"idle"}`. |
@@ -28,7 +29,9 @@ The endpoint replies in v1 with `version_mismatch` when it can read the request 
 
 Addresses are unsigned 64-bit strings with a `0x` prefix and 1–16 hexadecimal digits. Sizes are integers in 1–4,096. A read requires every byte in the requested range to be mapped. Ill-formed or unmapped addresses return `invalid_address`. The fixture reads only the bytes declared in its synthetic profile.
 
-The Suyu endpoint returns `memory_unavailable` for debugger-tagged pages, GPU-cached pages, failed copies, and mappings that visibly change during a copy. It reports the loaded program ID as `program_id` in `game.status`. A `memory.regions` response gives the application `entry_address`, the scanned half-open interval `[start, end)`, a `next_address` cursor (null at the end of the address space), and contiguous mapped runs with `address`, byte `size`, and `kind` (`ordinary`, `debug`, or `gpu_cached`). With no address supplied, Suyu scans from the entry point. With an address, it rounds down to the containing page. A window includes up to 256 pages and can contain no mapped runs.
+The Suyu endpoint returns `memory_unavailable` for debugger-tagged pages, GPU-cached pages, failed copies, and mappings that visibly change during a copy. It reports the loaded program ID as `program_id` in `game.status`. A `memory.regions` response gives the application `entry_address`, the scanned half-open interval `[start, end)`, a `next_address` cursor (null at the end of the address space), and contiguous mapped runs with `address`, byte `size`, and `kind` (`ordinary`, `debug`, or `gpu_cached`). With no address supplied, Suyu scans from the entry point. With an address, it rounds down to the containing page. A default window includes up to 256 pages and can contain no mapped runs. Suyu bridge builds from `+mk8lab.2` accept `pages` in 1–16,384 with an explicit address and return at most 256 mapped runs per window. Follow the cursor even when it advances fewer than the requested pages.
+
+Suyu's `memory.layout` reports virtual region reservations and a launch-session identifier. The corresponding startup log records static NSO build IDs and image spans. Use the session marker to associate these with the socket. The legacy `game.status.game_build_id` retains Suyu's global loader value, which can belong to the last NSO loaded. Use the ID for `main` in the [discovery inventory](mk8dx-memory-discovery.md) when identifying the application executable.
 
 ## Telemetry and captures
 

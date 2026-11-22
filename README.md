@@ -44,6 +44,8 @@ See the [wire protocol](docs/protocol-v1.md), [message schema](schemas/protocol.
 
 The Suyu guide records the pinned source, build commands, and original AArch64 smoke workload. Start there to build the instrumented emulator and verify it locally. [Suyu bridge guide](docs/suyu-bridge.md)
 
+The discovery workflow records guest mappings and ranks read-only vehicle-state hypotheses. The initial report includes observations from both MK8DX launches. [MK8DX memory discovery](docs/mk8dx-memory-discovery.md)
+
 ## Development checks
 
 Run on Linux with permission to bind filesystem Unix sockets. The first Cargo invocation can download the pinned toolchain and dependencies. Add `--offline` to Cargo build checks once the dependency cache is populated.

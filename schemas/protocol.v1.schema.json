@@ -20,7 +20,7 @@
       "items": {"type": "string", "minLength": 1}
     },
     "noArgsMethods": {
-      "enum": ["system.info", "game.status", "capture.start", "capture.status", "capture.stop"]
+      "enum": ["system.info", "game.status", "memory.layout", "capture.start", "capture.status", "capture.stop"]
     },
     "subscribeParams": {
       "type": "object",
@@ -64,7 +64,11 @@
           "params": {
             "type": "object",
             "additionalProperties": false,
-            "properties": {"address": {"$ref": "#/$defs/address"}}
+            "dependentRequired": {"pages": ["address"]},
+            "properties": {
+              "address": {"$ref": "#/$defs/address"},
+              "pages": {"type": "integer", "minimum": 1, "maximum": 16384}
+            }
           }
         }},
         {"properties": {
@@ -83,6 +87,7 @@
         "result": {"oneOf": [
           {"$ref": "#/$defs/systemInfo"},
           {"$ref": "#/$defs/gameStatus"},
+          {"$ref": "#/$defs/memoryLayout"},
           {"$ref": "#/$defs/memoryResult"},
           {"$ref": "#/$defs/regionsResult"},
           {"$ref": "#/$defs/subscription"},
@@ -117,6 +122,44 @@
         "profile_id": {"type": "string", "minLength": 1},
         "profile_version": {"type": "integer", "minimum": 1},
         "channels": {"$ref": "#/$defs/channels"}
+      }
+    },
+    "memoryLayout": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["session", "architecture", "pointer_bits", "byte_order", "entry_address",
+                   "module_bases", "regions"],
+      "properties": {
+        "session": {"type": "string", "minLength": 1},
+        "architecture": {"enum": ["aarch32", "aarch64"]},
+        "pointer_bits": {"enum": [32, 64]},
+        "byte_order": {"const": "little"},
+        "entry_address": {"$ref": "#/$defs/address"},
+        "module_bases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "base"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "base": {"$ref": "#/$defs/address"}
+            }
+          }
+        },
+        "regions": {
+          "type": "object",
+          "required": ["address_space", "heap", "alias", "stack", "kernel_map", "code", "alias_code"],
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["address", "size"],
+            "properties": {
+              "address": {"$ref": "#/$defs/address"},
+              "size": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
       }
     },
     "memoryResult": {

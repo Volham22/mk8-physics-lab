@@ -31,6 +31,7 @@
 #include <nlohmann/json.hpp>
 
 #include "common/page_table.h"
+#include "common/logging/log.h"
 #include "common/scm_rev.h"
 #include "core/core.h"
 #include "core/core_timing.h"
@@ -56,7 +57,7 @@ constexpr u64 RegionPages = 256;
 constexpr auto Period = 16666667ns;
 constexpr auto HostClock = CLOCK_MONOTONIC;
 constexpr std::array ChannelNames{"host_monotonic_ns", "guest_time_ns", "guest_ticks"};
-constexpr std::array Methods{"system.info",    "game.status",         "memory.read",
+constexpr std::array Methods{"system.info",    "game.status",         "memory.read", "memory.layout",
                              "memory.regions", "telemetry.subscribe", "capture.start",
                              "capture.status", "capture.stop"};
 
@@ -366,6 +367,32 @@ struct Bridge::Impl {
             }
         }
         const auto& build = system.GetApplicationProcessBuildID();
+        Loader::AppLoader::Modules loaded_modules;
+        auto modules = Json::array();
+        if (system.GetAppLoader().ReadNSOModules(loaded_modules) == Loader::ResultStatus::Success) {
+            for (const auto& [base, name] : loaded_modules) {
+                modules.push_back({{"base", Address(base)}, {"name", name}});
+            }
+        }
+        const auto& pages = process.GetPageTable();
+        const auto range = [](auto start, size_t size) {
+            return Json{{"address", Address(GetInteger(start))}, {"size", size}};
+        };
+        layout = {{"session", fmt::format("{}-{}", getpid(),
+                          std::chrono::steady_clock::now().time_since_epoch().count())},
+                  {"architecture", process.Is64Bit() ? "aarch64" : "aarch32"},
+                  {"pointer_bits", process.Is64Bit() ? 64 : 32},
+                  {"byte_order", "little"},
+                  {"module_bases", std::move(modules)},
+                  {"entry_address", Address(entry)},
+                  {"regions", {{"address_space", range(pages.GetAddressSpaceStart(), pages.GetAddressSpaceSize())},
+                               {"heap", range(pages.GetHeapRegionStart(), pages.GetHeapRegionSize())},
+                               {"alias", range(pages.GetAliasRegionStart(), pages.GetAliasRegionSize())},
+                               {"stack", range(pages.GetStackRegionStart(), pages.GetStackRegionSize())},
+                               {"kernel_map", range(pages.GetKernelMapRegionStart(), pages.GetKernelMapRegionSize())},
+                               {"code", range(pages.GetCodeRegionStart(), pages.GetCodeRegionSize())},
+                               {"alias_code", range(pages.GetAliasCodeRegionStart(), pages.GetAliasCodeRegionSize())}}}};
+        LOG_INFO(Frontend, "mk8lab session={}", layout["session"].get_ref<const std::string&>());
         identity = {{"game", game.empty() ? "unknown" : game},
                     {"program_id", Address(program_id)},
                     {"game_version", game_version.empty() ? "unknown" : game_version},
@@ -377,7 +404,7 @@ struct Bridge::Impl {
                     {"synthetic", synthetic},
                     {"channels", ChannelNames}};
         info = {{"implementation", "suyu-mk8lab"},
-                {"build", fmt::format("{}+mk8lab.1", Common::g_scm_rev)},
+                {"build", fmt::format("{}+mk8lab.2", Common::g_scm_rev)},
                 {"capabilities", Methods},
                 {"settings",
                  {{"telemetry_source", "core_timing_periodic"},
@@ -480,6 +507,9 @@ struct Bridge::Impl {
             status["state"] = system.IsPaused() ? "paused" : "running";
             return connection.Reply(id, std::move(status));
         }
+        if (method == "memory.layout") {
+            return connection.Reply(id, layout);
+        }
         return Capture(connection, id, method);
     }
 
@@ -534,8 +564,10 @@ struct Bridge::Impl {
     }
 
     bool Regions(const Connection& connection, const Json& id, const Json& params) const {
-        if (!params.empty() && !Keys(params, {"address"})) {
-            return connection.Error(id, "invalid_params", "expected an optional address");
+        const bool extended = Keys(params, {"address", "pages"});
+        if ((!params.empty() && !Keys(params, {"address"}) && !extended) ||
+            (extended && !UnsignedBetween(params["pages"], 1, 16384))) {
+            return connection.Error(id, "invalid_params", "expected optional address and page count in 1..16384");
         }
         const auto address =
             params.empty() ? std::optional{entry} : ParseAddress(params["address"]);
@@ -544,12 +576,14 @@ struct Bridge::Impl {
                                     "address is outside the guest address space");
         }
         const u64 first = *address / PageSize;
-        const u64 end = std::min<u64>(first + RegionPages, table.pointers.size());
+        const u64 page_count = extended ? params["pages"].get<u64>() : RegionPages;
+        const u64 limit = std::min<u64>(first + page_count, table.pointers.size());
         auto regions = Json::array();
-        for (u64 page = first; page < end;) {
+        u64 end = first;
+        for (u64& page = end; page < limit && regions.size() < RegionPages;) {
             const auto type = table.pointers[page].Type();
             const auto start = page++;
-            while (page < end && table.pointers[page].Type() == type) {
+            while (page < limit && table.pointers[page].Type() == type) {
                 ++page;
             }
             if (type != Common::PageType::Unmapped) {
@@ -676,6 +710,7 @@ struct Bridge::Impl {
     Listener listener;
     Json identity;
     Json info;
+    Json layout;
     Samples samples;
     std::shared_ptr<Core::Timing::EventType> event;
     std::array<std::jthread, ClientLimit> workers;

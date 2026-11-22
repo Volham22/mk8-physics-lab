@@ -289,3 +289,16 @@ index 516ff1b..42b3212 100644
      boost::asio::ip::udp::socket socket;
      std::array<u8, InputCommon::CemuhookUDP::MAX_PACKET_SIZE> send_buffer;
      std::array<u8, InputCommon::CemuhookUDP::MAX_PACKET_SIZE> receive_buffer;
+diff --git a/src/core/loader/nso.cpp b/src/core/loader/nso.cpp
+index bc11a1f..3359e8e 100644
+--- a/src/core/loader/nso.cpp
++++ b/src/core/loader/nso.cpp
+@@ -202,6 +202,8 @@ std::optional<VAddr> AppLoader_NSO::LoadModule(Kernel::KProcess& process, Core::
+     // Load codeset for current process
+     codeset.memory = std::move(program_image);
+     process.LoadModule(std::move(codeset), load_base);
++    LOG_INFO(Loader, "mk8lab NSO name={} base={:#x} end={:#x} build_id={}", name, load_base,
++             load_base + image_size, Common::HexToString(nso_header.build_id));
+
+     return load_base + image_size;
+ }

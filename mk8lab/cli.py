@@ -5,6 +5,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import candidates, discovery
 from .client import Client
 from .fake import FakeEmulatorServer
 from .protocol import (
@@ -21,7 +22,7 @@ from .protocol import (
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mk8lab")
-    parser.add_argument("--socket", type=Path, required=True, help="Unix socket path")
+    parser.add_argument("--socket", type=Path, help="Unix socket path for live commands")
     commands = parser.add_subparsers(dest="command", required=True)
 
     serve = commands.add_parser("serve", help="serve a synthetic emulator fixture")
@@ -39,6 +40,24 @@ def _parser() -> argparse.ArgumentParser:
     capture = commands.add_parser("capture", help="record a telemetry experiment to a new file")
     capture.add_argument("experiment", type=Path)
     capture.add_argument("output", type=Path)
+    inventory = commands.add_parser("discover-inventory", help="record launch and mapping metadata")
+    inventory.add_argument("log", type=Path, help="startup log from this Suyu launch")
+    inventory.add_argument("output", type=Path)
+    scan = commands.add_parser("discover-capture", help="record phased read-only memory sweeps")
+    scan.add_argument("log", type=Path, help="startup log from this Suyu launch")
+    scan.add_argument("plan", type=Path)
+    scan.add_argument("output", type=Path)
+    analysis = commands.add_parser("discover-analyze", help="rank hypotheses from memory captures")
+    analysis.add_argument("output", type=Path)
+    analysis.add_argument("captures", type=Path, nargs="+")
+    analysis.add_argument(
+        "--reference", type=Path, action="append", help="one per capture, in order"
+    )
+    analysis.add_argument("--limit", type=int, default=30, help="ranked hits per hypothesis")
+    analysis.add_argument("--epsilon", type=float, default=0.0001, help="value change threshold")
+    analysis.add_argument("--max-abs", type=float, default=1_000_000, help="plausibility ceiling")
+    analysis.add_argument("--reference-tolerance-ms", type=float, default=10)
+    analysis.add_argument("--min-coverage", type=float, default=0.6)
     return parser
 
 
@@ -104,6 +123,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
     try:
+        if args.command == "discover-analyze":
+            candidates.analyze(
+                args.captures,
+                args.reference,
+                args.output,
+                args.limit,
+                args.epsilon,
+                args.max_abs,
+                args.reference_tolerance_ms,
+                args.min_coverage,
+            )
+            return 0
+        if args.socket is None:
+            parser.error("--socket is required for live commands")
         if args.command == "serve":
             if any(not 0 <= index < MAX_FRAMES for index in args.drop_frame):
                 parser.error("--drop-frame must be in 0..9999")
@@ -129,6 +162,10 @@ def main(argv: list[str] | None = None) -> int:
                     print(json.dumps(event))
             elif args.command == "capture":
                 _capture(client, args.experiment, args.output)
+            elif args.command == "discover-inventory":
+                discovery.inventory(client, args.log, args.output)
+            elif args.command == "discover-capture":
+                discovery.capture(client, args.log, args.plan, args.output)
     except KeyboardInterrupt:
         return 130
     except (OSError, ProtocolError, RemoteError, ValueError) as exc:

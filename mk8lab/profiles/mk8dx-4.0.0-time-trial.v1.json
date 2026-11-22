@@ -1,0 +1,79 @@
+{
+  "id": "mk8dx-4.0.0-time-trial-v1",
+  "version": 1,
+  "synthetic": false,
+  "game": "Mario Kart 8 Deluxe",
+  "program_id": "0x0100152000022000",
+  "game_version": "4.0.0",
+  "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+  "emulator_build": "2b16baf506886ab7df9c4df0b48ae43e047aa593+mk8lab.2",
+  "architecture": "aarch64",
+  "pointer_bits": 64,
+  "byte_order": "little",
+  "scope": {
+    "firmware": "22.5.0",
+    "renderer": "Vulkan",
+    "scenario": "150cc Solo Time Trial, Mario Kart Stadium, Mario, default equipment",
+    "validated_sessions": ["50478-6779012533464", "52246-7593878827258", "52695-7794530017521"],
+    "address_kind": "observed_absolute_guest_virtual",
+    "pointer_resolution": null,
+    "address_revalidation": "Require matching main build ID and fresh behavioral checks on each launch. Coverage is limited to the recorded configuration and sessions."
+  },
+  "verified_fields": {
+    "forward_speed": {
+      "address": "0x216372d3dc",
+      "data_type": "f32",
+      "byte_order": "little",
+      "units": "Native movement units per observed update. Physical unit conversion unknown.",
+      "axes": "Scalar along the sampled kart's forward direction. Forward is positive and reverse is negative.",
+      "median_between_observed_changes_ms": 16.362,
+      "confidence": "High within the recorded scope.",
+      "validation": "Zero at rest and during rear view, positive during acceleration and coasting, negative in reverse. Median absolute residual against the dot product of the movement vector and the forward row was 0.000494 and 0.000108 in the two sessions."
+    },
+    "position": {
+      "address": "0x2163726bc4",
+      "data_type": "f32[3]",
+      "byte_order": "little",
+      "units": "Native world-coordinate distance. Physical unit conversion and exact chassis reference point unknown.",
+      "axes": "Three world components in stored order. The second component is approximately vertical and forward motion on the starting straight primarily decreases the third.",
+      "median_between_observed_changes_ms": 16.363,
+      "confidence": "High for the observed kart transform. Engine ownership and alternate origins remain unresolved.",
+      "validation": "Reset near [185.602112, 1001.776855, 60.0] across sessions. First and third components remained fixed at rest through a rear-view camera flip. The third component tracked minimap displacement through forward motion and reverse."
+    },
+    "orientation": {
+      "address": "0x2163726ba0",
+      "data_type": "f32[3][3]",
+      "byte_order": "little",
+      "units": "Dimensionless.",
+      "axes": "Three contiguous world-space basis vectors. The second row is approximately up and the third points along forward travel.",
+      "median_between_observed_changes_ms": 16.361,
+      "confidence": "High for basis representation and forward direction within the recorded scope.",
+      "validation": "The basis stayed orthonormal with a determinant near +1 across rest, acceleration, reversing and steering. Rear-view camera input left the stationary forward direction stable while steering displaced it laterally."
+    },
+    "movement": {
+      "address": "0x216372d3bc",
+      "data_type": "f32[3]",
+      "byte_order": "little",
+      "units": "Native world-coordinate distance per observed update. Physical unit conversion unknown.",
+      "axes": "World components in the same order as the position field.",
+      "median_between_observed_changes_ms": 16.362,
+      "confidence": "High for world-space movement within the recorded scope.",
+      "validation": "Its norm matched the adjacent movement magnitude on all 908 paired reads across the independent launch traces. Across 390 moving position steps in the high-rate trace, the vector and observed position step differed by a median Euclidean residual of 0.00354 native units."
+    }
+  },
+  "hypotheses": {
+    "normal_speed_limit": {
+      "status": "unresolved",
+      "normalization_addresses": ["0x216372d288", "0x216372d290", "0x216372d294", "0x216372d298", "0x216372d2a0"],
+      "normalization_observation": "The signed forward-speed ratio and these f32 copies agree on a normalization value of approximately 7.825 initially and 7.875 later in the high-rate one-coin run.",
+      "limit_observation": "The longest clean acceleration reached 7.751 before the turn and loss of speed. Mushroom use reached 9.391 while the normalization value remained at 7.825 or 7.875. An unboosted steady-state plateau was not captured."
+    }
+  },
+  "evidence": [
+    "captures/suyu-discovery-fw225-race-search-v1/trace-c.field-validation.v1.json",
+    "captures/suyu-discovery-fw225-repeat-v1/repeat-a.field-validation.v1.json",
+    "captures/suyu-discovery-fw225-repeat-v1/cruise-a.field-validation.v1.json",
+    "captures/suyu-discovery-fw225-cap-v1/cap-long.field-validation.v1.json",
+    "captures/suyu-discovery-fw225-cap-v1/cap-boost.field-validation.v1.json"
+  ]
+}
