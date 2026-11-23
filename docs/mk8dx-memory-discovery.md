@@ -211,6 +211,25 @@ The question was whether the movement and speed fields are a displacement per ga
 
 **Reproduce.** `tools/time_base_capture.py` records the fast reads and the guest-time stream. `tools/update_counts.py <run> <label>` produces the gap table, regression and rate. `tools/time_base.py` produces the race-clock estimate from older captures.
 
+## Longitudinal law: acceleration and coasting per update
+
+Mario Kart Stadium Time Trial, 150cc, standard kart, tires and Super Glider. Speed is the signed forward speed in native units per update. The captures poll the speed field about 28,000 times per second, so each distinct value is one game update. The fitted parameters are in `models/mk8dx-4.0.0-longitudinal.v1.json`, and the fitting tool is `tools/accel_law.py`. The sources are the earlier `cruise-a` capture and two new runs (`mario-a` and `baby-a` in `captures/suyu-discovery-fw225-accel-v1/`, one Suyu session, Mario then Baby Mario).
+
+| Phase | Law | Mario | Baby Mario |
+| --- | --- | --- | --- |
+| Full throttle | `v += rate * (limit - v)` | rate 0.010498–0.010505, limit 7.8251 and 7.8249 at zero coins | rate 0.012000, limit 7.6999 at zero coins |
+| Throttle released | `v *= 1 - drag` | drag 0.020004–0.020013 | drag 0.019999 |
+
+- **Throttle.** The increment per update is a straight line in speed from zero up to the limit. The fit residual rms is 0.0002 over a single window, and the quadratic term is negligible (coefficient -4e-7). The first update after the throttle goes down already adds `rate * limit` (0.08216 observed, 0.0821625 predicted), so there is no ramp.
+- **Limit.** The fitted limit equals the candidate value to within 0.0003: 7.8251 and 7.8249 (candidate 7.825, zero coins), 7.874 after a coin pickup (candidate 7.875) and 7.6999 for Baby Mario (candidate 7.700). The earlier Toad Circuit extrapolations landed 0.001–0.008 low because the fitted window was short and the road rises there.
+- **Coins.** One coin raises the limit and leaves the rate unchanged: a burst begun after a pickup fit rate 0.010499 with limit 7.874.
+- **Racer.** Baby Mario has a higher rate (0.0120) and a lower limit (7.700). The drag is the same.
+- **Coast.** Speed is multiplied by 0.98 every update, with no constant term. This held from 7.7 down to 0.4.
+- **Grade.** Increment residuals showed no dependence on road grade between -0.09 and +0.009 (coefficient 0.0001, with 490 steps).
+- **Free run.** Starting from a single standing speed and applying the law for 495 updates reproduced the recorded speeds within 0.008 (rms 0.0006). 253 Baby Mario updates stayed within 0.002, and coasts of 141 to 144 updates stayed within 0.0011.
+
+Not covered: reverse and brake (the reverse speed settled near -4.0 in the same runs; item 4 of the TODO), other racers and equipment, speed above the limit after a boost, binary versus analog throttle, and the coin step for Baby Mario. One new coast window ended in a wall hit, and one in a post-boost transient, and both were left out.
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)
