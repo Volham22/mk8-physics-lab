@@ -40,6 +40,9 @@ THROTTLE_RATE, LIMIT, COAST_DRAG = (
     7.825,
     0.020005,
 )  # models/mk8dx-4.0.0-longitudinal.v1.json
+# models/mk8dx-4.0.0-reverse-brake.v1.json: while the brake is held, v += 0.014 * (-4.0 - v)
+BRAKE_RATE, BRAKE_CAP = 0.014, 4.0
+REVERSE_COAST_DRAG = 0.05
 KNOTS_FWD = [0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.5, 3.4, 4.6, 5.6, 6.2, 6.8, 7.2, 7.5]
 KNOTS_REV = [0.0, 0.5, 1.0, 2.0, 3.0, 4.0]
 MAX_HEADING_DEG = 45.0  # heading error from the road axis beyond which the kart is at a wall
@@ -124,21 +127,30 @@ def segments(run, label, tmin=0.0, max_heading=MAX_HEADING_DEG):
         if stop - index[0] < 15:
             continue  # contact came too soon after the onset to leave a usable response
         t0, t1 = chain[0][1], chain[-1][2]
-        gas = any(w[0] == "a" and w[1] <= t0 and w[2] >= t1 for w in windows)
-        # The drive law holds until the throttle is released or the brake pressed. Later updates
-        # are not scored for speed because the lag of that change is two to three updates.
-        ends = [w[2] for w in windows if w[0] == "a" and w[1] <= t0 and w[2] >= t1]
-        ends += [w[1] for w in windows if w[0] == "s" and w[1] > t0]
-        if not gas:
+        covering = {
+            key: [w for w in windows if w[0] == key and w[1] <= t0 and w[2] >= t1] for key in "as"
+        }
+        mode = "throttle" if covering["a"] else "brake" if covering["s"] else "coast"
+        held = "a" if mode == "throttle" else "s"
+        # The drive law holds until the held key is released or the other one pressed. Later
+        # updates are not scored for speed because the lag of that change is two to three updates.
+        if mode == "coast":
             ends = [w[1] for w in windows if w[0] in ("a", "s") and w[1] > t0]
+        else:
+            ends = [w[2] for w in covering[held]]
+            ends += [w[1] for w in windows if w[0] in ("a", "s") and w[0] != held and w[1] > t0]
         speed_end = min(ends, default=np.inf)
         tt, vv = t[start : stop + 1], v[start : stop + 1]
-        gas_from = int(np.argmax(vv > 0.01)) if vv[0] < 0.01 and vv.max() > 0.01 else 0
-        # a throttle released at the chain start still drives for the key-to-game lag
-        released = [w[2] for w in windows if w[0] == "a" and t0 - 0.06 <= w[2] <= t0 + 0.06]
+        moving = np.abs(vv) > 0.01
+        gas_from = int(np.argmax(moving)) if not moving[0] and moving.any() else 0
+        # a key released at the chain start still drives for the key-to-game lag
+        released = [w for w in windows if w[0] in ("a", "s") and t0 - 0.06 <= w[2] <= t0 + 0.06]
         gas_until = (
-            int(np.searchsorted(tt, released[0] + SPEED_LAG_S)) if released and not gas else 0
+            int(np.searchsorted(tt, released[0][2] + SPEED_LAG_S))
+            if released and mode == "coast"
+            else 0
         )
+        until_mode = "throttle" if released and released[0][0] == "a" else "brake"
         out.append(
             {
                 "label": label,
@@ -147,7 +159,8 @@ def segments(run, label, tmin=0.0, max_heading=MAX_HEADING_DEG):
                 "r": r[start : stop + 1],
                 "v": v[start : stop + 1],
                 "u": u[start : stop + 1],
-                "throttle": gas,
+                "mode": mode,
+                "until_mode": until_mode,
                 "n_speed": int(np.searchsorted(tt, speed_end)),
                 "gas_from": gas_from,
                 "gas_until": gas_until,
@@ -175,6 +188,8 @@ class Law:
         f = r / (sign * max(self.rate_limit(v[0]), 0.3))
         out = np.zeros(len(u))
         for k in range(len(u)):
+            if v[k] != 0:  # the turn direction follows the sign of the speed, also across zero
+                sign = 1.0 if v[k] > 0 else -1.0
             if u[k] != 0:
                 f += self.a_on * (u[k] - f)
                 b = self.b_on
@@ -186,15 +201,21 @@ class Law:
         return out
 
 
-def drive(v, throttle):
-    return THROTTLE_RATE * (LIMIT - v) if throttle else -COAST_DRAG * v
+def drive(v, mode):
+    """Speed change from the drive law: throttle, brake or reverse, or coast (x0.98, x0.95 in reverse)."""
+    if mode == "throttle":
+        return THROTTLE_RATE * (LIMIT - v)
+    if mode == "brake":
+        return BRAKE_RATE * (-BRAKE_CAP - v)
+    return -(COAST_DRAG if v >= 0 else REVERSE_COAST_DRAG) * v
 
 
-def throttle_at(seg, k):
-    """Whether the throttle law drives update k: on from the first movement, or until a release."""
-    if seg["throttle"]:
-        return k >= seg["gas_from"]
-    return k < seg["gas_until"]
+def mode_at(seg, k):
+    """The drive mode of update k: the held key from the first movement, else coast, except that
+    a key released at the chain start drives for the key-to-game lag."""
+    if seg["mode"] != "coast":
+        return seg["mode"] if k >= seg["gas_from"] else "coast"
+    return seg["until_mode"] if k < seg["gas_until"] else "coast"
 
 
 def speed_one_step(seg, c_on, c_off, c):
@@ -204,7 +225,7 @@ def speed_one_step(seg, c_on, c_off, c):
     for k in range(1, len(out)):
         m = m + c_on * (1 - m) if seg["u"][k] != 0 else m * (1 - c_off)
         vp = seg["v"][k - 1]
-        out[k] = vp + drive(vp, throttle_at(seg, k)) - c * vp * m
+        out[k] = vp + drive(vp, mode_at(seg, k)) - c * vp * m
     return out
 
 
@@ -215,7 +236,7 @@ def speed_free(seg, c_on, c_off, c, v_law=None):
     out[0] = v
     for k in range(1, len(out)):
         m = m + c_on * (1 - m) if seg["u"][k] != 0 else m * (1 - c_off)
-        v = v + drive(v, throttle_at(seg, k)) - c * v * m
+        v = v + drive(v, mode_at(seg, k)) - c * v * m
         out[k] = v
     return out
 

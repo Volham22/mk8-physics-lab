@@ -72,7 +72,7 @@
     0.6460969751985643,
     0.6560419037538583
    ],
-   "fit_yaw_rate_rms_deg_per_update": 0.005561592798591449,
+   "fit_yaw_rate_rms_deg_per_update": 0.005561592798591341,
    "fit_segments": 22
   },
   "reverse": {
@@ -104,7 +104,7 @@
    "c_on": 0.7842934054949313,
    "c_off": 0.30631875276827236,
    "C": 0.003960437815329046,
-   "one_step_speed_rms": 0.0017308061515591132,
+   "one_step_speed_rms": 0.001730806151560374,
    "fit_segments": 22
   }
  },
@@ -159,7 +159,7 @@
      0.6488054349492867,
      0.6544010170618948
     ],
-    "fit_yaw_rate_rms_deg_per_update": 0.00486151883254109,
+    "fit_yaw_rate_rms_deg_per_update": 0.004861518832540832,
     "fit_segments": 11
    },
    "reverse": {
@@ -191,7 +191,7 @@
     "c_on": 0.7842934054949313,
     "c_off": 0.30631875276827236,
     "C": 0.003960437815329046,
-    "one_step_speed_rms": 0.0017308061515591132,
+    "one_step_speed_rms": 0.001730806151560374,
     "fit_segments": 22
    }
   },
@@ -201,7 +201,7 @@
     "yaw_rate_rms_median": 0.004406917906441585,
     "yaw_rate_rms_max": 0.011066624799833327,
     "heading_error_end_max_deg": 0.16865004009506884,
-    "heading_error_over_change": 0.005351379210953626,
+    "heading_error_over_change": 0.005351379210952182,
     "joint_speed_rms_median": 0.005980251555379536,
     "joint_speed_rms_max": 0.011817586986943775,
     "joint_speed_max_err_max": 0.02069141912562955,
@@ -222,10 +222,10 @@
     "yaw_rate_rms_median": 0.0034122949911977573,
     "yaw_rate_rms_max": 0.010325842983078828,
     "heading_error_end_max_deg": 0.11836646269230434,
-    "heading_error_over_change": 0.0027353122960824534,
+    "heading_error_over_change": 0.0027353122960722008,
     "joint_speed_rms_median": 0.007176653116135341,
-    "joint_speed_rms_max": 0.010376460696904588,
-    "joint_speed_max_err_max": 0.019366087044646374,
+    "joint_speed_rms_max": 0.010376482947011142,
+    "joint_speed_max_err_max": 0.019366108416631,
     "joint_yaw_rate_rms_median": 0.0024072081840770367,
     "joint_heading_error_end_max_deg": 0.10469884365191134
    },
@@ -473,15 +473,15 @@
     "speed_at_start": 0.16,
     "updates": 44,
     "cut_by_wall": true,
-    "yaw_rate_rms": 0.008797729516253737,
-    "yaw_rate_max": 0.030955246385556134,
-    "heading_error_end_deg": 0.026063342337885,
+    "yaw_rate_rms": 0.008797729516254103,
+    "yaw_rate_max": 0.030955246385556245,
+    "heading_error_end_deg": 0.026063342337706297,
     "heading_change_deg": -37.08524432619208,
     "joint_updates": 44,
-    "joint_speed_max_err": 0.018138209788363557,
-    "joint_speed_rms": 0.007773859892680635,
-    "joint_yaw_rate_rms": 0.00947727535064705,
-    "joint_heading_error_end_deg": -0.009043901155164367,
+    "joint_speed_max_err": 0.018138213967552996,
+    "joint_speed_rms": 0.0077738644830449895,
+    "joint_yaw_rate_rms": 0.009477277165214704,
+    "joint_heading_error_end_deg": -0.009043973853787884,
     "joint_heading_change_deg": -37.08524432619208
    },
    {
@@ -538,7 +538,7 @@
     "yaw_rate_rms_median": 0.003604932862279728,
     "yaw_rate_rms_max": 0.010966580343311876,
     "heading_error_end_max_deg": 0.1779310870246248,
-    "heading_error_over_change": 0.003811819103467954,
+    "heading_error_over_change": 0.003811819103463752,
     "joint_speed_rms_median": 0.006306724892711933,
     "joint_speed_rms_max": 0.011817586986943775,
     "joint_speed_max_err_max": 0.02069141912562955,
@@ -597,15 +597,15 @@
     "speed_at_start": 0.16,
     "updates": 79,
     "cut_by_wall": false,
-    "yaw_rate_rms": 0.006336463417265705,
-    "yaw_rate_max": 0.03253214977286456,
-    "heading_error_end_deg": 0.012467505084104415,
+    "yaw_rate_rms": 0.006336463417263497,
+    "yaw_rate_max": 0.03253214977286367,
+    "heading_error_end_deg": 0.012467505082899483,
     "heading_change_deg": -13.697915065417334,
     "joint_updates": 79,
-    "joint_speed_max_err": 0.019366087044646374,
-    "joint_speed_rms": 0.010376460696904588,
-    "joint_yaw_rate_rms": 0.006888987280584162,
-    "joint_heading_error_end_deg": 0.08069727879952779,
+    "joint_speed_max_err": 0.019366108416631,
+    "joint_speed_rms": 0.010376482947011142,
+    "joint_yaw_rate_rms": 0.006888997731833317,
+    "joint_heading_error_end_deg": 0.08069787266641848,
     "joint_heading_change_deg": -13.697915065417334
    },
    {
@@ -1047,15 +1047,15 @@
     "speed_at_start": 0.16,
     "updates": 44,
     "cut_by_wall": true,
-    "yaw_rate_rms": 0.008753508988941311,
-    "yaw_rate_max": 0.030911076592525344,
-    "heading_error_end_deg": -0.009277815103111799,
+    "yaw_rate_rms": 0.008753508988941713,
+    "yaw_rate_max": 0.030911076592525455,
+    "heading_error_end_deg": -0.009277815103283814,
     "heading_change_deg": -37.08524432619208,
     "joint_updates": 44,
-    "joint_speed_max_err": 0.018138209788363557,
-    "joint_speed_rms": 0.007773859892680635,
-    "joint_yaw_rate_rms": 0.009438302085210943,
-    "joint_heading_error_end_deg": -0.044218187968597306,
+    "joint_speed_max_err": 0.018138213967552996,
+    "joint_speed_rms": 0.0077738644830449895,
+    "joint_yaw_rate_rms": 0.009438303949632581,
+    "joint_heading_error_end_deg": -0.04421826064038214,
     "joint_heading_change_deg": -37.08524432619208
    },
    {

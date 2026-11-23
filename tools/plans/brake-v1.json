@@ -1,0 +1,348 @@
+{
+ "b1": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev_run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 4.0
+  },
+  {
+   "phase": "throttle_in_reverse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.6
+  },
+  {
+   "phase": "both_low_speed",
+   "keys": [
+    "a",
+    "s"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "release1",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "brake_low",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "idle1",
+   "keys": [],
+   "seconds": 3.0
+  },
+  {
+   "phase": "fwd_run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.5
+  },
+  {
+   "phase": "both_mid_speed",
+   "keys": [
+    "a",
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "release2",
+   "keys": [],
+   "seconds": 0.4
+  },
+  {
+   "phase": "tap_short",
+   "keys": [
+    "s"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "gap1",
+   "keys": [],
+   "seconds": 0.6
+  },
+  {
+   "phase": "tap_mid",
+   "keys": [
+    "s"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "gap2",
+   "keys": [],
+   "seconds": 0.6
+  },
+  {
+   "phase": "tap_long",
+   "keys": [
+    "s"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "gap3",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "stop",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "b2": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev_start_left",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "rev_a",
+   "keys": [
+    "s"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "rev_start_right",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "rev_align",
+   "align": {
+    "base": [
+     "s"
+    ],
+    "direction": "reverse",
+    "tolerance_deg": 2.0,
+    "max_seconds": 1.0
+   }
+  },
+  {
+   "phase": "rev_b",
+   "keys": [
+    "s"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "rev_left",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "rev_right",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "rev_align2",
+   "align": {
+    "base": [
+     "s"
+    ],
+    "direction": "reverse",
+    "tolerance_deg": 2.0,
+    "max_seconds": 1.0
+   }
+  },
+  {
+   "phase": "rev_c",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "coast_left",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "coast_right",
+   "keys": [
+    "Right"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "coast_idle",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "fwd_run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 4.5
+  },
+  {
+   "phase": "brake_left0",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "brake_right0",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "brake_align0",
+   "align": {
+    "base": [
+     "s"
+    ],
+    "direction": "forward",
+    "tolerance_deg": 2.0,
+    "max_seconds": 0.8
+   }
+  },
+  {
+   "phase": "brake_run0",
+   "keys": [
+    "s"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "brake_right1",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "brake_left1",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "brake_align1",
+   "align": {
+    "base": [
+     "s"
+    ],
+    "direction": "forward",
+    "tolerance_deg": 2.0,
+    "max_seconds": 0.8
+   }
+  },
+  {
+   "phase": "brake_run1",
+   "keys": [
+    "s"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "stop",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  }
+ ],
+ "e1": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tilt",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.12
+  },
+  {
+   "phase": "rev_long",
+   "keys": [
+    "s"
+   ],
+   "seconds": 8.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "e2": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tilt",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.12
+  },
+  {
+   "phase": "rev_long",
+   "keys": [
+    "s"
+   ],
+   "seconds": 8.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ]
+}

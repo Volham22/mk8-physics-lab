@@ -70,11 +70,12 @@ class SteeringModelTests(unittest.TestCase):
         expected = r[29] + b * (f1 - r[29])
         self.assertAlmostEqual(r[30], expected)
 
-    def test_turn_drag_uses_the_throttle_or_coast_law(self):
+    def test_turn_drag_uses_the_drive_mode(self):
         seg = {
             "v": np.full(6, 5.0),
             "u": np.array([0, 0, 1, 1, 1, 1], float),
-            "throttle": True,
+            "mode": "throttle",
+            "until_mode": "throttle",
             "n_speed": 6,
             "gas_from": 0,
             "gas_until": 0,
@@ -83,10 +84,28 @@ class SteeringModelTests(unittest.TestCase):
         self.assertAlmostEqual(v[1], 5.0 + 0.0105 * (7.825 - 5.0))  # no steering yet
         m = 0.8
         self.assertAlmostEqual(v[2], 5.0 + 0.0105 * (7.825 - 5.0) - 0.004 * 5.0 * m)
-        coast = dict(seg, throttle=False)
+        coast = dict(seg, mode="coast")
         self.assertAlmostEqual(
             self.fit.speed_one_step(coast, 0.8, 0.3, 0.004)[1], 5.0 - 0.020005 * 5.0
         )
+        brake = dict(seg, mode="brake")
+        self.assertAlmostEqual(
+            self.fit.speed_one_step(brake, 0.8, 0.3, 0.004)[1], 5.0 + 0.014 * (-4.0 - 5.0)
+        )
+
+    def test_drive_laws(self):
+        drive = self.fit.drive
+        self.assertAlmostEqual(drive(-3.0, "brake"), 0.014 * (-4.0 + 3.0))  # approaches -4.0
+        self.assertAlmostEqual(drive(-4.0, "brake"), 0.0)  # the cap
+        self.assertAlmostEqual(drive(0.0, "brake"), -0.056)  # no pause at zero
+        self.assertAlmostEqual(drive(4.0, "coast"), -0.020005 * 4.0)
+        self.assertAlmostEqual(drive(-4.0, "coast"), 0.05 * 4.0)  # reverse coast is x0.95
+
+    def test_turn_direction_follows_the_sign_of_the_speed(self):
+        seg = {"v": np.array([-1.0] * 5 + [1.0] * 5), "u": np.ones(10), "r": np.zeros(10)}
+        r = self.law().yaw(seg)
+        self.assertLess(r[4], 0.0)  # reversing: Left lowers the heading
+        self.assertGreater(r[9], 0.0)  # moving forward: Left raises it
 
     def test_response_index_finds_the_first_step(self):
         t = np.arange(20) * 0.0167
@@ -131,6 +150,28 @@ class SteeringModelTests(unittest.TestCase):
         )
         self.assertTrue(np.allclose(x, [2.0, -1.0], atol=1e-4))
         self.assertLess(c, 1e-8)
+
+    def test_shared_slope_fit_gives_each_window_its_own_intercept(self):
+        brake = load_tool("brake_law")
+        v1 = np.linspace(0, -3.5, 40)
+        v2 = np.linspace(1.0, -1.0, 40)
+        windows = [(v1, -0.056 - 0.014 * v1), (v2, -0.028 - 0.014 * v2)]  # road and a half cap
+        slope, intercepts, rms, n = brake.shared_slope_fit(windows)
+        self.assertAlmostEqual(slope, -0.014)
+        self.assertAlmostEqual(intercepts[0], -0.056)
+        self.assertAlmostEqual(intercepts[1], -0.028)
+        self.assertAlmostEqual(-intercepts[1] / slope, -2.0)  # the cap of the second window
+        self.assertLess(rms, 1e-12)
+        self.assertEqual(n, 80)
+
+    def test_reverse_brake_model_file(self):
+        path = TOOLS.parent / "models" / "mk8dx-4.0.0-reverse-brake.v1.json"
+        model = json.loads(path.read_text())
+        self.assertEqual(model["main_build_id"], self.fit.METADATA["main_build_id"])
+        self.assertAlmostEqual(model["measured"]["reverse_runup"]["rate"], 0.014, delta=0.0002)
+        self.assertGreater(len(model["measured"]["reverse_runup"]["windows"]), 6)
+        for window in model["measured"]["reverse_runup"]["windows"]:
+            self.assertAlmostEqual(window["cap"], -4.0, delta=0.01)
 
     def test_model_file_matches_the_tool_metadata(self):
         path = TOOLS.parent / "models" / "mk8dx-4.0.0-steering.v1.json"

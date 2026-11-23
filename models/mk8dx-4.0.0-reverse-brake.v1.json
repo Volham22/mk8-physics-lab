@@ -1,0 +1,657 @@
+{
+ "id": "mk8dx-4.0.0-reverse-brake-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "150cc Solo Time Trial at Mario Kart Stadium, Mario (and Baby Mario for the reverse run-up), standard kart, tires and glider, zero coins, keyboard keys `s` (brake and reverse) and `a` (throttle) as digital buttons. Speed is the signed forward speed in native units per update.",
+ "step": {
+  "update_rate_hz": 60,
+  "source": "docs/mk8dx-memory-discovery.md#time-base-one-update-is-a-fixed-160-s-step"
+ },
+ "law": {
+  "brake": "while s is held, v = v + 0.014 * (-4.0 - v), at any speed and through zero, with no pause at v = 0",
+  "coast": "no key: v = v * (1 - 0.02) while v > 0, v = v * (1 - 0.05) while v < 0",
+  "throttle_in_reverse": "a held while v < 0: v = v + 0.0795, not the forward law",
+  "both_keys": "a and s held, moving forward: the throttle law and the brake law add",
+  "off_road": "an off-road surface adds +0.028 to the brake term, which halves the reverse cap to -2.0",
+  "key_lag": "the first visible effect of a press or release comes 0 to 2 updates after the host event"
+ },
+ "not_covered": [
+  "Why the cap halves off-road, which surfaces do it, and where the Stadium road edge lies (it depends on z)",
+  "The cause of the throttle term running 0.005 to 0.006 below the forward law just after a reversal",
+  "Racers other than Mario and Baby Mario for the reverse law, other equipment, coins",
+  "Analog brake input",
+  "Brake against a wall and the bounce that follows",
+  "Steering release decay below speed 0.5 and short taps from rest, which the steering model fits poorly"
+ ],
+ "evidence": [
+  "captures/suyu-discovery-fw225-brake-v1/b1, b2, e1, e2",
+  "captures/suyu-discovery-fw225-steering-v1/a1 to a8",
+  "captures/suyu-discovery-fw225-accel-v1/mario-a, baby-a",
+  "tools/plans/brake-v1.json",
+  "tools/brake_law.py publish (this file)"
+ ],
+ "measured": {
+  "reverse_runup": {
+   "windows": [
+    {
+     "capture": "a3",
+     "phase": "reverse_runup",
+     "updates": 355,
+     "intercept": -0.055884270977345885,
+     "cap": -4.001779455891787,
+     "first_update_lag": 0
+    },
+    {
+     "capture": "a4",
+     "phase": "reverse_runup",
+     "updates": 356,
+     "intercept": -0.05588482343163535,
+     "cap": -4.001819016222221,
+     "first_update_lag": 0
+    },
+    {
+     "capture": "a7",
+     "phase": "reverse_runup",
+     "updates": 356,
+     "intercept": -0.05588581092882089,
+     "cap": -4.001889729248994,
+     "first_update_lag": 0
+    },
+    {
+     "capture": "b1",
+     "phase": "rev_run",
+     "updates": 236,
+     "intercept": -0.05589921295911027,
+     "cap": -4.002849426289705,
+     "first_update_lag": 0
+    },
+    {
+     "capture": "e1",
+     "phase": "rev_long",
+     "updates": 274,
+     "intercept": -0.05582315754407697,
+     "cap": -3.99740322484399,
+     "first_update_lag": 0
+    },
+    {
+     "capture": "e2",
+     "phase": "rev_long",
+     "updates": 294,
+     "intercept": -0.05581955359207189,
+     "cap": -3.997145151850611,
+     "first_update_lag": 0
+    },
+    {
+     "capture": "mario-a",
+     "phase": "reverse_runup",
+     "updates": 520,
+     "intercept": -0.05587405916195972,
+     "cap": -4.00104820482051,
+     "first_update_lag": 0
+    },
+    {
+     "capture": "baby-a",
+     "phase": "reverse_runup",
+     "updates": 526,
+     "intercept": -0.05587819192776859,
+     "cap": -4.001344145288566,
+     "first_update_lag": 0
+    }
+   ],
+   "slope": -0.0139648552833335,
+   "rate": 0.0139648552833335,
+   "rms": 0.00029087919370357604,
+   "updates": 2917
+  },
+  "brake_from_forward": {
+   "windows": [
+    {
+     "capture": "a1",
+     "phase": "brake_stop",
+     "updates": 88,
+     "start_speed": 2.428114175796509,
+     "intercept": -0.055992084303074605,
+     "cap": -4.009896320433725,
+     "first_update_lag": 1,
+     "median_residual_vs_road_law": -2.6482343673667197e-06
+    },
+    {
+     "capture": "a2",
+     "phase": "brake_stop",
+     "updates": 89,
+     "start_speed": 1.0147570371627808,
+     "intercept": -0.027501723881442373,
+     "cap": -1.9695473524589708,
+     "first_update_lag": 0,
+     "median_residual_vs_road_law": 0.02845173987746239
+    },
+    {
+     "capture": "a3",
+     "phase": "brake_stop",
+     "updates": 89,
+     "start_speed": 1.6825238466262817,
+     "intercept": -0.02714512660580641,
+     "cap": -1.9440094907907133,
+     "first_update_lag": 0,
+     "median_residual_vs_road_law": 0.028741468846797943
+    },
+    {
+     "capture": "a4",
+     "phase": "brake_stop",
+     "updates": 58,
+     "start_speed": 0.9039539098739624,
+     "intercept": -0.05597413348474091,
+     "cap": -4.008610765139955,
+     "first_update_lag": 1,
+     "median_residual_vs_road_law": -6.34513795373659e-07
+    },
+    {
+     "capture": "a5",
+     "phase": "brake_stop",
+     "updates": 87,
+     "start_speed": 2.3293986320495605,
+     "intercept": -0.0559886372267406,
+     "cap": -4.009649456633601,
+     "first_update_lag": 1,
+     "median_residual_vs_road_law": 1.3992786407485136e-06
+    },
+    {
+     "capture": "a7",
+     "phase": "brake_stop",
+     "updates": 88,
+     "start_speed": 3.592996597290039,
+     "intercept": -0.0560066520533797,
+     "cap": -4.010939595908687,
+     "first_update_lag": 2,
+     "median_residual_vs_road_law": -8.837759494784159e-06
+    },
+    {
+     "capture": "a8",
+     "phase": "brake_stop",
+     "updates": 88,
+     "start_speed": 2.239596128463745,
+     "intercept": -0.05598526483607183,
+     "cap": -4.009407941478341,
+     "first_update_lag": 1,
+     "median_residual_vs_road_law": 1.9877254962934188e-06
+    },
+    {
+     "capture": "b1",
+     "phase": "brake_low",
+     "updates": 88,
+     "start_speed": 0.5083009004592896,
+     "intercept": -0.055948994426876925,
+     "cap": -4.006810421093423,
+     "first_update_lag": 1,
+     "median_residual_vs_road_law": -3.728866577110135e-07
+    },
+    {
+     "capture": "b1",
+     "phase": "tap_mid",
+     "updates": 16,
+     "start_speed": 0.28792592883110046,
+     "intercept": -0.05599519468175711,
+     "cap": -4.010119071492011,
+     "first_update_lag": 1,
+     "median_residual_vs_road_law": -4.5672804117186105e-07
+    }
+   ],
+   "slope": -0.013963474321704729,
+   "rate": 0.013963474321704729,
+   "rms": 0.0003209508389350819,
+   "updates": 691
+  },
+  "coast": [
+   {
+    "capture": "b1",
+    "phase": "idle1",
+    "start_speed": -2.449904203414917,
+    "updates": 166,
+    "drag": 0.05000179159256932
+   },
+   {
+    "capture": "b1",
+    "phase": "gap2",
+    "start_speed": -0.5648960471153259,
+    "updates": 32,
+    "drag": 0.049999559789066186
+   },
+   {
+    "capture": "b1",
+    "phase": "release1",
+    "start_speed": 1.007568597793579,
+    "updates": 26,
+    "drag": 0.01999807762585818
+   },
+   {
+    "capture": "b1",
+    "phase": "release2",
+    "start_speed": 2.1222078800201416,
+    "updates": 20,
+    "drag": 0.01999932871002853
+   }
+  ],
+  "throttle_in_reverse": {
+   "updates": 47,
+   "speed_range": [
+    -3.7823708057403564,
+    -0.10644783079624176
+   ],
+   "intercept": 0.07941339998068757,
+   "slope": -0.00022477502491294974,
+   "mean": 0.07985002741693183,
+   "forward_law_at_zero": 0.08216250000000001,
+   "after_crossing_zero": {
+    "updates": 39,
+    "speed_range": [
+     0.12243949621915817,
+     2.4961342811584473
+    ],
+    "mean_below_forward_law": -0.005472286193550402
+   }
+  },
+  "both_keys": {
+   "both_low_speed": {
+    "updates": 87,
+    "speed_range": [
+     1.068359613418579,
+     2.603496789932251
+    ],
+    "mean_residual_vs_sum_of_laws": -0.003881832853267938,
+    "sd": 0.0027262632679549534
+   },
+   "both_mid_speed": {
+    "updates": 57,
+    "speed_range": [
+     2.3004496097564697,
+     6.0921173095703125
+    ],
+    "mean_residual_vs_sum_of_laws": -0.0005944297158927286,
+    "sd": 0.00016273670979674522
+   }
+  },
+  "brake_key_lag_updates": [
+   {
+    "capture": "a1",
+    "press_s": 5.49,
+    "held_s": 5.34,
+    "speed": 0.0,
+    "updates_before_effect": 0
+   },
+   {
+    "capture": "a1",
+    "press_s": 21.74,
+    "held_s": 1.5,
+    "speed": 2.5702242851257324,
+    "updates_before_effect": 1
+   },
+   {
+    "capture": "a5",
+    "press_s": 5.49,
+    "held_s": 5.3,
+    "speed": 0.0,
+    "updates_before_effect": 0
+   },
+   {
+    "capture": "a5",
+    "press_s": 21.52,
+    "held_s": 1.5,
+    "speed": 2.468681573867798,
+    "updates_before_effect": 1
+   },
+   {
+    "capture": "b1",
+    "press_s": 2.01,
+    "held_s": 4.0,
+    "speed": 0.0,
+    "updates_before_effect": 0
+   },
+   {
+    "capture": "b1",
+    "press_s": 7.61,
+    "held_s": 1.5,
+    "speed": 2.597698211669922,
+    "updates_before_effect": 0
+   },
+   {
+    "capture": "b1",
+    "press_s": 9.61,
+    "held_s": 1.5,
+    "speed": 0.5839844942092896,
+    "updates_before_effect": 1
+   },
+   {
+    "capture": "b1",
+    "press_s": 16.61,
+    "held_s": 1.0,
+    "speed": 6.2014923095703125,
+    "updates_before_effect": 0
+   },
+   {
+    "capture": "b1",
+    "press_s": 18.02,
+    "held_s": 0.15,
+    "speed": 1.3885194063186646,
+    "updates_before_effect": 1
+   },
+   {
+    "capture": "b1",
+    "press_s": 18.77,
+    "held_s": 0.3,
+    "speed": 0.3559268116950989,
+    "updates_before_effect": 1
+   },
+   {
+    "capture": "b1",
+    "press_s": 19.67,
+    "held_s": 0.6,
+    "speed": -0.10395821183919907,
+    "updates_before_effect": 1
+   },
+   {
+    "capture": "b1",
+    "press_s": 21.27,
+    "held_s": 1.5,
+    "speed": -0.10600089281797409,
+    "updates_before_effect": 1
+   }
+  ],
+  "turn_drag_brake": {
+   "c_on": 0.7441060865634483,
+   "c_off": 0.21757898997030078,
+   "C": 0.00403697033210557,
+   "one_step_speed_rms": 0.007756840343695822,
+   "segments": 19,
+   "free_run_speed_max_err_median": 0.011754996011279273,
+   "free_run_speed_max_err_worst": 0.3855678029057268,
+   "forward_throttle_C_for_comparison": 0.004
+  },
+  "steering_law_on_brake_captures": [
+   {
+    "capture": "b2",
+    "t0": 2.06,
+    "mode": "brake",
+    "speed_at_start": -0.11,
+    "min_speed": -1.85,
+    "max_speed": 0.0,
+    "updates": 49,
+    "yaw_rate_rms": 0.027481081721798795,
+    "heading_error_end_deg": -0.2120607451793022,
+    "heading_change_deg": -33.60471547709534,
+    "cut_by_wall": false
+   },
+   {
+    "capture": "b2",
+    "t0": 2.86,
+    "mode": "brake",
+    "speed_at_start": -1.91,
+    "min_speed": -2.98,
+    "max_speed": -1.82,
+    "updates": 70,
+    "yaw_rate_rms": 0.0034880280632980337,
+    "heading_error_end_deg": 0.014260975882091152,
+    "heading_change_deg": 40.498636262100604,
+    "cut_by_wall": false
+   },
+   {
+    "capture": "b2",
+    "t0": 4.08,
+    "mode": "brake",
+    "speed_at_start": -3.06,
+    "min_speed": -3.39,
+    "max_speed": -3.03,
+    "updates": 80,
+    "yaw_rate_rms": 0.011323503845918766,
+    "heading_error_end_deg": -0.002026745673796418,
+    "heading_change_deg": -15.518080215982565,
+    "cut_by_wall": false
+   },
+   {
+    "capture": "b2",
+    "t0": 5.8,
+    "mode": "coast",
+    "speed_at_start": -3.4,
+    "min_speed": -3.58,
+    "max_speed": -0.1,
+    "updates": 70,
+    "yaw_rate_rms": 0.09865076045193329,
+    "heading_error_end_deg": 3.5283948585192872,
+    "heading_change_deg": 10.131656851622068,
+    "cut_by_wall": false
+   },
+   {
+    "capture": "b2",
+    "t0": 14.9,
+    "mode": "brake",
+    "speed_at_start": 7.2,
+    "min_speed": 1.06,
+    "max_speed": 7.37,
+    "updates": 55,
+    "yaw_rate_rms": 0.023138419521548586,
+    "heading_error_end_deg": -0.043142855900092425,
+    "heading_change_deg": -10.206584832505342,
+    "cut_by_wall": false
+   },
+   {
+    "capture": "b2",
+    "t0": 15.81,
+    "mode": "brake",
+    "speed_at_start": 0.91,
+    "min_speed": -0.98,
+    "max_speed": 1.13,
+    "updates": 50,
+    "yaw_rate_rms": 0.09243024109571926,
+    "heading_error_end_deg": -0.32276398039984944,
+    "heading_change_deg": -37.14929741627063,
+    "cut_by_wall": true
+   },
+   {
+    "capture": "e1",
+    "t0": 1.98,
+    "mode": "brake",
+    "speed_at_start": -0.11,
+    "min_speed": -1.8,
+    "max_speed": 0.0,
+    "updates": 45,
+    "yaw_rate_rms": 0.09430865879291943,
+    "heading_error_end_deg": -3.4708718216998413,
+    "heading_change_deg": -15.169090774774958,
+    "cut_by_wall": false
+   },
+   {
+    "capture": "e2",
+    "t0": 2.05,
+    "mode": "brake",
+    "speed_at_start": -0.11,
+    "min_speed": -1.8,
+    "max_speed": 0.0,
+    "updates": 45,
+    "yaw_rate_rms": 0.09440703718737481,
+    "heading_error_end_deg": 3.4786098133002374,
+    "heading_change_deg": 15.16905166266315,
+    "cut_by_wall": false
+   }
+  ],
+  "off_road_e1": {
+   "on_road_updates": 258,
+   "on_road_max_abs_residual": 0.0011630764007568364,
+   "on_road_x_range": [
+    -41.8838399977887,
+    183.5997314453125
+   ],
+   "wall_contact_s": 6.76,
+   "wall_contact_x": -46.096832275390625,
+   "beyond_wall_updates": 78,
+   "beyond_wall_x_range": [
+    -111.62939453125,
+    -69.89672088623047
+   ],
+   "beyond_wall_z_range": [
+    1014.2464599609375,
+    1161.2410888671875
+   ],
+   "beyond_wall_offset": 0.028011333107948302,
+   "beyond_wall_speed": -1.9850324988365173,
+   "beyond_wall_cap": 1.999190492289407
+  },
+  "older_captures": {
+   "windows": 66,
+   "road_law_holds": 50,
+   "offsets": [
+    {
+     "capture": "fw225-cap-highway-v1/excitebike-left-scout",
+     "course": "excitebike",
+     "press_s": 1.01,
+     "start_speed": -0.17,
+     "updates": 406,
+     "median_offset": 0.0249
+    },
+    {
+     "capture": "fw225-cap-highway-v1/highway-scout-a",
+     "course": "turnpike",
+     "press_s": 6.81,
+     "start_speed": 2.22,
+     "updates": 57,
+     "median_offset": 0.0052
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-baby-a",
+     "course": "toad-circuit",
+     "press_s": 22.72,
+     "start_speed": 6.76,
+     "updates": 23,
+     "median_offset": 0.0293
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-baby-b",
+     "course": "toad-circuit",
+     "press_s": 23.23,
+     "start_speed": 6.75,
+     "updates": 25,
+     "median_offset": 0.0293
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-center-scout",
+     "course": "toad-circuit",
+     "press_s": 21.49,
+     "start_speed": -0.02,
+     "updates": 57,
+     "median_offset": 0.0386
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-one-a",
+     "course": "toad-circuit",
+     "press_s": 31.44,
+     "start_speed": 7.7,
+     "updates": 21,
+     "median_offset": 0.0293
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-one-b",
+     "course": "toad-circuit",
+     "press_s": 1.31,
+     "start_speed": -0.08,
+     "updates": 910,
+     "median_offset": 0.028
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-one-b",
+     "course": "toad-circuit",
+     "press_s": 46.52,
+     "start_speed": 4.25,
+     "updates": 46,
+     "median_offset": 0.0291
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-one-c",
+     "course": "toad-circuit",
+     "press_s": 31.5,
+     "start_speed": 6.48,
+     "updates": 25,
+     "median_offset": 0.0294
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-zero-a",
+     "course": "toad-circuit",
+     "press_s": 23.1,
+     "start_speed": 7.49,
+     "updates": 23,
+     "median_offset": 0.0294
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-circuit-zero-b",
+     "course": "toad-circuit",
+     "press_s": 23.95,
+     "start_speed": 7.65,
+     "updates": 14,
+     "median_offset": 0.0295
+    },
+    {
+     "capture": "fw225-cap-never-boosted-v1/toad-coin-align-d",
+     "course": "toad-circuit",
+     "press_s": 0.55,
+     "start_speed": -0.08,
+     "updates": 257,
+     "median_offset": 0.0281
+    },
+    {
+     "capture": "fw225-cap-rolling-v1/approach-scout-a",
+     "course": "stadium",
+     "press_s": 10.36,
+     "start_speed": -3.52,
+     "updates": 24,
+     "median_offset": 0.073
+    },
+    {
+     "capture": "fw225-cap-rolling-v1/rolling-pilot-c",
+     "course": "stadium",
+     "press_s": 1.01,
+     "start_speed": -0.17,
+     "updates": 830,
+     "median_offset": 0.0278
+    },
+    {
+     "capture": "fw225-cap-v1/cap-boost",
+     "course": "stadium",
+     "press_s": 6.06,
+     "start_speed": 6.79,
+     "updates": 68,
+     "median_offset": 0.0488
+    },
+    {
+     "capture": "fw225-cap-v1/cap-long",
+     "course": "stadium",
+     "press_s": 8.51,
+     "start_speed": 0.28,
+     "updates": 68,
+     "median_offset": 0.0305
+    }
+   ],
+   "by_course": {
+    "excitebike": {
+     "windows": 2,
+     "road_law_holds": 1
+    },
+    "stadium": {
+     "windows": 30,
+     "road_law_holds": 26
+    },
+    "time-trial-v1": {
+     "windows": 12,
+     "road_law_holds": 12
+    },
+    "toad-circuit": {
+     "windows": 21,
+     "road_law_holds": 11
+    },
+    "turnpike": {
+     "windows": 1,
+     "road_law_holds": 0
+    }
+   }
+  }
+ }
+}
