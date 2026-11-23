@@ -126,6 +126,26 @@ All six passed the practical steady-speed criterion. For Mario, one coin raised 
 
 The local dataset `captures/suyu-discovery-fw225-cap-highway-v1/` preserves launch and in-race inventories, the bounded signature search reads, course scouts, the predeclared scoring plan, and the synchronized road, HUD, minimap and clock captures. The results are in `stadium-post-boost-mario.v1.json`, `stadium-post-boost-baby.v1.json`, and their matching rendered summaries.
 
+## Never-boosted steady-speed windows on Toad Circuit
+
+On 2026-11-23, Suyu session `17216-3236080387461` used the same MK8DX 4.0.0 loader-reported `main`, emulator executable, X11/Vulkan renderer, firmware 22.5.0, 150cc Solo Time Trial, and standard equipment. On Toad Circuit, a fresh sweep found one resting group of five 7.825 values among 7,294 ordinary pages. The session-local profile used the observed group displacement to locate the watch fields. The stationary probe and driving traces confirmed the fields' behavior in this session. The probe repeated after switching to Baby Mario and observed five 7.700 values.
+
+Backing up through the last banked section produced a longer run-up than Mario Kart Stadium. Each scored pull began near `z = +2930` after the countdown and a stop. The preselected scoring interval was `z = -645` through `-1145`, after the mesh deck and before the grass at the bend. The road rose about 4.7 native units over 500 horizontal units. The controller logs show normal acceleration and braking. The road and HUD captures showed no boost visuals or item use in the accepted pulls, and the five candidates stayed equal and constant from the start of each pull. The one-coin setup collected a single coin before realigning and stopping.
+
+| Pass | Window (host s) | Median signed speed | Speed spread | All five candidates | Rendered forward px per race-clock second |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mario, zero coins A | 1.045 | 7.80886 | 0.01136 | 7.825 | 23.31–23.34 |
+| Mario, zero coins B | 1.190 | 7.80908 | 0.01091 | 7.825 | 23.21–23.26 |
+| Mario, one coin A | 1.076 | 7.85789 | 0.01165 | 7.875 | 23.28–23.33 |
+| Baby Mario, zero coins A | 1.081 | 7.69302 | 0.00566 | 7.700 | 22.92–22.97 |
+| Baby Mario, zero coins B | 1.091 | 7.69302 | 0.00554 | 7.700 | 22.90–22.97 |
+
+All five passed the existing criterion of at least 1.0 host second and speed spread at most 0.015 native units per update. The one valid one-coin pass was 0.04892 faster than the mean of Mario's zero-coin medians, alongside the candidate step of 0.05000. Baby Mario was 0.11595 slower than Mario at zero coins, alongside the candidate step of 0.12500. The common candidate value was 0.01592–0.01711 above the measured Mario medians and about 0.00698 above Baby Mario's. The rendered projection confirmed sustained forward motion and a lower speed for Baby Mario across all tested alignments. Variation across the 0–100 ms alignments and between Mario's zero-coin repeats overlapped the one-coin result.
+
+The successful one-coin setup ended near `x = -169.65`, `z = -472.37`, and 0.51° of yaw from the straight before the reverse run-up. One repeat lost alignment during the return and struck the roadside. A second reached the scoring interval about 35 native units left of the successful line and lost speed at the end. Both were excluded under the original criterion and retained in the dataset.
+
+These results apply to the Toad Circuit straight and its mild uphill grade. A clean one-coin replicate, an exact limiting value, and evidence of which field the update consumes remain open. The local dataset `captures/suyu-discovery-fw225-cap-never-boosted-v1/` holds the plan, inventories, provisional profile, all raw runs and rejected attempts, independent rendered fits, and analysis scripts.
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)
