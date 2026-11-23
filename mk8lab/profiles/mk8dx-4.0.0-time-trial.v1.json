@@ -96,5 +96,17 @@
     "captures/suyu-discovery-fw225-cap-highway-v1/stadium-post-boost-mario-rendered.v1.json",
     "captures/suyu-discovery-fw225-cap-highway-v1/stadium-post-boost-baby.v1.json",
     "captures/suyu-discovery-fw225-cap-highway-v1/stadium-post-boost-baby-rendered.v1.json"
-  ]
+  ],
+  "time_base": {
+    "status": "verified",
+    "update_rate_hz": 60,
+    "update_rate_uncertainty": "59.8 to 60.2 across counting methods, about 0.3 percent; 59.94 is not excluded",
+    "step_semantics": "The movement vector and signed forward speed are displacements per game update. Displacement per observed update does not depend on the host or guest time between observations.",
+    "evidence": [
+      "captures/suyu-discovery-fw225-time-base-v1/tb-a",
+      "captures/suyu-discovery-fw225-time-base-v1/tb-b"
+    ],
+    "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard equipment; the race-clock cross-check also covers Toad Circuit and Baby Mario",
+    "physical_units": "unknown"
+  }
 }

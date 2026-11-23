@@ -191,6 +191,26 @@ All numbers below come from raw captures already on disk plus the one-coin sessi
 - Pause-menu Restart needs a wait of about 24–26 s before throttle works. A restart resets coins.
 - The kart sat on the pause menu in one pass, and no input reached it. Check a screenshot before a pass.
 
+## Time base: one update is a fixed 1/60 s step
+
+The question was whether the movement and speed fields are a displacement per game update or a velocity scaled by elapsed time, and what the update rate is. The answer is a fixed step of 1/60 s of game time. The evidence has three parts.
+
+**1. Fast polling.** On 2026-11-23, Suyu session `36489-10047535691290` (captures in `captures/suyu-discovery-fw225-time-base-v1/`) ran a Mario Kart Stadium Time Trial, 150cc, Mario and standard equipment. The position triple was polled about 28,000 times per second (505,496 reads in the first run, 741,000 in the second) while a second connection streamed the bridge's guest-time channel. Guest time ran at 1.000000001 times host time in both runs.
+- Position changes arrived once per update. In the second run, with speed above 1.5, every observed change moved by one movement step (`|Δposition| / |movement|` median 1.0018, 1st–99th percentile 0.97–1.03). This held for gaps of 12 ms to 80 ms.
+- A time-scaled velocity would move farther across a longer gap. Regressing displacement per step on gap length gives a slope of -0.017, against 1 for time scaling. Sixteen gaps of 25–57 ms (emulator or reader stalls) still moved exactly one step.
+- The fields are therefore displacement per update. The speed field is the same quantity along the kart's forward axis.
+- Counting updates gives 59.99 per second over 17 s in the first run and 59.8–60.2 over 50 s in the second, depending on how multi-update gaps are counted. The uncertainty is about ±0.3% from frame pacing. This does not separate 60 from 59.94 Hz.
+
+**2. Rendered race clock.** On the earlier captures, `tools/time_base.py` integrates signed speed over the acceleration leg. Distance divided by that integral gives 59.6–60.0 updates per race-clock second for the five Toad Circuit passes (host rate 55.0–58.9, because the emulator ran below real time) and 59.9–60.9 at Mario Kart Stadium. The race-clock rate stays near 60 while the host rate varies, so the game counts its own steps. The displayed race time is not quantized to 1/60 s and cannot refine the rate.
+
+**3. Jitter.** Single-update gaps average about 16.68 ms with a standard deviation of about 0.7 ms, but with a heavy tail from 12 ms to 25 ms and occasional stalls. This host jitter does not change the step size.
+
+**Model consequence.** Advance the model in fixed steps of 1/60 s, with speed and movement in native units per update. A per-second figure is the per-update figure times 60. The 7.825 limit corresponds to 469.5 native units per second at zero coins.
+
+**Units.** Position and movement stay in native units. A conversion to metres needs an independent length reference that these runs do not provide, so the Rapier world scale is a modelling choice, not a measurement.
+
+**Reproduce.** `tools/time_base_capture.py` records the fast reads and the guest-time stream. `tools/update_counts.py <run> <label>` produces the gap table, regression and rate. `tools/time_base.py` produces the race-clock estimate from older captures.
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)

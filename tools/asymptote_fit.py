@@ -17,7 +17,7 @@ import numpy as np
 
 def load(run, label, profile):
     prof = json.load(open(profile))
-    fields = prof["field_candidates"]
+    fields = prof.get("field_candidates") or prof["verified_fields"]
     cands = [
         int(a, 16) for a in prof["hypotheses"]["normal_speed_limit"]["normalization_addresses"]
     ]
