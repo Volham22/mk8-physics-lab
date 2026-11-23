@@ -162,6 +162,35 @@ Observations that carry over to the next attempt:
 
 Local evidence is under `captures/suyu-discovery-fw225-cap-one-coin-v2/` (inventory, scan, candidate profile, per-attempt reads, controls, video and controller logs). The partial run `captures/suyu-discovery-fw225-cap-one-coin-v1/` contains only menu screenshots.
 
+## Limit-approach fits, coin steps and a surface check
+
+All numbers below come from raw captures already on disk plus the one-coin session `24641-6643894030260`. The reproducible fit is `tools/asymptote_fit.py`. It reads a capture and its session-local profile, takes the flat, never-boosted part of a pull (`z` from 1550 downward), and fits `v = V - A*exp(-k*d)` over distance `d` along `-z`. The fits use the Toad Circuit passes from `captures/suyu-discovery-fw225-cap-never-boosted-v1/`.
+
+| Pass | Candidate | Free limit V, fit to `z = -50` | to `z = -1000` | rms | Fixed-limit rms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Mario, zero coins A | 7.825 | 7.8188 | 7.8233 | 0.00038–0.00048 | 0.00087 / 0.00080 |
+| Mario, zero coins B | 7.825 | 7.8189 | 7.8234 | 0.00042–0.00050 | 0.00090 / 0.00081 |
+| Mario, one coin A | 7.875 | 7.8675 | 7.8727 | 0.00046–0.00054 | 0.00081 / 0.00097 |
+| Baby Mario, zero coins A | 7.700 | 7.6978 | 7.6992 | 0.00024–0.00031 | 0.00052 / 0.00047 |
+| Baby Mario, zero coins B | 7.700 | 7.6978 | 7.6992 | 0.00034–0.00035 | 0.00058 / 0.00050 |
+
+- The flat section keeps `y` constant at the rest height (101.78 for Mario, 101.51 for Baby Mario) from `z = 1543` to about `z = 312`. After that the road rises about 7 units. The first column uses only the flat part plus the first stretch up to `z = -50`. The second column extends to `z = -1000` over the rise and does not correct for grade.
+- The free limit moves up toward the candidate as the window grows: the shortfall is 0.0016–0.0062 at zero coins, 0.0023–0.0075 at one coin and 0.0008–0.0022 for Baby Mario. A limit fixed at the candidate doubles the rms. The residuals are small in both models. The data therefore support a limit within about 0.002–0.008 of the candidate (0.03–0.1%) and do not give an exact value. The measured steps match the candidate steps: one coin raises the extended-window limit by 0.0494 (candidate step 0.0500), and Baby Mario lowers it by 0.1241 (candidate step 0.1250).
+- The decay constant per unit of travel is `k` = 0.00140 for Mario and 0.00161 for Baby Mario. At about 7.8 native units per update that is about 0.011 per update for Mario and 0.012 for Baby Mario. It is a descriptive fit parameter. The game's update equation remains unknown.
+
+**Coins beyond one.** In the one-coin session the five candidates read 7.825, 7.875, 7.925 and 7.975 at 0, 1, 2 and 3 coins for Mario with standard equipment. The step is 0.05 per coin and the same for all five copies. Each pickup also briefly raises only the fifth copy to 0.4725 above the new base and returns it to the base in steps of about 0.2 over about 0.2 host seconds (8.3475, 8.1475, 7.9475, 7.875 in one trace). The fifth copy behaves like the base value plus a decaying temporary term. Its Mushroom plateau tracked the speed within 0.0013 earlier.
+
+**Coin positions on Toad Circuit.** After the right bend the first pickup in two runs came near `x ≈ 1030–1060`, `z ≈ -1725` to `-1755`. In two reverse retraces the second and third pickups came near `x ≈ 719, z ≈ -1804` and `x ≈ 397, z ≈ -1713`. The forward path to the first coin passed within about 15–45 units of those two without collecting them. A return that stays on the forward path therefore needs to pass the nearer coins without touching them, or the exactly-one-coin condition needs the nearest coin (`x ≈ 397`) collected first.
+
+**Surface check.** In one run the kart drove from the grid onto the grass to the right and into a barrier. Signed speed was about 5.0–6.0 on the grass and fell to about 1.3 at the barrier. All five candidates stayed at 7.825 through the whole run. None of the five copies varies with that surface or the collision, so a separate off-road limit exists elsewhere, or the surface effect enters after these fields.
+
+**Field ownership.** This evidence leaves ownership unresolved. The four identical copies cannot be told apart from reads of one page, and all five agree in the unboosted plateau. Two read-only observations favor the fifth copy as the effective limit at a given moment: it follows the Mushroom plateau within 0.0013 and the coin transient, while the other four only follow the coin count. Agreement is not proof that the vehicle update consumes it. The speed was far below the pickup value during the coin transient, so the transient does not test it.
+
+**Operational notes.**
+- Fresh processes could not inject keys through XTest into the emulator window in this session, though they had earlier the same day. The long-running driver process still could. Isolated and driver-spawned injector tests both failed. The cause is unverified, and desktop activity during the session is one possibility. Input in this session went through the driver's command queue, and the trace ran alongside it with no key stages.
+- Pause-menu Restart needs a wait of about 24–26 s before throttle works. A restart resets coins.
+- The kart sat on the pause menu in one pass, and no input reached it. Check a screenshot before a pass.
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)

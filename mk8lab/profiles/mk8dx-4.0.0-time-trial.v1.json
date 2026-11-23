@@ -14,7 +14,11 @@
     "firmware": "22.5.0",
     "renderer": "Vulkan",
     "scenario": "150cc Solo Time Trial, Mario Kart Stadium, Mario, default equipment",
-    "validated_sessions": ["50478-6779012533464", "52246-7593878827258", "52695-7794530017521"],
+    "validated_sessions": [
+      "50478-6779012533464",
+      "52246-7593878827258",
+      "52695-7794530017521"
+    ],
     "address_kind": "observed_absolute_guest_virtual",
     "pointer_resolution": null,
     "address_revalidation": "Require matching main build ID and fresh behavioral checks on each launch. Coverage is limited to the recorded configuration and sessions."
@@ -64,9 +68,18 @@
   "hypotheses": {
     "normal_speed_limit": {
       "status": "unresolved",
-      "normalization_addresses": ["0x216372d288", "0x216372d290", "0x216372d294", "0x216372d298", "0x216372d2a0"],
+      "normalization_addresses": [
+        "0x216372d288",
+        "0x216372d290",
+        "0x216372d294",
+        "0x216372d298",
+        "0x216372d2a0"
+      ],
       "normalization_observation": "The signed forward-speed ratio agreed with the normalization value in the earlier high-rate trace. All five f32 candidates were 7.825 in the matched zero-coin Mario windows and 7.875 in the one-coin Mario windows. In a same-equipment racer control, all five were 7.700 in the two zero-coin Baby Mario windows.",
-      "limit_observation": "In the matched never-boosted Mario windows, signed forward-speed medians were 7.7565 and 7.7579 at zero coins, and 7.8037 and 7.8046 at one coin. Speed was still rising in all four windows. The fifth candidate responds to Mushroom use and coin pickup while the other four retain the coin-dependent value. In the later Stadium runs, each approximately one-second window more than 3.7 host seconds after the launch Mushroom cleared had speed spread at most 0.0082. Mario medians were about 7.8133 at zero coins and 7.8630 at one, and Baby Mario's zero-coin medians were about 7.6925. All five candidates were 0.0075 to 0.0121 above the observed medians. The exact limit and field ownership remain unresolved."
+      "limit_observation": "In the matched never-boosted Mario windows, signed forward-speed medians were 7.7565 and 7.7579 at zero coins, and 7.8037 and 7.8046 at one coin. Speed was still rising in all four windows. The fifth candidate responds to Mushroom use and coin pickup while the other four retain the coin-dependent value. In the later Stadium runs, each approximately one-second window more than 3.7 host seconds after the launch Mushroom cleared had speed spread at most 0.0082. Mario medians were about 7.8133 at zero coins and 7.8630 at one, and Baby Mario's zero-coin medians were about 7.6925. All five candidates were 0.0075 to 0.0121 above the observed medians. The exact limit and field ownership remain unresolved.",
+      "coin_dependence_observation": "In Toad Circuit session 24641-6643894030260, all five candidates read 7.825, 7.875, 7.925 and 7.975 at 0, 1, 2 and 3 coins for Mario with standard equipment, a step of 0.05 per coin. At each pickup the fifth candidate rose to 0.4725 above the new base value and returned to it in steps of about 0.2 over about 0.2 host seconds.",
+      "approach_fit_observation": "On the flat Toad Circuit section, never-boosted signed speed fit v = V - A*exp(-k*d) with rms 0.0003-0.0005. Free limits V were 0.0016-0.0062 below the 7.825 candidate for Mario at zero coins, 0.0023-0.0075 below 7.875 for one coin and 0.0008-0.0022 below 7.700 for Baby Mario, depending on how far the fit window extends up the later grade. The shortfall shrinks as the window grows. The fit is model-dependent and does not establish an exact limit.",
+      "surface_observation": "In one run onto grass and into a barrier, signed speed fell between about 1.3 and 6.0 while all five candidates stayed at 7.825."
     }
   },
   "evidence": [
