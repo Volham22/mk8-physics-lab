@@ -39,5 +39,9 @@ The local `captures/` directories below are ignored by Git. The profile lists th
 - `captures/suyu-discovery-fw225-cap-rolling-v1/` contains the rolling-entry scouts, the matched racer comparison, and the rendered race-clock analysis.
 - `captures/suyu-discovery-fw225-cap-highway-v1/` contains the Turnpike and Excitebike scouts and the Stadium post-Mushroom steady-speed runs.
 - `captures/suyu-discovery-fw225-cap-never-boosted-v1/` contains the Toad Circuit never-boosted passes, the course-local telemetry profile, and the one-coin setup and repeat attempts.
+- `captures/suyu-discovery-fw225-cap-one-coin-v2/` contains the one-coin repeat attempts, the path retraces that collected three coins, and the coin-step candidate reads. `captures/suyu-discovery-fw225-cap-one-coin-v1/` holds only menu screenshots.
+- `captures/suyu-discovery-fw225-cap-gate-v1/` contains the grass and barrier run. Its other trace attempts had no key input because the remote-access prompt was not accepted.
+
+Use `tools/asymptote_fit.py` to refit the approach to the speed limit from any capture and its session-local profile.
 
 Read through the bridge's bounded API and leave guest memory read-only. Preserve raw observations and references. Record unavailable pages and missed samples as missing. Keep game-specific addresses in versioned profiles and add fields only after an independent measurement and a controlled test distinguish the proposed meaning.
