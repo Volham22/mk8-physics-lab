@@ -1,0 +1,102 @@
+"""Run a plan of timed key-set phases inside a long-lived key-injecting process.
+
+A phase is {"phase": name, "keys": [...], "seconds": s}. At each boundary only the keys that
+change are released or pressed, so a key shared by neighbouring phases (for example the brake
+during a steering pulse) stays down without a gap. `press(keys, pressed)` is supplied by the
+driver and logs every event with the monotonic host time. The phase log is written beside the
+key log so the intended schedule and the actual events can be compared.
+
+An alignment phase, {"phase": name, "align": {"base": [...], "direction": "forward"|"reverse",
+"tolerance_deg": d, "max_seconds": s}}, holds the base keys and steers back toward the start
+heading (the road axis) using a read-only heading callable until the heading error is within the
+tolerance or the time runs out. The steering keys it chooses are logged like any other event.
+Which key turns which way is taken from the measured sign: Left raises the heading when moving
+forward and lowers it in reverse.
+"""
+
+import json
+import time
+from pathlib import Path
+
+
+def read_heading_factory(output, orientation=0x2163726BA0):
+    """Open a read-only bridge client and return a function giving the heading error in degrees.
+
+    The heading is atan2(forward_x, forward_z) from the basis's third row, measured from the
+    -z axis (the Stadium straight), so zero means pointing straight down the road.
+    """
+    import math
+    import struct
+
+    from mk8lab.client import Client
+
+    client = Client((Path(output) / "socket-path").read_text(), timeout=10)
+
+    def heading():
+        reply = client.request("memory.read", {"address": hex(orientation + 24), "size": 12})
+        fx, _, fz = struct.unpack("<3f", bytes.fromhex(reply["data_hex"]))
+        return (math.degrees(math.atan2(fx, fz)) + 360.0) % 360.0 - 180.0
+
+    heading.client = client
+    return heading
+
+
+def run(output, label, phases, press, heading=None):
+    """`heading()` returns the signed heading error in degrees relative to the start heading."""
+    held = set()
+    if heading is None and any("align" in item for item in phases):
+        heading = read_heading_factory(output)
+
+    def switch(keys):
+        nonlocal held
+        keys = set(keys)
+        release, push = sorted(held - keys), sorted(keys - held)
+        if release:
+            press(release, False)
+        if push:
+            press(push, True)
+        held = keys
+
+    path = Path(output) / f"{label}.controls.ndjson"
+    with path.open("x") as log:
+        try:
+            for item in phases:
+                align = item.get("align")
+                log.write(
+                    json.dumps(
+                        {
+                            "phase": item["phase"],
+                            "keys": item.get("keys", align["base"] if align else []),
+                            "begin_ns": time.monotonic_ns(),
+                            "intended_s": item.get("seconds", align["max_seconds"] if align else 0),
+                            "align": align,
+                        }
+                    )
+                    + "\n"
+                )
+                log.flush()
+                if not align:
+                    switch(item["keys"])
+                    time.sleep(item["seconds"])
+                    continue
+                base = set(align["base"])
+                lefts_up = align["direction"] == "forward"
+                end = time.monotonic() + align["max_seconds"]
+                while time.monotonic() < end:
+                    error = heading()
+                    if abs(error) <= align["tolerance_deg"]:
+                        switch(base)
+                        break
+                    # positive error: heading above the axis. Forward Left raises it, reverse Left lowers it.
+                    key = (
+                        ("Right" if error > 0 else "Left")
+                        if lefts_up
+                        else ("Left" if error > 0 else "Right")
+                    )
+                    switch(base | {key})
+                    time.sleep(0.004)
+                switch(base)
+        finally:
+            switch([])
+            if heading is not None and hasattr(heading, "client"):
+                heading.client.close()
