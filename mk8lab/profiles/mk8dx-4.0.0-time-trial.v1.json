@@ -65,8 +65,8 @@
     "normal_speed_limit": {
       "status": "unresolved",
       "normalization_addresses": ["0x216372d288", "0x216372d290", "0x216372d294", "0x216372d298", "0x216372d2a0"],
-      "normalization_observation": "The signed forward-speed ratio and these f32 copies agree on a normalization value of approximately 7.825 initially and 7.875 later in the high-rate one-coin run.",
-      "limit_observation": "The longest clean acceleration reached 7.751 before the turn and loss of speed. Mushroom use reached 9.391 while the normalization value remained at 7.825 or 7.875. An unboosted steady-state plateau was not captured."
+      "normalization_observation": "The signed forward-speed ratio agreed with the normalization value in the earlier high-rate trace. All five f32 candidates were 7.825 in the matched zero-coin Mario windows and 7.875 in the one-coin Mario windows. In a same-equipment racer control, all five were 7.700 in the two zero-coin Baby Mario windows.",
+      "limit_observation": "In the matched never-boosted Mario windows, signed forward-speed medians were 7.7565 and 7.7579 at zero coins, and 7.8037 and 7.8046 at one coin. Speed was still rising in all four windows. The fifth candidate responds to Mushroom use and coin pickup while the other four retain the coin-dependent value. In the later Stadium runs, each approximately one-second window more than 3.7 host seconds after the launch Mushroom cleared had speed spread at most 0.0082. Mario medians were about 7.8133 at zero coins and 7.8630 at one, and Baby Mario's zero-coin medians were about 7.6925. All five candidates were 0.0075 to 0.0121 above the observed medians. The exact limit and field ownership remain unresolved."
     }
   },
   "evidence": [
@@ -74,6 +74,14 @@
     "captures/suyu-discovery-fw225-repeat-v1/repeat-a.field-validation.v1.json",
     "captures/suyu-discovery-fw225-repeat-v1/cruise-a.field-validation.v1.json",
     "captures/suyu-discovery-fw225-cap-v1/cap-long.field-validation.v1.json",
-    "captures/suyu-discovery-fw225-cap-v1/cap-boost.field-validation.v1.json"
+    "captures/suyu-discovery-fw225-cap-v1/cap-boost.field-validation.v1.json",
+    "captures/suyu-discovery-fw225-cap-resume-v1/matched-comparison.v1.json",
+    "captures/suyu-discovery-fw225-cap-resume-v1/candidate-transients.v1.json",
+    "captures/suyu-discovery-fw225-cap-resume-v1/post-mushroom.v1.json",
+    "captures/suyu-discovery-fw225-cap-rolling-v1/racer-comparison.v1.json",
+    "captures/suyu-discovery-fw225-cap-highway-v1/stadium-post-boost-mario.v1.json",
+    "captures/suyu-discovery-fw225-cap-highway-v1/stadium-post-boost-mario-rendered.v1.json",
+    "captures/suyu-discovery-fw225-cap-highway-v1/stadium-post-boost-baby.v1.json",
+    "captures/suyu-discovery-fw225-cap-highway-v1/stadium-post-boost-baby-rendered.v1.json"
   ]
 }

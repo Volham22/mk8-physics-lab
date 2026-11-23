@@ -58,6 +58,74 @@ The first pass returned 1,671 stable positive values matching the broad speed-ca
 
 The public overlay documents the existence of multiple speed-related signals in its setup. This motivates testing whether the normal speed and cap behave independently. Its published addresses, pointer layout and naming are outside this build's evidence. [MK8/MK8DX Detailed Speedometer Overlay](https://gamebanana.com/tools/12828)
 
+## Matched zero- and one-coin speed runs
+
+On 2026-11-23, Suyu session `7863-222058294526` repeated the MK8DX 4.0.0, 150cc Solo Time Trial baseline on Mario Kart Stadium with Mario and default equipment. The isolated X11/Vulkan launch used firmware 22.5.0 and the executable hash and loader-reported `main` ID listed above. The capture includes a fresh in-race mapping inventory and identifies the game data as real.
+
+The kart reversed past the grid before each pull and started forward near world `z = +1780` to `+1798`. It held full throttle through the same center-lane interval from `z = -800` to `-1200` for about 0.85 s per pass. The interval preceded the coin pickup and the uphill bend. It dropped approximately 1.8 native units in height over 400 units of forward travel. The synchronized HUD showed one coin throughout the first two measured passes and zero throughout the two passes after restarting. The zero-coin passes picked up a coin later, after their measured interval. The analysis used the prior 100 ms video alignment and filtered minimap marker matches by the prior image error threshold. All four passes had zero watch-page read errors.
+
+| Pass | Signed speed median (range) | Forward movement median¹ | All five candidates | Rendered minimap px/host s |
+| --- | ---: | ---: | ---: | ---: |
+| Zero coin A | 7.7565 (7.7358–7.7724) | 7.7563 | 7.825 | 21.20 |
+| Zero coin B | 7.7579 (7.7377–7.7735) | 7.7577 | 7.825 | 21.04 |
+| One coin A | 7.8037 (7.7824–7.8208) | 7.8035 | 7.875 | 20.04 |
+| One coin B | 7.8046 (7.7833–7.8208) | 7.8044 | 7.875 | 21.42 |
+
+¹ The signed speed and the negative world-`z` component of movement are in native units per observed update.
+
+One coin increased the mean of the two pass medians by 0.0470 native units per observed update, alongside a 0.0500 increase in all five candidates. Speed still rose by 0.036–0.038 over each window. The rendered marker confirmed forward travel. With 10–11 frames per window and variation in host-time slopes, it could not resolve the coin effect. A sustained, independently measured plateau remains open.
+
+The fifth candidate in profile order differs from the other four during transients. In the archived Mushroom trace it reached 9.390 while the other four remained at 7.825. The sampled forward speed peaked at 9.391. In the fresh `runway-a` pass, the fifth candidate reached 8.3475 around the rendered 00-to-01 HUD transition while the other four were at 7.875. Speed peaked at 8.029 during the transient. A similar 8.3475 excursion appears in both archived cap traces. [Build-scoped candidate order](../mk8lab/profiles/mk8dx-4.0.0-time-trial.v1.json)
+
+Two further passes applied one Mushroom early on the same straight, near `z = +1050`, and kept full throttle after it expired. These passes were a separate test of the candidate response.
+
+| Coin count | Other four candidates | Fifth candidate during boost | Median speed in final 0.50 s of boost | Speed dip after boost | Speed at `z = -1200` |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Zero | 7.825 | 9.390 | 9.3888 | 7.6739 | 7.7996 |
+| One | 7.875 | 9.450 | 9.4488 | 7.7230 | 7.8489 |
+
+Boosted speed varied by less than 0.00002 native units per observed update in each final 0.50 s window. Rendered minimap rates were higher during the boost than in the final unboosted window for both passes. When the Mushroom expired, the fifth value returned to the common coin-dependent value. Speed fell below it and then rose again under full throttle. The fifth candidate tracks the boosted plateau within 0.0013 native units per update. Whether the vehicle update reads it as the active limit remains unresolved, and the other four candidates stayed indistinguishable.
+
+Local evidence is under `captures/suyu-discovery-fw225-cap-resume-v1/`. Derived summaries are `matched-comparison.v1.json`, `candidate-transients.v1.json`, and `post-mushroom.v1.json`. The folder also holds the raw watch pages with read brackets, keyboard logs, synchronized rendered minimap and HUD frames, screenshots, launch and in-race inventories, and the local collection and analysis scripts.
+
+## Racer control and rendered race clock
+
+On 2026-11-23, Suyu session `11645-1175081262081` loaded the same MK8DX 4.0.0 `main` and used the same emulator executable, X11/Vulkan renderer, and firmware 22.5.0. The 150cc Solo Time Trial stayed on Mario Kart Stadium. Two zero-coin runs used Baby Mario, then the character was switched back to Mario for fresh zero- and one-coin runs. The Standard Kart, Standard tires and Super Glider stayed fixed. Fresh inventories and a grid probe verified the title identity and rechecked the watch fields after the racer change. The movement component along the straight agreed with signed speed within 0.00005 in all four window medians.
+
+Each pass used the same reverse trigger and unboosted pull. The comparison window covered world `z = -700` through `-1200` before the coin row and uphill bend. The protocol required at least 1.0 host second and a speed spread no greater than 0.015 native units per observed update to call a plateau. The score used full throttle on the center lane and the rendered HUD to confirm coin count. There were zero watch-page read errors. The nominal 30 fps capture included the minimap and race timer. Rendered rates use subpixel tracking of the icon's horizontal motion against the visible race clock. The range shows the effect of using 0, 50 or 100 ms of host-time alignment for selecting frames.
+
+| Pass | Median signed speed | Speed spread | All five candidates | Rendered horizontal px per race-clock second |
+| --- | ---: | ---: | ---: | ---: |
+| Baby Mario, zero coins A | 7.6606 | 0.0312 | 7.700 | 20.65–20.73 |
+| Baby Mario, zero coins B | 7.6610 | 0.0308 | 7.700 | 20.57–20.65 |
+| Mario, zero coins | 7.7509 | 0.0497 | 7.825 | 20.85–20.91 |
+| Mario, one coin | 7.7999 | 0.0511 | 7.875 | 21.02–21.04 |
+
+At zero coins, Baby Mario's mean pass median was 0.0901 lower than Mario's while the candidate values fell by 0.1250. Adding one coin to Mario raised the measured median by 0.0490 and the candidates by 0.0500. The relative ordering reproduced in the rendered reference across the tested alignments. The rendered fits had slope standard errors of 0.054–0.075 px per race-clock second, which describe fit scatter and leave other sources of uncertainty open. Speed was rising in every window, so the comparison establishes near-top-speed changes across two controls. A sustained unboosted plateau and its agreement with the candidate values still need measurement.
+
+Backing straight through the final corner took the kart into runoff. The telemetry-guided corner approaches encountered terrain or barriers before they could deliver a high-speed straight entry. These scouting traces were kept outside the plateau comparison. The local evidence, including the predeclared scoring criterion, derived `racer-comparison.v1.json`, raw reads, rendered frames, and analysis scripts, is under `captures/suyu-discovery-fw225-cap-rolling-v1/`.
+
+## Course scouts and post-Mushroom steady-speed windows
+
+On 2026-11-23, Suyu session `14233-2092095642410` used the same MK8DX 4.0.0 loader-reported `main` build, emulator executable, firmware 22.5.0, and X11/Vulkan renderer. All runs used a 150cc Solo Time Trial. The variants kept the Standard Kart, Standard tires and Super Glider.
+
+Toad's Turnpike turned into traffic and a guardrail shortly after the grid. Excitebike Arena had a longer straight, but the center crossed ramps and the attempted side line crossed runoff and hit a barrier. The provisional Turnpike and Excitebike watch fields relocated. A bounded read-only search for the five equal 7.825 floats at their observed relative positions found one candidate group per course. The relocated speed fields read zero at rest and followed forward movement, with median absolute speed-projection residuals of 0.00146 on Turnpike and 0.00369 on the Excitebike center pass. The original Stadium addresses passed the grid probe after returning. These were session-local checks.
+
+Back at Mario Kart Stadium, each pass applied a single Mushroom about 0.22 host seconds after the throttle went down near the rear of the straight. This gave more recovery distance than the earlier Mushroom test. The kart then held full throttle through `z = -700` to `-1200`. The plan required at least 3 host seconds after the fifth candidate returned to its normal value, at least 1.0 host second in the scored window, and a maximum speed spread of 0.015 native units per observed update. The rendered road view confirmed the boost visuals had cleared before these windows, and the HUD showed a fixed coin count during each scored pass.
+
+| Pass | Window (host s) | Time since boost response (host s) | Median signed speed | Speed spread | All five candidates | Rendered horizontal px per race-clock second |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mario, zero coins A | 1.049 | 3.752 | 7.81333 | 0.00796 | 7.825 | 21.03–21.10 |
+| Mario, zero coins B | 1.068 | 3.934 | 7.81332 | 0.00780 | 7.825 | 21.03–21.10 |
+| Mario, one coin A | 1.029 | 3.716 | 7.86296 | 0.00807 | 7.875 | 21.21–21.26 |
+| Mario, one coin B | 1.046 | 3.731 | 7.86302 | 0.00811 | 7.875 | 21.17–21.26 |
+| Baby Mario, zero coins A | 1.065 | 3.850 | 7.69251 | 0.00598 | 7.700 | 20.66–20.71 |
+| Baby Mario, zero coins B | 1.056 | 3.867 | 7.69254 | 0.00586 | 7.700 | 20.66–20.70 |
+
+All six passed the practical steady-speed criterion. For Mario, one coin raised the mean of the pass medians by 0.04966 native units per observed update. The candidate step was 0.05000. Switching from Mario to Baby Mario at zero coins lowered the mean pass median by 0.12080, with a candidate step of 0.12500. Candidate values exceeded the medians by 0.01167–0.01204 for Mario and about 0.0075 for Baby Mario. The rendered rates preserved the ordering for all three conditions across 0, 50 and 100 ms frame alignments. There were 30–32 matched video frames per window and zero watch-page read errors. Each window still showed a small rise, and each pass included a launch boost. A plateau from a never-boosted rolling entry, the exact limiting value, and the field consumed by the vehicle update remain open.
+
+The local dataset `captures/suyu-discovery-fw225-cap-highway-v1/` preserves launch and in-race inventories, the bounded signature search reads, course scouts, the predeclared scoring plan, and the synchronized road, HUD, minimap and clock captures. The results are in `stadium-post-boost-mario.v1.json`, `stadium-post-boost-baby.v1.json`, and their matching rendered summaries.
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)
