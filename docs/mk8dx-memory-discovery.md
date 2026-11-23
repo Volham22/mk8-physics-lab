@@ -146,6 +146,22 @@ The successful one-coin setup ended near `x = -169.65`, `z = -472.37`, and 0.51�
 
 These results apply to the Toad Circuit straight and its mild uphill grade. A clean one-coin replicate, an exact limiting value, and evidence of which field the update consumes remain open. The local dataset `captures/suyu-discovery-fw225-cap-never-boosted-v1/` holds the plan, inventories, provisional profile, all raw runs and rejected attempts, independent rendered fits, and analysis scripts.
 
+## One-coin Toad Circuit repeat attempts (unresolved)
+
+On 2026-11-23, Suyu session `24641-6643894030260` used the same MK8DX 4.0.0 loader-reported `main`, emulator executable, firmware 22.5.0, X11/Vulkan renderer, 150cc Solo Time Trial on Toad Circuit, Mario and standard equipment. A fresh bounded search of 7,307 ordinary pages found one resting group of five 7.825 values, and the session-local profile was built from it. No steady-speed window was scored from this session, and it adds no measurement for the one-coin condition.
+
+Observations that carry over to the next attempt:
+
+- The grid rest pose is `x = -161.5`, `z = 1236.0`, yaw 0. The earlier passes' run-up from `z ≈ +2930` is a reversal beyond the grid.
+- In the earlier zero-coin passes, `x` stayed within -161.0 to -161.5 for `z = +2750` to `-1250`. In three zero-coin pulls from the grid in this session, a closed-loop heading hold produced no corrective taps. `x` stayed at -161.50 and yaw within 0.002° through `z = -1144`. These pulls start about 1,900 units before the scored interval, less than the earlier run-up, and were not scored.
+- While reversing, the steering sense is inverted. The online sign estimate settled at -1 and the heading still oscillated by about ±4° with 40–140 ms taps.
+- The earlier coin recipe (setup A, setup B, then a right turn with short throttle) reproduced one coin. The kart then stood near `x ≈ 1070–1130`, `z ≈ -1650` to `-1716`, yaw about 133–135°. A longer throttle after the turn overshot to `x = 1378`.
+- Retracing that driven path in reverse with a waypoint follower brought the HUD from 01 to 03 coins in both attempts. One retrace left the road at yaw 69.6° near `x = -144`, `z = -1513`. A coin count other than one does not meet the condition.
+- A pause-menu restart returns the kart to the grid with the watch addresses unchanged. A pass started 14 s after confirming Restart missed the countdown. A 24 s wait worked.
+- Blind replay of the earlier menu keys ended on "Start Grand Prix?". Toad Circuit is in the Golden Dash Cup. From the Mushroom Cup, press Up twice, then A, Right, A, A, A. Check a screenshot at each step.
+
+Local evidence is under `captures/suyu-discovery-fw225-cap-one-coin-v2/` (inventory, scan, candidate profile, per-attempt reads, controls, video and controller logs). The partial run `captures/suyu-discovery-fw225-cap-one-coin-v1/` contains only menu screenshots.
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)
