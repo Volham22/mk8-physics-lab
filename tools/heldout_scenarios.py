@@ -44,6 +44,8 @@ LABELS = ("h1", "h2", "h3")
 WINDOW = 120
 STATUS = "held_out"
 STEER_DELAY_MS = None
+STEER_RELEASE_MS = None
+TAP_PRE, TAP_POST = 4, 45
 MIN_UPDATES = 20
 STEER = {"Left": 1, "Right": -1}
 
@@ -58,15 +60,16 @@ def cut_index(u, frames):
     return min([len(v), *firsts])
 
 
-def inputs_for(windows, t, delay_s, steer_delay_s=None):
+def inputs_for(windows, t, delay_s, steer_delay_s=None, steer_release_delay_s=None):
     times = t - delay_s
     steer_times = t - (delay_s if steer_delay_s is None else steer_delay_s)
     held = lambda key: np.zeros(len(t), bool) if key not in windows else np.logical_or.reduce(
         [(times >= a) & (times < b) for a, b in windows[key]]
     )
     thr, brk = held("a"), held("s")
+    release_times = t - (steer_release_delay_s if steer_release_delay_s is not None else (delay_s if steer_delay_s is None else steer_delay_s))
     held_s = lambda key: np.zeros(len(t), bool) if key not in windows else np.logical_or.reduce(
-        [(steer_times >= a) & (steer_times < b) for a, b in windows[key]]
+        [(steer_times >= a) & (release_times < b) for a, b in windows[key]]
     )
     steer = held_s("Left").astype(int) - held_s("Right").astype(int)
     return [
@@ -107,6 +110,40 @@ def scenario(sid, kind, label, s, e, u, frames, heading, rows, delay_ms):
     }
 
 
+def tap_class(tap):
+    low = abs(tap["speed_at_press"]) < 0.5
+    return f"tap_{'low' if low else 'speed'}_{tap['direction']}"
+
+
+def build_taps(delay_ms):
+    import tap_timing as tt
+
+    out = []
+    for label in LABELS:
+        data = sl.load(RUN, label)
+        u = sl.updates(data)
+        frames = fc.load(RUN, label)
+        heading = unwrap_heading(u["yaw"])
+        windows = {}
+        for key, a, b in sl.key_windows(RUN, label, data["origin_ns"]):
+            windows.setdefault(key, []).append((a, b))
+        rows = inputs_for(windows, u["t"], delay_ms / 1000.0, None, STEER_RELEASE_MS and STEER_RELEASE_MS / 1000.0)
+        planned = []
+        for line in open(RUN / f"{label}.controls.ndjson"):
+            ph = json.loads(line)
+            if "tap" in ph.get("phase", ""):
+                planned.append(((ph["begin_ns"] - data["origin_ns"]) / 1e9, ph["intended_s"]))
+        for tap in tt.taps(RUN, label):
+            if not any(b - 0.1 <= tap["press_s"] <= b + 0.3 for b, _ in planned):
+                continue  # a closed-loop alignment press, not a planned tap
+            s = int(np.searchsorted(u["t"], tap["t"][0]))
+            e = s + len(tap["t"])
+            out.append(
+                scenario(f"{label}-{tap['key']}-{tap['hold_ms']:.0f}ms-t{tap['press_s']:.1f}", tap_class(tap), label, s, e, u, frames, heading, rows, delay_ms)
+            )
+    return out
+
+
 def build(delay_ms, tag, kinds):
     out = []
     for label in LABELS:
@@ -120,7 +157,7 @@ def build(delay_ms, tag, kinds):
         windows = {}
         for key, a, b in sl.key_windows(RUN, label, data["origin_ns"]):
             windows.setdefault(key, []).append((a, b))
-        rows = inputs_for(windows, u["t"], delay_ms / 1000.0, STEER_DELAY_MS and STEER_DELAY_MS / 1000.0)
+        rows = inputs_for(windows, u["t"], delay_ms / 1000.0, STEER_DELAY_MS and STEER_DELAY_MS / 1000.0, STEER_RELEASE_MS and STEER_RELEASE_MS / 1000.0)
         suffix = tag
         if "free" in kinds:
             out.append(
@@ -147,11 +184,13 @@ def build(delay_ms, tag, kinds):
 
 
 def main():
-    global RUN, LABELS, STATUS, STEER_DELAY_MS
+    global RUN, LABELS, STATUS, STEER_DELAY_MS, STEER_RELEASE_MS
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--delay-ms", type=float, help="default: models/mk8dx-4.0.0-input-path.v1.json")
     ap.add_argument("--steer-delay-ms", type=float, help="delay of the steering keys if it differs")
+    ap.add_argument("--steer-release-delay-ms", type=float, help="delay of a steering key release if it differs from the press")
+    ap.add_argument("--taps", action="store_true", help="export one scenario per isolated steering tap instead of free runs and windows")
     ap.add_argument("--lag", type=int, help="integer lag in updates (N/60 s) instead of a delay")
     ap.add_argument("--sweep", action="store_true", help="also add free runs at other delays")
     ap.add_argument("--labels", default=",".join(LABELS), help="captures to export")
@@ -160,6 +199,7 @@ def main():
     ap.add_argument("--run", type=Path, default=RUN, help="capture directory")
     args = ap.parse_args()
     STEER_DELAY_MS = args.steer_delay_ms
+    STEER_RELEASE_MS = args.steer_release_delay_ms
     RUN, LABELS, STATUS = args.run, tuple(args.labels.split(",")), args.status
     if args.lag is not None:
         delay = args.lag * 1000.0 / 60.0
@@ -171,8 +211,8 @@ def main():
                 "parameters"
             ]["delay_ms"]
         what = f"key delay of {delay} ms"
-    scenarios = build(delay, "", ("free", "window"))
-    if args.sweep:
+    scenarios = build_taps(delay) if args.taps else build(delay, "", ("free", "window"))
+    if args.sweep and not args.taps:
         for other in (0.0, 16.7, 33.3):
             scenarios += build(other, f"-delay{other:g}ms", ("free",))
     header = {

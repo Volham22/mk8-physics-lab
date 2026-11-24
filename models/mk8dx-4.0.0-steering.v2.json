@@ -1,0 +1,203 @@
+{
+ "id": "mk8dx-4.0.0-steering-v2",
+ "version": 2,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "150cc Solo Time Trial at Mario Kart Stadium, Mario with the standard kart, tires and glider, zero coins, on the starting straight (road surface, no boost). Input is the keyboard mapped by Suyu to a digital stick at full deflection (+-1.0 on the x axis, analog emulation off). Speed is the signed forward speed in native units per update, yaw is in degrees per update.",
+ "step": {
+  "update_rate_hz": 60,
+  "source": "docs/mk8dx-memory-discovery.md#time-base-one-update-is-a-fixed-160-s-step"
+ },
+ "heading": "heading = atan2(forward_x, forward_z) from the third row of the orientation basis. Yaw rate r is the change of heading per update. On the Stadium straight the kart points down -z, so the heading reads +-180 degrees there. Pushing Left raises the heading while moving forward and lowers it in reverse.",
+ "law": {
+  "input": "u = +1 while Left is down, -1 while Right is down, 0 otherwise, as the game sees it. The key press reaches the game 2 to 5 updates after the host event, so u is aligned to updates by the response.",
+  "stick": "f = f + a_on * (u - f) while a key is down; f = f * (1 - a_off) after release, a_off = a_off_intercept + a_off_slope * |v|",
+  "yaw_rate": "r = r + b * (sign(v) * R(|v|) * f - r); b = b_on while a key is down, b = b_off_intercept + b_off_slope * |v| after release (a fast follow)",
+  "turn_drag": "m = m + c_on * (1 - m) while a key is down, m = m * (1 - c_off) after release; v = v + drive(v) - C * v * m, where drive is the throttle law or the coast law of the longitudinal model",
+  "stationary": "No yaw at rest: R(0) = 0 and the measured heading did not change with either key held for 60 updates",
+  "change_from_v1": "v1 had a fast stick release (a_off 0.685) and a slow yaw follow after release (b_off 0.05 + 0.0194 |v|). v2 swaps the two roles: the slow rate acts on the stick and the fast rate on the yaw. At constant speed the two agree, so the steering-v1 captures fit equally well; at low speed, where R(|v|) changes quickly, v2 reproduces taps from rest that v1 over- or under-shoots by up to 25 to 29 percent (tools/steering_release.py transfer)."
+ },
+ "not_covered": [
+  "Analog stick levels: the keyboard gives full deflection only, so the response to partial deflection is unmeasured",
+  "Speed loss while turning in reverse: it needs the reverse and brake law (item 4)",
+  "Steering while braking from forward speed, drifting, hopping and mini-turbo",
+  "Other racers, bodies, tires, gliders and coin counts",
+  "Off-road surfaces, slopes, banked road, boosts and wall contact",
+  "Forward speeds from 7.5 to 7.83 (no clean pulse) and reverse speeds below 0.5 (one pulse from rest)",
+  "The sub-update timing of a key edge: a few transitions show a one-update shift with a small first step",
+  "Why the constants take these values and whether the two filter stages are stick processing or vehicle dynamics"
+ ],
+ "evidence": [
+  "captures/suyu-discovery-fw225-steering-v1/a1 to a8 (a6 is a replay and excluded)",
+  "tools/steering_release.py publish (this file); the taps in captures/suyu-discovery-fw225-taps-v1 are not in the fit"
+ ],
+ "parameters": {
+  "forward": {
+   "a_on": 0.9084301706664765,
+   "b_on": 0.6967663394759994,
+   "a_off_intercept": 0.05122131438072067,
+   "a_off_slope": 0.018912765296693182,
+   "b_off_intercept": 0.682857022931755,
+   "b_off_slope": 0.0019745459667311633,
+   "knots": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0,
+    1.5,
+    2.5,
+    3.4,
+    4.6,
+    5.6,
+    6.2,
+    6.8,
+    7.2,
+    7.5
+   ],
+   "rate_limit": [
+    0.0,
+    0.3287690622262669,
+    0.9351602949191891,
+    1.0532885705715231,
+    1.0265745921270844,
+    1.023297871183403,
+    0.9984069854759379,
+    0.9550146861851303,
+    0.8817899570696146,
+    0.7979920491429805,
+    0.7395501265809062,
+    0.6685949424074535,
+    0.6461462851768074,
+    0.6560574343537726
+   ],
+   "fit_yaw_rate_rms_deg_per_update": 0.005584710438440405,
+   "fit_segments": 22
+  },
+  "reverse": {
+   "a_on": 0.9288275563050352,
+   "b_on": 0.6826471506080771,
+   "a_off_intercept": 0.048483032595203646,
+   "a_off_slope": 0.01970247760674445,
+   "b_off_intercept": 0.7211425976472177,
+   "b_off_slope": -0.009118491967870996,
+   "knots": [
+    0.0,
+    0.5,
+    1.0,
+    2.0,
+    3.0,
+    4.0
+   ],
+   "rate_limit": [
+    0.0,
+    0.9595311355059362,
+    1.0135924002170036,
+    0.9437193304981437,
+    0.8850509209257992,
+    0.826757782819638
+   ],
+   "fit_yaw_rate_rms_deg_per_update": 0.009649299149037937,
+   "fit_segments": 12
+  },
+  "turn_drag": {
+   "c_on": 0.7842934054949313,
+   "c_off": 0.30631875276827236,
+   "C": 0.003960437815329046,
+   "one_step_speed_rms": 0.001730806151560374,
+   "fit_segments": 22
+  }
+ },
+ "held_out": {
+  "train_captures": [
+   "a1",
+   "a2",
+   "a3"
+  ],
+  "test_captures": [
+   "a5",
+   "a4",
+   "a7",
+   "a8"
+  ],
+  "parameters": {
+   "forward": {
+    "a_on": 0.9041947838925966,
+    "b_on": 0.6990985292587029,
+    "a_off_intercept": 0.04938515224372299,
+    "a_off_slope": 0.019243997650428505,
+    "b_off_intercept": 0.6665023085715619,
+    "b_off_slope": 0.005093798694032977,
+    "knots": [
+     0.0,
+     0.25,
+     0.5,
+     0.75,
+     1.0,
+     1.5,
+     2.5,
+     3.4,
+     4.6,
+     5.6,
+     6.2,
+     6.8,
+     7.2,
+     7.5
+    ],
+    "rate_limit": [
+     0.0,
+     0.32727877587578047,
+     0.9345755579033805,
+     1.0533375337835964,
+     1.0268721549255755,
+     1.0209367675220113,
+     0.9993398466377454,
+     0.956127976903429,
+     0.8821563106140404,
+     0.7981608939621235,
+     0.7399446116772488,
+     0.6680438594067548,
+     0.6487589798872491,
+     0.6544684500441724
+    ],
+    "fit_yaw_rate_rms_deg_per_update": 0.004795949653935984,
+    "fit_segments": 11
+   },
+   "reverse": {
+    "a_on": 0.9021447437990603,
+    "b_on": 0.7027246044591053,
+    "a_off_intercept": 0.047192552094753884,
+    "a_off_slope": 0.02015458742895249,
+    "b_off_intercept": 0.7479811904232411,
+    "b_off_slope": -0.0194615478984179,
+    "knots": [
+     0.0,
+     0.5,
+     1.0,
+     2.0,
+     3.0,
+     4.0
+    ],
+    "rate_limit": [
+     0.0,
+     1.3303364060970662,
+     1.002619039401377,
+     0.9448766033091605,
+     0.8831742796067615,
+     0.8268069970394929
+    ],
+    "fit_yaw_rate_rms_deg_per_update": 0.008893887203083373,
+    "fit_segments": 5
+   },
+   "turn_drag": {
+    "c_on": 0.7842934054949313,
+    "c_off": 0.30631875276827236,
+    "C": 0.003960437815329046,
+    "one_step_speed_rms": 0.001730806151560374,
+    "fit_segments": 22
+   }
+  }
+ }
+}
