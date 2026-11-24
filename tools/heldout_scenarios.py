@@ -46,6 +46,7 @@ STATUS = "held_out"
 STEER_DELAY_MS = None
 STEER_RELEASE_MS = None
 SURFACE_LABELS = False
+SPLIT = False
 TAP_PRE, TAP_POST = 4, 45
 MIN_UPDATES = 20
 STEER = {"Left": 1, "Right": -1}
@@ -59,6 +60,28 @@ def cut_index(u, frames):
     dev = np.where(np.abs(sl.wrap(u["yaw"] - 180.0)) > 45.0)[0]
     firsts = [int(x[0]) for x in (drop, jump, dev) if len(x)]
     return min([len(v), *firsts])
+
+
+def event_indices(u, frames, gap=15):
+    """Update indices of every wall or off-axis event, with events closer than `gap` merged."""
+    v = u["speed"]
+    drop = np.where(np.diff(v) < -0.25)[0]
+    jump = np.where(np.linalg.norm(np.diff(frames.M, axis=0)[:, [0, 2]], axis=1) > 0.8)[0]
+    dev = np.where(np.abs(sl.wrap(u["yaw"] - 180.0)) > 45.0)[0]
+    out = []
+    for i in sorted({int(x) for x in (*drop, *jump, *dev)}):
+        if not out or i - out[-1] > gap:
+            out.append(i)
+    return out
+
+
+def segments_between_events(u, frames, skip=8, min_len=60):
+    """Stretches between wall contacts: (start, end) update indices, each starting `skip` updates
+    after an event, which is where a free stretch can be seeded from the observed state."""
+    events = event_indices(u, frames)
+    bounds = [0, *[e + skip for e in events]]
+    ends = [*events, len(u["t"])]
+    return [(a0, b0) for a0, b0 in zip(bounds, ends, strict=True) if b0 - a0 >= min_len]
 
 
 def inputs_for(windows, t, delay_s, steer_delay_s=None, steer_release_delay_s=None):
@@ -220,12 +243,20 @@ def build(delay_ms, tag, kinds):
                     if both_in_reverse(rows, u["speed"], s, e):
                         kind += "_both_keys_reverse"
                     out.append(scenario(f"{label}-w{s}{suffix}", kind, label, s, e, u, frames, heading, rows, delay_ms))
+        if SPLIT:
+            for a0, b0 in segments_between_events(u, frames):
+                out.append(scenario(f"{label}-seg{a0}", "stretch_free", label, max(a0, 1), b0, u, frames, heading, rows, delay_ms))
+                for s in range(max(a0, 1), b0 - MIN_UPDATES, WINDOW):
+                    e = min(s + WINDOW + 1, b0)
+                    if e - s > MIN_UPDATES:
+                        out.append(scenario(f"{label}-seg{a0}-w{s}", "stretch_window", label, s, e, u, frames, heading, rows, delay_ms))
+            print(label, "stretches between wall contacts:", segments_between_events(u, frames))
         print(label, "updates", len(u["t"]), "cut at", end, "z", round(float(u["pos"][min(end, len(u["t"])) - 1, 2])))
     return out
 
 
 def main():
-    global RUN, LABELS, STATUS, STEER_DELAY_MS, STEER_RELEASE_MS, SURFACE_LABELS
+    global RUN, LABELS, STATUS, STEER_DELAY_MS, STEER_RELEASE_MS, SURFACE_LABELS, SPLIT
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--delay-ms", type=float, help="default: models/mk8dx-4.0.0-input-path.v1.json")
@@ -233,6 +264,7 @@ def main():
     ap.add_argument("--steer-release-delay-ms", type=float, help="delay of a steering key release if it differs from the press")
     ap.add_argument("--taps", action="store_true", help="export one scenario per isolated steering tap instead of free runs and windows")
     ap.add_argument("--surface-labels", action="store_true", help="label each update road or off_road from the residual signatures")
+    ap.add_argument("--split-at-events", action="store_true", help="also score the free stretches between wall contacts, each seeded from the observed state")
     ap.add_argument("--lag", type=int, help="integer lag in updates (N/60 s) instead of a delay")
     ap.add_argument("--sweep", action="store_true", help="also add free runs at other delays")
     ap.add_argument("--labels", default=",".join(LABELS), help="captures to export")
@@ -243,6 +275,7 @@ def main():
     STEER_DELAY_MS = args.steer_delay_ms
     STEER_RELEASE_MS = args.steer_release_delay_ms
     SURFACE_LABELS = args.surface_labels
+    SPLIT = args.split_at_events
     RUN, LABELS, STATUS = args.run, tuple(args.labels.split(",")), args.status
     if args.lag is not None:
         delay = args.lag * 1000.0 / 60.0

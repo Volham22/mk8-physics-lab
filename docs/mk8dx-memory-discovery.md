@@ -512,6 +512,43 @@ Giving the steering key a 12 ms release delay instead of 22.5 changes the pictur
 
 **Remaining discrepancies and assumptions.** Taps at speed still show 2.7 degrees of heading RMS in `eval2`, where the old and new laws agree by construction; this has not been separated into late presses and the wall approach (a speed error up to 1.3 appears in the same windows). The release delay (12 ms) was measured on steering releases from steady holds only, and the single-delay input path is used for the primary numbers. The new law is fitted on a1 to a8 and has not seen the taps, so its low-speed reverse table below 0.5 rests on few pulses (the reverse table has no 0.25 knot, which made no difference). The cause of the swapped roles, and whether the game filters the stick or the yaw rate in this order, is unverified: only the response is. Speeds, coins, equipment, partial stick and wall contact are as before.
 
+## Grass: the surface input and its laws
+
+**Question.** Item 11 of the TODO: what does an off-road surface do to the kart, and how does the model learn the surface? The brake law's +0.028 offset (half reverse cap) was the only per-update surface signal; the five speed-limit fields did not change on grass, so the effect enters after them.
+
+**Existing captures.** `tools/surface_scan.py` computes the one-step speed residual of the road laws for every steady update and groups it by input class and position. Grass episodes (identified only by their residuals) show a steady brake offset of +0.028, a throttle deficit of -0.043 to -0.05 at low speed, extra coast drag and a deficit of about -0.12 to -0.14 under throttle above speed 4. From these I wrote a prediction into the TODO before any grass session: off-road halves the speed limits (forward throttle limit about 3.91, extra step -0.041; brake and reverse cap -2.0), the coast drag is about 0.04 forward and 0.07 in reverse, and the reverse throttle step about 0.048.
+
+**Session.** On 2026-11-24 a new Suyu session (same build, firmware and `main` ID; Mario Kart Stadium, 150cc, Mario, standard equipment) recorded two plans from `tools/plans/surface-v1.json` (`make_surface_plans.py`): `gdev` drives onto the grass on the right of the straight and repeats there the input tests used for the road laws (throttle from rest and from speed, coast, brake, reverse, both keys in reverse, brake from forward speed, steering taps); `geval` does the same on the left with different lengths and order. The road captures are the control. `geval` was recorded in the same session, checked only for motion and for a screenshot, and not analysed until the model was frozen (commit `09e55fc`). The captures are in `captures/suyu-discovery-fw225-surface-v1/` (ignored by Git).
+
+**Result on `gdev`** (`tools/surface_fit.py publish` writes `models/mk8dx-4.0.0-surface.v1.json`; only `gdev` enters the fit):
+
+| Law on grass | Fitted | Road | Prediction |
+| --- | --- | --- | --- |
+| Forward throttle: dv = 0.0105 * (scale * 7.825 - v) | scale 0.4955 (limit 3.878), residual rms 0.0007 over 361 updates; the deficit against the road law is -0.0414, -0.0416, -0.0409 and -0.0416 in four separate phases (spread 0.0002 to 0.0004) | scale 1 | half, deficit -0.041: confirmed |
+| Brake: dv = 0.014 * (-4 - v) + extra | extra 0.0283, cap about -1.98 (a free fit gives cap 2.000 at rate 0.0137, in forward braking and in reverse) | extra 0 | cap -2.0: confirmed |
+| Coast: speed multiplied by `(1 - drag) * f` | f = 0.9800 forward (96 updates) and 0.9799 in reverse (81), so drag 0.0396 and 0.0692 | f = 1 | about 0.04 and 0.07: confirmed |
+| Reverse throttle step with both keys | 0.0434, sd 0.0026 (38 updates) | 0.0795 | about 0.048: not exact |
+| Above the grass limit with the throttle held (the kart came from the road) | dv = -0.01985 * v, rms 0.0044 over 24 updates from speed 6.6 to 4.2; the grass limit does not pull the speed down at the throttle rate | none | not predicted |
+
+The overspeed decay is new: on crossing the edge at speed 6.6 the speed fell by about 0.12 per update, five times the grass throttle law, and the decay is `-0.02 * v`, the road coast drag, until the speed is below the grass limit, where the throttle law resumes. Steering is assumed unchanged: the two taps on grass in `gdev` have a peak yaw rate of 1.001 and 1.008 times the steering law's (a third, on the road, 1.002), so the steering strength does not change, and the turn drag and lateral persistence were left as on the road. The road edge is a single-update switch: the laws changed at x = 335, z = -735 on the right and x = 35, z = -721 on the left, which is the road centre 185 plus and minus 150.
+
+**Model.** `Input` gets a per-update `surface` (`Road` by default, `OffRoad`); the game world decides it. The off-road throttle limit is scaled, the brake offset and the extra coast factor are added, the reverse throttle step is replaced, and above the grass limit the speed decays. Everything else is unchanged. The scorer reads a per-update `surface` field of the scenario inputs. The per-update labels of the new scenarios come from the residual signatures themselves (a throttle update within 0.012 of -0.041, a brake update within 0.012 of +0.028, a coast update above speed 0.5 within 0.006 of -0.0196 * v, or a throttle update above speed 3.95 on the overspeed signature are off-road; the others take the nearest classified update; a median over 9), so the mask is circular where the signature is used, and only the laws are tested.
+
+**Evaluation on `geval`** (fresh, left-hand grass, frozen model; `tools/heldout_scenarios.py --surface-labels --split-at-events`). The capture has three wall contacts (updates 612, 1223 and 1664, speed drops of 0.71, 1.2 and 1.71) and was scored on the four free stretches between them, each seeded from the observed state, as well as in windows of 120 updates. The old model is the one of commit `0185f5c`, the commit before the surface change. RMS, maximum in brackets:
+
+| Group (scenarios, updates) | Speed before | Speed after | Heading before (degrees) | Heading after |
+| --- | --- | --- | --- | --- |
+| Free stretches on grass (3, 1251) | 1.39 (3.42) | 0.063 (0.32) | 1.49 | 0.78 |
+| Windows on grass (13, 1485) | 0.92 (2.74) | 0.058 (0.32) | 0.87 | 0.49 |
+| First stretch, road then the entry at speed (1, 610) | 0.83 (2.30) | 0.0075 (0.039) | 0.80 | 0.80 |
+| Windows on the road (3, 360) | 0.60 (2.30) | 0.0033 (0.014) | 0.17 | 0.17 |
+
+The entry crossing at speed 6.6 is in the first stretch and is reproduced to 0.04. One window (`geval-seg648-w648`, speed RMS 0.19) starts right after a wall contact and carries all of the remaining maximum error; every other window is below 0.05.
+
+**Regression.** The 52 recorded stretches: every road group scores as before (brake on road 0.0002, reverse run-ups 0.0039, throttle from standstill 0.0057, steering 0.0078 and 0.0072), and the two off-road brake windows, now given the surface per update, go from 1.007 to 0.046 in sample. In sample on `gdev` the free run is 0.298 before the overspeed law and 0.020 after, and the windows on grass are 0.003 to 0.036. 15 dynamics tests (new: the surface laws) and the Python tests pass.
+
+**Remaining discrepancies and assumptions.** Grass of the Mario Kart Stadium and Mario only; other surfaces (dirt, sand, snow, water, other courses) and other racers are unmeasured, and the limit scale of 0.4955 is not known for Baby Mario. Forward throttle with the brake held on grass is assumed additive, and the reverse throttle step on grass alone was not measured (only with both keys, 38 updates). The steering and turn drag on grass rest on two taps in `gdev` and the heading of the `geval` stretches (0.78 degrees RMS over a free stretch, against 0.2 to 0.3 on the road windows). The speed switch at the edge is one update in the data, but the geometry of the grass was not mapped beyond the two crossings. The overspeed decay was measured on one crossing in `gdev` and confirmed on the crossing in `geval`; whether the same decay applies above the road limit (after a boost) is not known. The surface mask uses the residual signatures. Wall contact is not modelled; the plan reached walls on the left of the straight three times.
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)
