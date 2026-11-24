@@ -457,6 +457,33 @@ The model beats the persistence baseline by a wide margin in every group except 
 
 **Assumptions introduced.** Key lag of 1 update (fixed beforehand, not tuned), zero coins, road surface everywhere, the event cuts above, and the declared regime tag for both keys held in reverse (a rule on the input and speed sign, applied before looking at residuals).
 
+## Both-keys rule and key delay, scored on fresh captures
+
+**What changed.** Two changes were made on the training captures `h1` to `h3` of the previous section, which are in-sample for them from here on. (1) With both keys held in reverse the speed step is now the brake law plus the reverse throttle step 0.0795 (`kart-dynamics`, `models/mk8dx-4.0.0-reverse-brake.v1.json`; on `h1`'s 39 steady updates the mean residual is -0.0007 with sd 0.0002, against +0.079 for the brake law alone). (2) The key delay is now one constant, 22.5 ms, in the new versioned model `models/mk8dx-4.0.0-input-path.v1.json` (loaded by `InputPath` in `kart-dynamics`, fitted by `tools/key_lag.py publish`): the input of an update is the key state at the update's observation time minus 22.5 ms, instead of an integer lag of one update. The delay comes from 48 clean key presses in 12 captures (throttle or brake from rest, steering at speed with no yaw rate), each of which brackets the delay by the first update showing its response. 41 agree on 22 to 23 ms; 7 arrive one to three updates later. Throttle and brake presses alone (20) allow 20 to 25 ms, steering presses alone (28) 22 to 26.5 ms, so one delay serves all keys.
+
+**Fresh evaluation.** The model and the delay were frozen in commit `a92200d` before any new data existed. A new Suyu session on the same baseline (same build, firmware and `main` ID, Mario Kart Stadium, 150cc, Mario, standard equipment) recorded three new plans from `tools/plans/fresh-v1.json` (`make_fresh_plans.py`, seed 20261125, different orders and hold lengths): `f1` stop-and-go with reverse and both keys, `f2` steering pulses at several speeds, `f3` a long throttle run, brake turns and a reverse turn. They are in `captures/suyu-discovery-fw225-fresh-v1/` (ignored by Git) and were used for nothing but this scoring. `tools/heldout_scenarios.py --run ... --labels f1,f2,f3` exported `experiments/mk8dx-4.0.0-fresh-scenarios.v1.ndjson` with the same cut rules as before (no cut was needed: all three stayed on the road, to z = -674, -1350 and -1260), and the before and after reports are `experiments/mk8dx-4.0.0-fresh-score-before.v1.json` and `-after.v1.json`. "Before" is the model of commit `605677b` with an integer lag of one update. Coins were 0 at the restart; no coin pickup was checked.
+
+| Group (scenarios, updates) | Channel | Before RMSE | After RMSE | Persistence RMSE |
+| --- | --- | --- | --- | --- |
+| Windows without both keys in reverse (28, 3200) | speed | 0.090 | 0.075 | 1.86 |
+| | heading, degrees | 1.16 | 1.06 | 19.4 |
+| | position x | 1.81 | 1.73 | |
+| Window with both keys in reverse (1, 120) | speed | 2.48 | 0.124 | 1.96 |
+| | position z | 132 | 7.7 | |
+| Free run of `f1` cut before its first both-keys update (1, 752) | speed | 0.097 | 0.067 | 3.04 |
+| | position z | 11.5 | 2.0 | |
+| Free runs from rest, three captures (3, 3758) | speed | 0.457 | 0.086 | 2.68 |
+| | heading, degrees | 5.07 | 4.95 | 5.69 |
+| | position x, z | 28.5, 127 | 37.5, 25 | |
+
+**Result.** The both-keys rule is confirmed on data it never saw: speed RMSE in the affected window falls from 2.48 to 0.124, and the free-run speed from 0.457 to 0.086, close to the in-sample 0.093 on `h1` to `h3`. The delay helps a little (speed 0.090 to 0.075 in the windows, `f1`'s position z from 11.5 to 2.0 before the both-keys stretch; with the old lag and the new rule the free-run speed is 0.094, with the delay 0.086). It does not help the heading.
+
+**Heading is limited by key timing, not by the steering law.** The free-run heading RMSE is 4.95 degrees, barely better than persistence (5.69), and the position x RMSE got worse (28.5 to 37.5) with the delay. `f2` alone has a free-run heading RMSE of 8.1 degrees and window errors of 1.9 to 2.3 degrees. Replacing the key log with inputs taken from the response, as the steering fit does, gives 0.02 to 0.16 degrees for the same `f2` pulses (four clean segments, `tools/model_scenarios.py` logic on the fresh run, not a published scenario file). So the law holds when it is told when the key acted, and a single steering press one or two updates early or late costs about one degree. The delay model itself is only partly confirmed on the fresh captures: of their 9 clean presses, 5 agree with 22.5 ms and 4 do not (three of them a frame or more late; the best fresh-only range is 23 to 27.5 ms). The late presses did not coincide with slow host frames or with the press's place in the frame. With 9 presses this is a hint that the late fraction is higher than the 15% seen on training data, not a measurement. The one reverse steering segment (`f3-t7.78`) has 2.2 degrees of heading error even with response inputs, which belongs to the low-speed reverse steering item.
+
+**Remaining discrepancies.** Late key presses (unexplained, not predictable from the host log), the reverse steering at low speed, wall contact, boosts, slopes and the unmeasured coin effect on the throttle step. **Assumptions introduced.** One delay for presses and releases (releases were not bracketed separately), zero coins, road surface, and that a one-update timing error costs about one degree of heading (the yaw rate is about 1 degree per update at the speeds of these pulses), which is an order of magnitude, not a fit.
+
+**Regression.** `cargo test --workspace --locked` passes with 14 dynamics tests (new: the both-keys rule and the input path loader). The 52 original stretches score exactly as before (totals identical), because they contain no both-keys-in-reverse updates and take their inputs from the response.
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)

@@ -16,6 +16,8 @@ independent Rust implementations and measurable experiments.
 - Avoid changing multiple physics subsystems at once.
 
 ## Validation
+Evaluate a model only on data it was not fitted or tuned on. After a captured session has been used to change a model, treat it as training data and record a new session for the next evaluation. Freeze the model (commit it) before the new data exists, and say which captures are in-sample.
+
 Every physics change must report:
 - Experiments executed.
 - Metrics before and after.
