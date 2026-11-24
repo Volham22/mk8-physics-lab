@@ -1,0 +1,416 @@
+{
+ "id": "mk8dx-4.0.0-frames-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "150cc Solo Time Trial, Mario Kart Stadium (steering captures) and Toad Circuit (never-boosted passes), Mario and Baby Mario, standard equipment, keyboard input.",
+ "step": {
+  "update_rate_hz": 60
+ },
+ "basis": {
+  "row0": "kart left",
+  "row1": "up",
+  "row2": "chassis forward",
+  "handedness": "right-handed, row0 x row1 = row2, determinant +1"
+ },
+ "ground_forward_tilt_deg": 1.4668759219550145,
+ "tilt_per_capture_deg": {
+  "a1": 1.4662849641662525,
+  "a2": 1.4663644361498334,
+  "a3": 1.4669261617723102,
+  "a4": 1.4669239213510383,
+  "a5": 1.4663863069339154,
+  "a7": 1.466915066352633,
+  "a8": 1.4663700809008475,
+  "toad-circuit-zero-a": 1.4667639105189105,
+  "toad-circuit-zero-b": 1.4668367775573958,
+  "toad-circuit-baby-a": 1.4752705271268602,
+  "toad-circuit-baby-b": 1.475279692769705,
+  "toad-circuit-one-a": 1.4669373638786036
+ },
+ "ground_forward": "F' = cos(a) * F + sin(a) * U with a = ground_forward_tilt_deg",
+ "recursion": "M[n] = V[n] * F'[n] + (1 - g) * (M[n-1] - (M[n-1] . F'[n]) * F'[n])",
+ "lateral_decay": {
+  "gain_per_update": 0.2550000000000001,
+  "persistence_per_update": 0.7449999999999999,
+  "fit_captures": [
+   "a1",
+   "a2",
+   "a5"
+  ],
+  "fit_rms_horizontal": 0.005231115112018515,
+  "loss": "horizontal movement error of a free run per segment seeded with the observed movement",
+  "note": "One-step estimates of the persistence in clean runs were 0.745 to 0.750 in every speed bin from 0.3 to 8, forward and reverse. Wall-contact windows (a8) persist at 0.97 to 0.99 below speed 2 and are excluded as events."
+ },
+ "segment_rules": {
+  "event_movement_jump": 0.3,
+  "event_speed_jump": 0.3,
+  "settle_updates": 2
+ },
+ "relations": {
+  "signed_speed": "v = M . F' (the movement vector projected on the ground forward axis)",
+  "position": "the position step of an update equals the movement vector of the same update"
+ },
+ "metrics": {
+  "a1": {
+   "updates": 1931,
+   "segment_updates": 1929,
+   "excluded_updates": 0,
+   "speed": {
+    "norm": {
+     "rms": 0.0021938687307035357,
+     "p95": 0.004599937738754889
+    },
+    "chassis_forward": {
+     "rms": 0.0014415316341266444,
+     "p95": 0.002113697591245511
+    },
+    "ground_forward": {
+     "rms": 0.00030731130116366833,
+     "p95": 7.258054086944905e-05
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.11429818677619699,
+    "model": 0.009050692469734849
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.007013882065340647,
+    "model": 0.008305563380230861
+   },
+   "position_step_minus_movement_median": 0.0007216705794311559
+  },
+  "a2": {
+   "updates": 1930,
+   "segment_updates": 1924,
+   "excluded_updates": 0,
+   "speed": {
+    "norm": {
+     "rms": 0.0022687307660457577,
+     "p95": 0.0045811066977980985
+    },
+    "chassis_forward": {
+     "rms": 0.0016414217514129476,
+     "p95": 0.002391326878068867
+    },
+    "ground_forward": {
+     "rms": 0.00036940122125607205,
+     "p95": 0.00017130398077203068
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.11572548131712164,
+    "model": 0.006587489589021347
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.022452504630822517,
+    "model": 0.026827941277777014
+   },
+   "position_step_minus_movement_median": 0.0011154581837461589
+  },
+  "a5": {
+   "updates": 1932,
+   "segment_updates": 1930,
+   "excluded_updates": 0,
+   "speed": {
+    "norm": {
+     "rms": 0.0020933529999253987,
+     "p95": 0.004499434480674936
+    },
+    "chassis_forward": {
+     "rms": 0.0014376705676529772,
+     "p95": 0.002186436131837866
+    },
+    "ground_forward": {
+     "rms": 0.0003169202430045824,
+     "p95": 9.60574400226566e-05
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.10969028615001453,
+    "model": 0.009654187935617207
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.007455863360977665,
+    "model": 0.008134571905224035
+   },
+   "position_step_minus_movement_median": 0.0009240823763116333
+  },
+  "a3": {
+   "updates": 1702,
+   "segment_updates": 1679,
+   "excluded_updates": 13,
+   "speed": {
+    "norm": {
+     "rms": 0.01910850127459564,
+     "p95": 0.006341404068487203
+    },
+    "chassis_forward": {
+     "rms": 0.005188662629458058,
+     "p95": 0.00292370707158227
+    },
+    "ground_forward": {
+     "rms": 0.007236256418922021,
+     "p95": 0.00030314290455874985
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.16865786870866747,
+    "model": 0.09135862642061447
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.11934474407199072,
+    "model": 0.10463111602407961
+   },
+   "position_step_minus_movement_median": 0.0018582240997985504
+  },
+  "a4": {
+   "updates": 1595,
+   "segment_updates": 1589,
+   "excluded_updates": 0,
+   "speed": {
+    "norm": {
+     "rms": 0.0008506813434201819,
+     "p95": 0.0012648332731219902
+    },
+    "chassis_forward": {
+     "rms": 0.001614156675084659,
+     "p95": 0.0025068985822258583
+    },
+    "ground_forward": {
+     "rms": 7.05085597080246e-05,
+     "p95": 0.0001270943253004475
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.040341081264546476,
+    "model": 0.002152153035373867
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.00938289943248966,
+    "model": 0.009947844940701452
+   },
+   "position_step_minus_movement_median": 0.0015608779116875514
+  },
+  "a7": {
+   "updates": 1545,
+   "segment_updates": 1543,
+   "excluded_updates": 0,
+   "speed": {
+    "norm": {
+     "rms": 0.0010396310702545297,
+     "p95": 0.003455384964741266
+    },
+    "chassis_forward": {
+     "rms": 0.0017383177214867853,
+     "p95": 0.002638738358490754
+    },
+    "ground_forward": {
+     "rms": 0.0001323055701513327,
+     "p95": 0.00014159617204669836
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.06431011014959236,
+    "model": 0.00421050478651942
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.01269449745629493,
+    "model": 0.014427236640019435
+   },
+   "position_step_minus_movement_median": 0.002719491232753199
+  },
+  "a8": {
+   "updates": 1548,
+   "segment_updates": 1534,
+   "excluded_updates": 6,
+   "speed": {
+    "norm": {
+     "rms": 0.01053115290821585,
+     "p95": 0.008187850087158374
+    },
+    "chassis_forward": {
+     "rms": 0.004560808341941765,
+     "p95": 0.0022193213040964123
+    },
+    "ground_forward": {
+     "rms": 0.004372326549743513,
+     "p95": 0.0006935201087038288
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.1361507191488143,
+    "model": 0.07636555956004348
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.013327053348364532,
+    "model": 0.014120308886762814
+   },
+   "position_step_minus_movement_median": 0.0012931231942673285
+  },
+  "toad-circuit-zero-a": {
+   "updates": 1469,
+   "segment_updates": 1366,
+   "excluded_updates": 79,
+   "speed": {
+    "norm": {
+     "rms": 0.0028622167563643534,
+     "p95": 0.005430237968313632
+    },
+    "chassis_forward": {
+     "rms": 0.003405437343126957,
+     "p95": 0.0054424872065446505
+    },
+    "ground_forward": {
+     "rms": 0.0025356893919316428,
+     "p95": 0.004899807683637911
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.017641535034642268,
+    "model": 0.017360596628096362
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.06867530137459145,
+    "model": 0.07169575911676054
+   },
+   "position_step_minus_movement_median": 0.0008681407751860561
+  },
+  "toad-circuit-zero-b": {
+   "updates": 1454,
+   "segment_updates": 1360,
+   "excluded_updates": 66,
+   "speed": {
+    "norm": {
+     "rms": 0.003058708584314852,
+     "p95": 0.005765519254829599
+    },
+    "chassis_forward": {
+     "rms": 0.003438832822086798,
+     "p95": 0.005573191597273208
+    },
+    "ground_forward": {
+     "rms": 0.002019365824300649,
+     "p95": 0.004617162864142266
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.017964099075516965,
+    "model": 0.01764730961940418
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.07029208065770255,
+    "model": 0.0749281639126038
+   },
+   "position_step_minus_movement_median": 0.0008583146972421683
+  },
+  "toad-circuit-baby-a": {
+   "updates": 1470,
+   "segment_updates": 1355,
+   "excluded_updates": 91,
+   "speed": {
+    "norm": {
+     "rms": 0.0028483558399785467,
+     "p95": 0.005324680791071308
+    },
+    "chassis_forward": {
+     "rms": 0.003982056624805545,
+     "p95": 0.006689549422537761
+    },
+    "ground_forward": {
+     "rms": 0.0036283254163194745,
+     "p95": 0.004864066696107281
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.018363780563517076,
+    "model": 0.018066271844159022
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.07540711195970691,
+    "model": 0.07530978348745657
+   },
+   "position_step_minus_movement_median": 0.0006138925305734287
+  },
+  "toad-circuit-baby-b": {
+   "updates": 1461,
+   "segment_updates": 1344,
+   "excluded_updates": 93,
+   "speed": {
+    "norm": {
+     "rms": 0.003034837665915413,
+     "p95": 0.0053301312836415695
+    },
+    "chassis_forward": {
+     "rms": 0.003928984877458098,
+     "p95": 0.0061031883189478706
+    },
+    "ground_forward": {
+     "rms": 0.003603012813524131,
+     "p95": 0.004840843023485019
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.018352293407081874,
+    "model": 0.018023090035009924
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.07536306573352505,
+    "model": 0.07544219839498192
+   },
+   "position_step_minus_movement_median": 0.000668127646146589
+  },
+  "toad-circuit-one-a": {
+   "updates": 1885,
+   "segment_updates": 1711,
+   "excluded_updates": 122,
+   "speed": {
+    "norm": {
+     "rms": 0.0026578459683231077,
+     "p95": 0.003444360223945231
+    },
+    "chassis_forward": {
+     "rms": 0.0029272419984674052,
+     "p95": 0.004860270476800821
+    },
+    "ground_forward": {
+     "rms": 0.002382765732892743,
+     "p95": 0.002758428619412001
+    }
+   },
+   "movement_horizontal_rms": {
+    "v_times_ground_forward": 0.0119089155560574,
+    "model": 0.011580286083929248
+   },
+   "movement_vertical_rms": {
+    "v_times_ground_forward": 0.06734334682514653,
+    "model": 0.06963198148156025
+   },
+   "position_step_minus_movement_median": 0.0007849151294185823
+  }
+ },
+ "held_out": [
+  "a3",
+  "a4",
+  "a7",
+  "a8",
+  "toad-circuit-zero-a",
+  "toad-circuit-zero-b",
+  "toad-circuit-baby-a",
+  "toad-circuit-baby-b",
+  "toad-circuit-one-a"
+ ],
+ "not_covered": [
+  "The position's reference point on the kart: the position integrates the movement vector exactly, so kinematics alone cannot give an offset from the chassis",
+  "Roll against banks and walls: the road normal is not observed",
+  "The vertical movement on slopes: the recursion uses the chassis axes, while the path follows the road facets, so the vertical error is larger than the horizontal one",
+  "Wall contact and sliding along a wall (excluded as events)",
+  "Whether the gain depends on racer, equipment, surface or steering input"
+ ],
+ "evidence": [
+  "captures/suyu-discovery-fw225-steering-v1/a1, a2, a3, a4, a5, a7, a8",
+  "captures/suyu-discovery-fw225-cap-never-boosted-v1/toad-circuit-zero-a, zero-b, baby-a, baby-b, one-a"
+ ]
+}
