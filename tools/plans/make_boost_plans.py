@@ -45,13 +45,15 @@ def plan(throttle_before, after, second=None):
     return out
 
 
+# The boost lasts about 1.7 s (bA, recorded with 5.0 s after the item), so the later plans stop earlier
+# and stay clear of the coin row from about z = -1200.
 plans = {
     "bA": plan(1.0, 5.0),
-    "bB": plan(3.0, 4.5),
-    "bC": plan(0.0, 5.5),
-    "bD": plan(1.0, 4.5, second=1.2),
-    "bE1": plan(0.5, 5.5),
-    "bE2": plan(4.4, 3.0),
+    "bB": plan(3.0, 3.6),
+    "bC": plan(0.0, 3.6),
+    "bD": plan(1.0, 3.6, second=1.2),
+    "bE1": plan(0.5, 3.6),
+    "bE2": plan(4.4, 2.4),
 }
 for name, phases in plans.items():
     print(name, len(phases), "phases,", round(sum(p["seconds"] for p in phases), 1), "s")
