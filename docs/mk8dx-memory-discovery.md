@@ -549,6 +549,44 @@ The entry crossing at speed 6.6 is in the first stretch and is reproduced to 0.0
 
 **Remaining discrepancies and assumptions.** Grass of the Mario Kart Stadium and Mario only; other surfaces (dirt, sand, snow, water, other courses) and other racers are unmeasured, and the limit scale of 0.4955 is not known for Baby Mario. Forward throttle with the brake held on grass is assumed additive, and the reverse throttle step on grass alone was not measured (only with both keys, 38 updates). The steering and turn drag on grass rest on two taps in `gdev` and the heading of the `geval` stretches (0.78 degrees RMS over a free stretch, against 0.2 to 0.3 on the road windows). The speed switch at the edge is one update in the data, but the geometry of the grass was not mapped beyond the two crossings. The overspeed decay was measured on one crossing in `gdev` and confirmed on the crossing in `geval`; whether the same decay applies above the road limit (after a boost) is not known. The surface mask uses the residual signatures. Wall contact is not modelled; the plan reached walls on the left of the straight three times.
 
+## Mushroom boost
+
+**Question.** Item 12 of the TODO: how does a Mushroom lift the speed above the limit, for how long, and how does it end? The older page-read captures gave a plateau of 9.390 (9.450 with one coin, the fifth candidate) and a dip to 7.6739 after it, but too slowly sampled for the shape.
+
+**Prediction written before the session** (in the TODO, from those plateaus): the boosted limit is 1.2 times the base limit, and the speed above the base limit decays by 0.98 per update after the boost (the overspeed decay found on grass), dipping just below the limit before the throttle law resumes.
+
+**Session.** On 2026-11-24 a new Suyu session (same build, firmware and `main` ID; Mario Kart Stadium, 150cc, Mario, standard equipment, zero coins at each restart, 0 on the HUD after each run) recorded six plans from `tools/plans/boost-v1.json` (`make_boost_plans.py`). Each reverses to about z = 1890 for a runway of 3,700 units, stops, and drives forward with the throttle held and one planned use of the Mushroom (key `q`; a restart gives three): `bA` at speed 3.6, `bB` at 6.6, `bC` together with the first throttle from rest, `bD` two uses 1.2 s apart (development); `bE1` at speed 2.0 and `bE2` at the limit, 7.3 (evaluation, recorded in the same session and not opened until the model was frozen in commit `c26b6ce`). The captures are in `captures/suyu-discovery-fw225-boost-v1/` (ignored by Git). `bA` was recorded with 5 s after the item; its timeline showed a 1.5 s boost, so the later plans stop earlier to stay clear of the coin row.
+
+**Result on the development captures** (`tools/boost_scan.py`, `tools/boost_fit.py publish` writes `models/mk8dx-4.0.0-boost.v1.json`; only `bA` to `bD` enter the fit):
+
+| Quantity | Measured | Prediction |
+| --- | --- | --- |
+| Cap while boosting | plateau 9.3891 (sd 0.0009), 1.19988 times the base limit | 1.2: confirmed |
+| Rise | each update adds the road throttle step plus a constant 0.3504 (sd 0.0093, 60 updates, range 0.325 to 0.380), from rest (`bC`: 0.16 to 9.39 in 25 updates) or from speed 3.6 or 6.6 | not predicted |
+| Duration | 90 updates (1.50 s) from the first boosted update to the first fall, in all three single uses, whatever the start speed | not predicted |
+| Start | the first boosted update comes 2 input rows after the key reaches the game (2 or 3 updates after the logged press) | not predicted |
+| End | the speed falls by a constant 0.2000 per update (sd 0.0034, 24 updates), not by a proportion of the speed, from 9.39 to about 8.0, then through a tail of four small steps (-0.163, -0.009, -0.140, -0.009) to a floor of 7.6751 (0.9808 times the base limit), after which the throttle law resumes at +0.0016 per update | 0.98 per update and a dip just below the limit: the dip is right (7.675 against 7.6739 older), the decay is not |
+| Second use while boosting (`bD`, 81 updates after the first) | the boost ends 93 updates after the second press, as a single use ends 92 to 93 after its press: the second use restarts the timer and does not add to it | not predicted |
+
+The overspeed decay of the grass (`-0.02 v`) does not describe the end of a Mushroom: the fall is a constant 0.2 per update.
+
+**Model.** `Input` gets `item` (the Mushroom is used at this update, the key press as it reaches the game) and `State` gets a boost timer. A use starts the boost `start_delay_updates` (2) rows later, or restarts it if one is running; while boosting the speed is `min(v + throttle step + 0.3504, 1.19988 * limit)`; after 90 updates it falls by 0.19996 per update to `0.98084 * limit`, and the throttle law resumes. The scorer reads an `item` field of the scenario inputs, and the exporter sets it where a `q` press reaches the game at the input-path delay. Windows seeded from the observed state do not start during a boost (they could not know about it), from the item to 110 rows after.
+
+**Evaluation on `bE1` and `bE2`** (fresh; frozen model; `tools/heldout_scenarios.py`). The old model is the one without the item, the commit before the boost change. RMS speed, maximum in brackets:
+
+| Group (scenarios, updates) | Speed before | Speed after |
+| --- | --- | --- |
+| Free runs from rest, both captures (2, 3058) | 0.884 (6.03) | 0.0397 (0.48) |
+| Windows (22, 2540) | 0.196 (3.22) | 0.0343 (0.48) |
+| `bE2` free run (boost at the limit) | | 0.004 (0.15) |
+| `bE1` free run (boost at speed 2) | | 0.058 (0.48) |
+
+The largest error, 0.48 in `bE1`, is a one-update shift: its boost started 3 rows after the item where the model assumes 2 (a key that arrives one update late, as in the input-path section), and one update of the rise is 0.4. In sample on `bA` to `bD` the free runs are 1.067 before and 0.027 after (0.41 maximum in `bD`, where the second use is), and the windows 0.944 and 0.021.
+
+**Regression.** The 52 recorded stretches and the grass evaluation scenarios score identically before and after (the item is false there). 16 dynamics tests (new: the boost) pass. A scoring test that expected the off-road brake windows to be missed (stale since the surface input) now expects them to be reproduced; this was an expectation left over from the previous change, not a change in the measurements.
+
+**Remaining discrepancies and assumptions.** The tail of four updates at the end of the boost is replaced by a straight fall to the floor (errors up to 0.16 for four updates, about 0.07 s). The boost is measured with the throttle held on the road at zero coins: with the throttle released, the brake or steering held, on grass, with coins (the older captures gave 9.450 at one coin, assumed to scale with the limit), for other racers and equipment, and for more than two uses is not covered. The restart rule rests on one capture (`bD`). The start delay jitters by one update from press to press, like the other keys. Start boost and boost pads were not recorded (TODO item 18).
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)
