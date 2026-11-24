@@ -1,0 +1,288 @@
+{
+ "gdev": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "road_throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "entry_pulse",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.22
+  },
+  {
+   "phase": "entry_throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.9
+  },
+  {
+   "phase": "entry_coast",
+   "keys": [],
+   "seconds": 2.6
+  },
+  {
+   "phase": "rest_on_grass",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "g_throttle_from_rest",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.2
+  },
+  {
+   "phase": "g_coast",
+   "keys": [],
+   "seconds": 2.2
+  },
+  {
+   "phase": "g_reverse",
+   "keys": [
+    "s"
+   ],
+   "seconds": 2.4
+  },
+  {
+   "phase": "g_reverse_coast",
+   "keys": [],
+   "seconds": 1.2
+  },
+  {
+   "phase": "g_reverse2",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "g_both_in_reverse",
+   "keys": [
+    "a",
+    "s"
+   ],
+   "seconds": 0.8
+  },
+  {
+   "phase": "g_rest2",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "g_throttle2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "g_brake_forward",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "g_rest3",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "g_throttle3",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.2
+  },
+  {
+   "phase": "g_tap_left_200",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "g_run1",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.9
+  },
+  {
+   "phase": "g_tap_right_300",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "g_run2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "g_final_coast",
+   "keys": [],
+   "seconds": 2.0
+  }
+ ],
+ "geval": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "road_throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.4
+  },
+  {
+   "phase": "entry_pulse",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.24
+  },
+  {
+   "phase": "entry_throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.7
+  },
+  {
+   "phase": "entry_coast",
+   "keys": [],
+   "seconds": 2.8
+  },
+  {
+   "phase": "rest_on_grass",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "g_throttle2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.3
+  },
+  {
+   "phase": "g_brake_forward",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.7
+  },
+  {
+   "phase": "g_rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "g_reverse",
+   "keys": [
+    "s"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "g_both_in_reverse",
+   "keys": [
+    "a",
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "g_reverse_coast",
+   "keys": [],
+   "seconds": 1.4
+  },
+  {
+   "phase": "g_rest2",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "g_throttle_from_rest",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.9
+  },
+  {
+   "phase": "g_coast",
+   "keys": [],
+   "seconds": 2.4
+  },
+  {
+   "phase": "g_rest3",
+   "keys": [],
+   "seconds": 0.6
+  },
+  {
+   "phase": "g_throttle3",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.1
+  },
+  {
+   "phase": "g_tap_right_150",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "g_run1",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "g_tap_left_250",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.25
+  },
+  {
+   "phase": "g_run2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "g_final_coast",
+   "keys": [],
+   "seconds": 2.0
+  }
+ ]
+}
