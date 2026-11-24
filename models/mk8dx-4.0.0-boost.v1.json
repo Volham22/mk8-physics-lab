@@ -1,0 +1,88 @@
+{
+ "id": "mk8dx-4.0.0-boost-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, road, throttle held, one or two Mushrooms (item key `q`). Speed is the signed forward speed in native units per update.",
+ "step": {
+  "update_rate_hz": 60
+ },
+ "law": {
+  "start": "a use of the item at update u starts the boost start_delay_updates later",
+  "rise": "while boosting: v = min(v + road_throttle_step + accel_extra, cap_scale * limit), the throttle step computed with the base limit",
+  "duration": "the boost lasts duration_updates updates from its start; a second use while boosting restarts the timer (it ends duration_updates after the second start, not after the first)",
+  "end": "after the boost: v = max(v - decay_per_update, floor_scale * limit) until the floor is reached, then the throttle law resumes (the real tail is a few small steps that the model does not reproduce)"
+ },
+ "parameters": {
+  "accel_extra": 0.3503845241469197,
+  "cap_scale": 1.1998786849628686,
+  "duration_updates": 90,
+  "decay_per_update": 0.19995925471912657,
+  "floor_scale": 0.9808414941175222,
+  "start_delay_updates": 2
+ },
+ "measured": {
+  "accel_extra": {
+   "mean": 0.3503845241469197,
+   "sd": 0.009254993290072691,
+   "updates": 60
+  },
+  "cap_scale": {
+   "mean": 1.1998786849628686,
+   "plateau": 9.389050709834448,
+   "sd": 0.000856520386428327,
+   "updates": 358
+  },
+  "duration_updates": {
+   "values": [
+    90,
+    90,
+    90
+   ]
+  },
+  "decay_per_update": {
+   "mean": 0.19995925471912657,
+   "sd": 0.003438388842393747,
+   "updates": 24
+  },
+  "floor_scale": {
+   "mean": 0.9808414941175222,
+   "floor": 7.675084691469611,
+   "values": [
+    7.675048874081619,
+    7.675428808057871,
+    7.674422960707062,
+    7.675438123031893
+   ]
+  },
+  "start_delay_updates": {
+   "values": [
+    2,
+    2,
+    2,
+    2
+   ],
+   "median": 2.0
+  },
+  "second_use": {
+   "press2_to_end_updates": 93,
+   "press1_to_end_updates": 174
+  }
+ },
+ "not_covered": [
+  "Start boost and boost pads (not recorded)",
+  "A Mushroom with the throttle released, or with the brake, steering or on grass",
+  "Other racers and equipment, other courses, and coin counts other than zero (the cap is assumed to scale with the limit: 9.45 at one coin from the older captures)",
+  "Other items (Super Mushroom, Star, Bullet Bill) and stacking of more than two uses",
+  "The exact tail of about four updates at the end of the boost (small steps near the limit)"
+ ],
+ "evidence": [
+  "captures/suyu-discovery-fw225-boost-v1/bA (tools/plans/boost-v1.json)",
+  "captures/suyu-discovery-fw225-boost-v1/bB (tools/plans/boost-v1.json)",
+  "captures/suyu-discovery-fw225-boost-v1/bC (tools/plans/boost-v1.json)",
+  "captures/suyu-discovery-fw225-boost-v1/bD (tools/plans/boost-v1.json)",
+  "tools/boost_fit.py publish (this file)"
+ ]
+}

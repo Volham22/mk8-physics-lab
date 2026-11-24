@@ -39,6 +39,9 @@ pub struct InputRow {
     /// "road" (the default) or "off_road": the surface under the kart for this update.
     #[serde(default)]
     pub surface: String,
+    /// The Mushroom is used at this update.
+    #[serde(default)]
+    pub item: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -150,6 +153,7 @@ fn input_of(row: &InputRow) -> Input {
         } else {
             Surface::Road
         },
+        item: row.item,
     }
 }
 
@@ -448,11 +452,12 @@ mod tests {
     }
 
     #[test]
-    fn off_road_brake_windows_are_a_known_unmodelled_discrepancy() {
-        // The brake law's extra +0.028 on some surfaces is measured but not predictable from
-        // the inputs, so the model is expected to miss these windows by a wide margin.
+    fn off_road_brake_windows_are_reproduced_with_the_surface_input() {
+        // The brake law's extra +0.028 off-road is the surface model. The scenarios give those
+        // windows a per-update surface, so the model reproduces them (1.0 before the surface
+        // input existed). They are in sample for the surface fit.
         let r = report();
-        assert!(rmse(&r, "brake/off_road", "model", "speed") > 0.5);
+        assert!(rmse(&r, "brake/off_road", "model", "speed") < 0.1);
     }
 
     #[test]

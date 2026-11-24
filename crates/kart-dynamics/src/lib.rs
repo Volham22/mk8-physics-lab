@@ -20,6 +20,7 @@ const STEERING: &str = include_str!("../../../models/mk8dx-4.0.0-steering.v2.jso
 const REVERSE_BRAKE: &str = include_str!("../../../models/mk8dx-4.0.0-reverse-brake.v1.json");
 const FRAMES: &str = include_str!("../../../models/mk8dx-4.0.0-frames.v1.json");
 const SURFACE: &str = include_str!("../../../models/mk8dx-4.0.0-surface.v1.json");
+const BOOST: &str = include_str!("../../../models/mk8dx-4.0.0-boost.v1.json");
 const INPUT_PATH: &str = include_str!("../../../models/mk8dx-4.0.0-input-path.v1.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +55,8 @@ pub struct Input {
     /// +1 Left, -1 Right, 0 straight. Full deflection only.
     pub steer: i8,
     pub surface: Surface,
+    /// The Mushroom is used at this update (the key press as it reaches the game).
+    pub item: bool,
 }
 
 /// Kart state after an update. World frame: heading is `atan2(forward_x, forward_z)` in degrees,
@@ -73,6 +76,10 @@ pub struct State {
     /// Movement vector of the last update: the position step.
     pub movement: [f64; 3],
     pub position: [f64; 3],
+    /// Updates left of a Mushroom, including the start delay; 0 when none is active.
+    pub boost_timer: u32,
+    /// The speed is falling from the boosted cap to the floor.
+    pub boost_decay: bool,
 }
 
 impl State {
@@ -85,6 +92,8 @@ impl State {
             heading_deg,
             movement: [0.0; 3],
             position,
+            boost_timer: 0,
+            boost_decay: false,
         }
     }
 }
@@ -109,6 +118,17 @@ struct RacerLongitudinal {
 struct LongitudinalParams {
     mario: RacerLongitudinal,
     baby_mario: RacerLongitudinal,
+}
+
+/// The Mushroom law, from `models/mk8dx-4.0.0-boost.v1.json`.
+#[derive(Debug, Clone, Deserialize)]
+struct BoostParams {
+    accel_extra: f64,
+    cap_scale: f64,
+    duration_updates: u32,
+    decay_per_update: f64,
+    floor_scale: f64,
+    start_delay_updates: u32,
 }
 
 /// Off-road changes to the road laws, from `models/mk8dx-4.0.0-surface.v1.json`.
@@ -215,6 +235,7 @@ pub struct Params {
     longitudinal: RacerLongitudinal,
     brake: BrakeParams,
     surface: SurfaceParams,
+    boost: BoostParams,
     steering: SteeringParams,
     lateral_gain: f64,
     /// Tilt of the chassis below the ground frame, degrees. Kept for the basis, which the flat
@@ -233,7 +254,7 @@ impl Params {
     /// The parameters of the checked-in model files.
     pub fn checked_in(racer: Racer, coins: u32, fit: SteeringFit) -> Result<Self, String> {
         Self::from_json(
-            [LONGITUDINAL, STEERING, REVERSE_BRAKE, FRAMES, SURFACE],
+            [LONGITUDINAL, STEERING, REVERSE_BRAKE, FRAMES, SURFACE, BOOST],
             racer,
             coins,
             fit,
@@ -241,10 +262,10 @@ impl Params {
     }
 
     /// Builds the parameters from the five model documents (longitudinal, steering,
-    /// reverse and brake, frames, surface). They must agree on game version and build ID and none may be
+    /// reverse and brake, frames, surface, boost). They must agree on game version and build ID and none may be
     /// synthetic.
     pub fn from_json(
-        docs: [&str; 5],
+        docs: [&str; 6],
         racer: Racer,
         coins: u32,
         fit: SteeringFit,
@@ -280,6 +301,7 @@ impl Params {
         let brake: BrakeParams = parse(&values[2]["parameters"], "reverse and brake")?;
         let frames: FramesParams = parse(&values[3], "frames")?;
         let surface: SurfaceParams = parse(&values[4]["parameters"], "surface")?;
+        let boost: BoostParams = parse(&values[5]["parameters"], "boost")?;
         let racer_long = match racer {
             Racer::Mario => longitudinal.mario,
             Racer::BabyMario => longitudinal.baby_mario,
@@ -293,6 +315,7 @@ impl Params {
             longitudinal: racer_long,
             brake,
             surface,
+            boost,
             steering,
             lateral_gain: frames.lateral_decay.gain_per_update,
             chassis_tilt_deg: frames.ground_forward_tilt_deg,
@@ -378,6 +401,8 @@ impl Params {
             heading_deg,
             movement,
             position,
+            boost_timer: 0,
+            boost_decay: false,
         }
     }
 
@@ -394,7 +419,38 @@ impl Params {
             state.turn_loss * (1.0 - turn.c_off)
         };
         let v_prev = state.speed;
-        let speed = v_prev + self.drive(v_prev, input) - turn.c * v_prev * turn_loss;
+        let mut speed = v_prev + self.drive(v_prev, input) - turn.c * v_prev * turn_loss;
+
+        // Mushroom: a use starts a boost after a delay; a second use while boosting restarts the
+        // timer. The boost adds a constant step to the throttle law up to a cap, and when it ends
+        // the speed falls at a constant rate to a floor, then the throttle law resumes.
+        let bp = &self.boost;
+        let mut boost_timer = state.boost_timer;
+        let mut boost_decay = state.boost_decay;
+        if input.item {
+            boost_timer = if boost_timer > 0 && boost_timer <= bp.duration_updates {
+                bp.duration_updates
+            } else {
+                bp.duration_updates + bp.start_delay_updates
+            };
+            boost_decay = false;
+        }
+        let limit = self.speed_limit();
+        if boost_timer > 0 && boost_timer <= bp.duration_updates {
+            speed = (speed + bp.accel_extra).min(bp.cap_scale * limit);
+        } else if boost_decay {
+            let floor = bp.floor_scale * limit;
+            speed = (v_prev - bp.decay_per_update).max(floor);
+            if speed <= floor {
+                boost_decay = false;
+            }
+        }
+        if boost_timer > 0 {
+            boost_timer -= 1;
+            if boost_timer == 0 {
+                boost_decay = true;
+            }
+        }
 
         // Stick and yaw rate, using the new speed. Turns follow the sign of the speed.
         let sign = if speed < 0.0 || (speed == 0.0 && v_prev < 0.0) {
@@ -439,6 +495,8 @@ impl Params {
             heading_deg,
             movement,
             position,
+            boost_timer,
+            boost_decay,
         }
     }
 }
@@ -477,6 +535,7 @@ mod tests {
         brake: false,
         steer: 0,
         surface: Surface::Road,
+        item: false,
     };
 
     #[test]
@@ -484,7 +543,7 @@ mod tests {
         let p = params();
         assert_eq!(p.game_version, "4.0.0");
         assert!(p.main_build_id.starts_with("2c336a9b"));
-        assert_eq!(p.model_ids.len(), 5);
+        assert_eq!(p.model_ids.len(), 6);
     }
 
     #[test]
@@ -560,6 +619,39 @@ mod tests {
         // The road is unchanged.
         let road = p.step(&s, Input::default()).speed;
         assert!((road - 1.96).abs() < 1e-12);
+    }
+
+    #[test]
+    fn mushroom_rises_to_the_cap_lasts_90_updates_then_falls_to_the_floor() {
+        let p = params();
+        let mut s = State::at_rest([0.0; 3], 180.0);
+        s.speed = 3.0;
+        let throttle = Input {
+            throttle: true,
+            ..Input::default()
+        };
+        let use_item = Input {
+            item: true,
+            ..throttle
+        };
+        s = p.step(&s, use_item);
+        let first = s.speed;
+        // The use reaches the game one update before the boost starts: this update is the road law.
+        assert!((first - (3.0 + 0.0105 * (7.825 - 3.0))).abs() < 1e-9);
+        let mut boosted = 0;
+        let mut peak: f64 = 0.0;
+        for _ in 0..400 {
+            let before = s.speed;
+            s = p.step(&s, throttle);
+            peak = peak.max(s.speed);
+            if s.speed > before + 0.2 || (s.speed - 9.389).abs() < 0.01 {
+                boosted += 1;
+            }
+        }
+        assert!((peak - 7.825 * 1.19988).abs() < 1e-3);
+        assert!(boosted >= 85);
+        // After the boost the throttle law holds the speed near the base limit.
+        assert!(s.speed > 7.6 && s.speed < 7.83);
     }
 
     #[test]

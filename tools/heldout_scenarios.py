@@ -219,6 +219,10 @@ def build(delay_ms, tag, kinds):
             windows.setdefault(key, []).append((a, b))
         rows = inputs_for(windows, u["t"], delay_ms / 1000.0, STEER_DELAY_MS and STEER_DELAY_MS / 1000.0, STEER_RELEASE_MS and STEER_RELEASE_MS / 1000.0)
         suffix = tag
+        for a_q, _ in windows.get("q", []):  # the Mushroom key: one use event at the row where it reaches the game
+            k_q = int(np.searchsorted(u["t"], a_q + delay_ms / 1000.0))
+            if 0 < k_q < len(rows):
+                rows[k_q]["item"] = True
         if SURFACE_LABELS:
             lab = surface_labels(f"{RUN.relative_to(ROOT)}:{label}")
             for k in range(1, len(rows)):
@@ -236,8 +240,15 @@ def build(delay_ms, tag, kinds):
             if not tag and pre < end:
                 out.append(scenario(f"{label}-free-pre-both", "heldout_free_pre_both", label, 0, pre,
                                     u, frames, heading, rows, delay_ms))
+            # A window seeded from the observed state cannot know that a Mushroom is running, so
+            # windows do not start between a use of the item and the end of its decay (110 rows).
+            busy = np.zeros(len(rows), bool)
+            for k_item in [k for k, r in enumerate(rows) if r.get("item")]:
+                busy[k_item : k_item + 110] = True
             for s in range(max(first - 1, 1), end - MIN_UPDATES, WINDOW):
                 e = min(s + WINDOW + 1, end)
+                if busy[s]:
+                    continue
                 if e - s > MIN_UPDATES:
                     kind = "heldout_window" + suffix.replace("-", "_")
                     if both_in_reverse(rows, u["speed"], s, e):
