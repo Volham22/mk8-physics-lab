@@ -1543,6 +1543,10 @@ dependencies = [
 [[package]]
 name = "kart-dynamics"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "kart-rapier"
@@ -1550,6 +1554,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "bevy_rapier3d",
+ "kart-dynamics",
 ]
 
 [[package]]
@@ -2196,8 +2201,11 @@ checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 name = "simulation-runner"
 version = "0.1.0"
 dependencies = [
+ "kart-dynamics",
+ "kart-rapier",
  "serde",
  "serde_json",
+ "telemetry-comparator",
  "telemetry-schema",
 ]
 

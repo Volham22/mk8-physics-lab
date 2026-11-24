@@ -1,0 +1,1418 @@
+{
+  "per_scenario": [
+    {
+      "id": "a1-t5.99",
+      "capture": "a1",
+      "group": "steering/road/steering_in_sample",
+      "updates": 69,
+      "model_rmse": {
+        "heading_deg": 0.05915170555416359,
+        "movement_x": 0.004122599478844324,
+        "movement_z": 0.009839980545302952,
+        "position_x": 0.04041521352279249,
+        "position_z": 0.18529038209025142,
+        "speed": 0.010344617772565299
+      },
+      "model_max": {
+        "heading_deg": 0.09308905295341674,
+        "movement_x": 0.029322356670619165,
+        "movement_z": 0.016530369383865207,
+        "position_x": 0.05371525662259202,
+        "position_z": 0.47029192411719123,
+        "speed": 0.017361777971147685
+      }
+    },
+    {
+      "id": "a1-t7.59",
+      "capture": "a1",
+      "group": "steering/road/steering_in_sample",
+      "updates": 82,
+      "model_rmse": {
+        "heading_deg": 0.007934929235181581,
+        "movement_x": 0.006810123002141888,
+        "movement_z": 0.006087734686016052,
+        "position_x": 0.03231817752227852,
+        "position_z": 0.10178778961545201,
+        "speed": 0.006405556471460631
+      },
+      "model_max": {
+        "heading_deg": 0.02139883926957964,
+        "movement_x": 0.043295967901994636,
+        "movement_z": 0.009896440402826112,
+        "position_x": 0.06262427477013244,
+        "position_z": 0.26132683270986945,
+        "speed": 0.010533419428653268
+      }
+    },
+    {
+      "id": "a1-t9.81",
+      "capture": "a1",
+      "group": "steering/road/steering_in_sample",
+      "updates": 62,
+      "model_rmse": {
+        "heading_deg": 0.009157663669107662,
+        "movement_x": 0.006445898088887673,
+        "movement_z": 0.007194183170065678,
+        "position_x": 0.04144086216970859,
+        "position_z": 0.12309636574902542,
+        "speed": 0.0068283851992783804
+      },
+      "model_max": {
+        "heading_deg": 0.01656067753754087,
+        "movement_x": 0.04276167964873201,
+        "movement_z": 0.02381964268441461,
+        "position_x": 0.08429955893937802,
+        "position_z": 0.295720635548804,
+        "speed": 0.014045823930302959
+      }
+    },
+    {
+      "id": "a1-t14.83",
+      "capture": "a1",
+      "group": "steering/road/steering_in_sample",
+      "updates": 78,
+      "model_rmse": {
+        "heading_deg": 0.032875865525818775,
+        "movement_x": 0.005134677098344919,
+        "movement_z": 0.009705658160917691,
+        "position_x": 0.021104347435540845,
+        "position_z": 0.13034797852535093,
+        "speed": 0.009387551013264519
+      },
+      "model_max": {
+        "heading_deg": 0.050495005609036525,
+        "movement_x": 0.040267992396944674,
+        "movement_z": 0.041947155314267626,
+        "position_x": 0.040806537644460406,
+        "position_z": 0.3842089790785508,
+        "speed": 0.018279176739438352
+      }
+    },
+    {
+      "id": "a1-t16.12",
+      "capture": "a1",
+      "group": "steering/road/steering_in_sample",
+      "updates": 75,
+      "model_rmse": {
+        "heading_deg": 0.06082027960758575,
+        "movement_x": 0.01178704528354783,
+        "movement_z": 0.009392734868039402,
+        "position_x": 0.10534872110967104,
+        "position_z": 0.08742371257260324,
+        "speed": 0.0060446744087565155
+      },
+      "model_max": {
+        "heading_deg": 0.07599845721352949,
+        "movement_x": 0.06874863317140423,
+        "movement_z": 0.03070703394573826,
+        "position_x": 0.25404257366031757,
+        "position_z": 0.18549348019325862,
+        "speed": 0.013417650959607563
+      }
+    },
+    {
+      "id": "a1-t17.36",
+      "capture": "a1",
+      "group": "steering/road/steering_in_sample",
+      "updates": 73,
+      "model_rmse": {
+        "heading_deg": 0.018387241604440354,
+        "movement_x": 0.017587796466973293,
+        "movement_z": 0.0074187646721168695,
+        "position_x": 0.09040108957196576,
+        "position_z": 0.11459259003968053,
+        "speed": 0.00476252310521437
+      },
+      "model_max": {
+        "heading_deg": 0.02280427026784082,
+        "movement_x": 0.0681336943492945,
+        "movement_z": 0.029239264437797452,
+        "position_x": 0.17245655854382136,
+        "position_z": 0.1622997136243498,
+        "speed": 0.011192157967817806
+      }
+    },
+    {
+      "id": "a1-t18.56",
+      "capture": "a1",
+      "group": "steering/road/steering_in_sample",
+      "updates": 86,
+      "model_rmse": {
+        "heading_deg": 0.005580056185759119,
+        "movement_x": 0.010741260994435342,
+        "movement_z": 0.007607548602435028,
+        "position_x": 0.05501217019944244,
+        "position_z": 0.10442661835296686,
+        "speed": 0.007284174954056072
+      },
+      "model_max": {
+        "heading_deg": 0.01043660190973128,
+        "movement_x": 0.06617340570378552,
+        "movement_z": 0.01334628231548951,
+        "position_x": 0.09077272753918297,
+        "position_z": 0.2508134914136235,
+        "speed": 0.013062267532985672
+      }
+    },
+    {
+      "id": "a1-t19.97",
+      "capture": "a1",
+      "group": "steering/road/steering_in_sample",
+      "updates": 59,
+      "model_rmse": {
+        "heading_deg": 0.05875654269887256,
+        "movement_x": 0.010925847373974519,
+        "movement_z": 0.005125868531374717,
+        "position_x": 0.0808480924719529,
+        "position_z": 0.11256905719302461,
+        "speed": 0.005210675844382069
+      },
+      "model_max": {
+        "heading_deg": 0.08442966398050089,
+        "movement_x": 0.07181818113602656,
+        "movement_z": 0.01067808263856751,
+        "position_x": 0.13937287681678967,
+        "position_z": 0.15980534026169835,
+        "speed": 0.011671187902896563
+      }
+    },
+    {
+      "id": "a2-t7.98",
+      "capture": "a2",
+      "group": "steering/road/steering_in_sample",
+      "updates": 81,
+      "model_rmse": {
+        "heading_deg": 0.25089072969874915,
+        "movement_x": 0.015474844807218852,
+        "movement_z": 0.00848728205151866,
+        "position_x": 0.408901683557855,
+        "position_z": 0.08154808267306168,
+        "speed": 0.006827344131650442
+      },
+      "model_max": {
+        "heading_deg": 0.29636341262761334,
+        "movement_x": 0.06103732521305649,
+        "movement_z": 0.023170858725011456,
+        "position_x": 0.8379901100706135,
+        "position_z": 0.14204709109642977,
+        "speed": 0.010297718152418867
+      }
+    },
+    {
+      "id": "a2-t10.18",
+      "capture": "a2",
+      "group": "steering/road/steering_in_sample",
+      "updates": 60,
+      "model_rmse": {
+        "heading_deg": 0.011223042119743516,
+        "movement_x": 0.005509187669707857,
+        "movement_z": 0.005146036378755596,
+        "position_x": 0.06900890114544637,
+        "position_z": 0.08762318947746316,
+        "speed": 0.005203313668805162
+      },
+      "model_max": {
+        "heading_deg": 0.03132050457847413,
+        "movement_x": 0.031966377876011184,
+        "movement_z": 0.007976492256090761,
+        "position_x": 0.10379474299015978,
+        "position_z": 0.1542579438259679,
+        "speed": 0.00872731809113425
+      }
+    },
+    {
+      "id": "a2-t15.16",
+      "capture": "a2",
+      "group": "steering/road/steering_in_sample",
+      "updates": 82,
+      "model_rmse": {
+        "heading_deg": 0.031178615003670727,
+        "movement_x": 0.006577551021276495,
+        "movement_z": 0.012083962229643771,
+        "position_x": 0.12432817994328449,
+        "position_z": 0.13254156552228843,
+        "speed": 0.008002471348281621
+      },
+      "model_max": {
+        "heading_deg": 0.06496880305743957,
+        "movement_x": 0.04357449680588982,
+        "movement_z": 0.0781382436641738,
+        "position_x": 0.26591378972242374,
+        "position_z": 0.3515463288747753,
+        "speed": 0.015360918700287218
+      }
+    },
+    {
+      "id": "a2-t16.53",
+      "capture": "a2",
+      "group": "steering/road/steering_in_sample",
+      "updates": 75,
+      "model_rmse": {
+        "heading_deg": 0.013981086305443072,
+        "movement_x": 0.004244782722175425,
+        "movement_z": 0.005292426208190286,
+        "position_x": 0.05620741659015276,
+        "position_z": 0.19189909311253023,
+        "speed": 0.00644122011776509
+      },
+      "model_max": {
+        "heading_deg": 0.028458848430886974,
+        "movement_x": 0.00927522164160921,
+        "movement_z": 0.008219845000245307,
+        "position_x": 0.1133711830746229,
+        "position_z": 0.3430927715256189,
+        "speed": 0.011737411424062039
+      }
+    },
+    {
+      "id": "a2-t17.77",
+      "capture": "a2",
+      "group": "steering/road/steering_in_sample",
+      "updates": 75,
+      "model_rmse": {
+        "heading_deg": 0.010683277309989154,
+        "movement_x": 0.004226738370251965,
+        "movement_z": 0.008162702076177817,
+        "position_x": 0.049846101270055156,
+        "position_z": 0.10868307771526535,
+        "speed": 0.0072243390434922295
+      },
+      "model_max": {
+        "heading_deg": 0.0199199494812774,
+        "movement_x": 0.015658777247915756,
+        "movement_z": 0.028283858905433945,
+        "position_x": 0.08456205084385848,
+        "position_z": 0.2643041479099679,
+        "speed": 0.013068642695672317
+      }
+    },
+    {
+      "id": "a2-t19.01",
+      "capture": "a2",
+      "group": "steering/road/steering_in_sample",
+      "updates": 71,
+      "model_rmse": {
+        "heading_deg": 0.005831176070058807,
+        "movement_x": 0.004781160073276826,
+        "movement_z": 0.0052377545198774664,
+        "position_x": 0.06261303456526997,
+        "position_z": 0.07482932923978697,
+        "speed": 0.004931589041288035
+      },
+      "model_max": {
+        "heading_deg": 0.010062842195679877,
+        "movement_x": 0.008520691015115878,
+        "movement_z": 0.019825515976511277,
+        "position_x": 0.10716404232421439,
+        "position_z": 0.11268394076017785,
+        "speed": 0.01073220526102947
+      }
+    },
+    {
+      "id": "a2-t20.20",
+      "capture": "a2",
+      "group": "steering/road/steering_in_sample",
+      "updates": 59,
+      "model_rmse": {
+        "heading_deg": 0.03948989224597214,
+        "movement_x": 0.013691960881907685,
+        "movement_z": 0.00965473067034113,
+        "position_x": 0.12160563173617094,
+        "position_z": 0.08324913512789014,
+        "speed": 0.00908396812030496
+      },
+      "model_max": {
+        "heading_deg": 0.08018377980957325,
+        "movement_x": 0.07353316336686389,
+        "movement_z": 0.029469570890220176,
+        "position_x": 0.28034648056378053,
+        "position_z": 0.1496119067988957,
+        "speed": 0.01437842359972219
+      }
+    },
+    {
+      "id": "a3-t21.04",
+      "capture": "a3",
+      "group": "steering/road/steering_in_sample",
+      "updates": 43,
+      "model_rmse": {
+        "heading_deg": 0.019636832964244056,
+        "movement_x": 0.013482589916606488,
+        "movement_z": 0.007501370281431425,
+        "position_x": 0.3206530530047482,
+        "position_z": 0.18060766966796285,
+        "speed": 0.008993483662843358
+      },
+      "model_max": {
+        "heading_deg": 0.04097050145341541,
+        "movement_x": 0.018586691820006607,
+        "movement_z": 0.009872228724711718,
+        "position_x": 0.5993662912738813,
+        "position_z": 0.3097787307494855,
+        "speed": 0.011319026442165203
+      }
+    },
+    {
+      "id": "a4-t21.01",
+      "capture": "a4",
+      "group": "steering/road/steering_held_out",
+      "updates": 68,
+      "model_rmse": {
+        "heading_deg": 0.08608317960226398,
+        "movement_x": 0.010346595990467694,
+        "movement_z": 0.02179312285159855,
+        "position_x": 0.3356392030443559,
+        "position_z": 0.1165783206836212,
+        "speed": 0.005826420876585353
+      },
+      "model_max": {
+        "heading_deg": 0.16009135954530507,
+        "movement_x": 0.04911628975500004,
+        "movement_z": 0.1706838035001308,
+        "position_x": 0.466902302194802,
+        "position_z": 0.269662326607488,
+        "speed": 0.013037776458524775
+      }
+    },
+    {
+      "id": "a5-t5.99",
+      "capture": "a5",
+      "group": "steering/road/steering_held_out",
+      "updates": 69,
+      "model_rmse": {
+        "heading_deg": 0.013335223315050137,
+        "movement_x": 0.004795460341148717,
+        "movement_z": 0.00995111140563043,
+        "position_x": 0.04921908752230755,
+        "position_z": 0.1770775779510543,
+        "speed": 0.010396428870963965
+      },
+      "model_max": {
+        "heading_deg": 0.022943007099257784,
+        "movement_x": 0.02690378788457208,
+        "movement_z": 0.02919083128182831,
+        "position_x": 0.1123875915655741,
+        "position_z": 0.4488475787351831,
+        "speed": 0.017727868844138683
+      }
+    },
+    {
+      "id": "a5-t7.59",
+      "capture": "a5",
+      "group": "steering/road/steering_held_out",
+      "updates": 80,
+      "model_rmse": {
+        "heading_deg": 0.020807330492563666,
+        "movement_x": 0.00925144616077101,
+        "movement_z": 0.0062777483140324915,
+        "position_x": 0.018433795401095163,
+        "position_z": 0.10017956669091158,
+        "speed": 0.0064544534211258674
+      },
+      "model_max": {
+        "heading_deg": 0.0414944520806273,
+        "movement_x": 0.04567491403330781,
+        "movement_z": 0.00991153676786194,
+        "position_x": 0.03482322058782117,
+        "position_z": 0.25602708254001527,
+        "speed": 0.010411338863177022
+      }
+    },
+    {
+      "id": "a5-t9.77",
+      "capture": "a5",
+      "group": "steering/road/steering_held_out",
+      "updates": 63,
+      "model_rmse": {
+        "heading_deg": 0.011855072414921428,
+        "movement_x": 0.009402795975724024,
+        "movement_z": 0.006539997874099352,
+        "position_x": 0.0455666474467184,
+        "position_z": 0.12459957373696486,
+        "speed": 0.006825642585449351
+      },
+      "model_max": {
+        "heading_deg": 0.02324229645157061,
+        "movement_x": 0.0473552330654714,
+        "movement_z": 0.012654527369797108,
+        "position_x": 0.09086199965757658,
+        "position_z": 0.2986330191419029,
+        "speed": 0.01329776695458218
+      }
+    },
+    {
+      "id": "a5-t14.79",
+      "capture": "a5",
+      "group": "steering/road/steering_held_out",
+      "updates": 76,
+      "model_rmse": {
+        "heading_deg": 0.04199810735645382,
+        "movement_x": 0.004481321511837641,
+        "movement_z": 0.013404123933704095,
+        "position_x": 0.029356945356204336,
+        "position_z": 0.18378806605175718,
+        "speed": 0.010983198142656789
+      },
+      "model_max": {
+        "heading_deg": 0.06792914143923667,
+        "movement_x": 0.032307352335835704,
+        "movement_z": 0.05914060985024561,
+        "position_x": 0.04691573305313668,
+        "position_z": 0.49023026207518683,
+        "speed": 0.02069141912562955
+      }
+    },
+    {
+      "id": "a5-t16.06",
+      "capture": "a5",
+      "group": "steering/road/steering_held_out",
+      "updates": 77,
+      "model_rmse": {
+        "heading_deg": 0.13211015361320072,
+        "movement_x": 0.015142517682576276,
+        "movement_z": 0.007815647272383423,
+        "position_x": 0.30585024836384933,
+        "position_z": 0.08560123085636635,
+        "speed": 0.0060114409083971585
+      },
+      "model_max": {
+        "heading_deg": 0.18884411298878945,
+        "movement_x": 0.06224968124013297,
+        "movement_z": 0.030893134298027647,
+        "position_x": 0.6947394046067508,
+        "position_z": 0.16718846119658792,
+        "speed": 0.014069499595468216
+      }
+    },
+    {
+      "id": "a5-t17.34",
+      "capture": "a5",
+      "group": "steering/road/steering_held_out",
+      "updates": 71,
+      "model_rmse": {
+        "heading_deg": 0.02011668406707787,
+        "movement_x": 0.015397356384339773,
+        "movement_z": 0.006503355653813459,
+        "position_x": 0.09411128440745588,
+        "position_z": 0.09873492117798786,
+        "speed": 0.004589143385680254
+      },
+      "model_max": {
+        "heading_deg": 0.02563653478958372,
+        "movement_x": 0.06816841470062784,
+        "movement_z": 0.028250782312667866,
+        "position_x": 0.18513445060360567,
+        "position_z": 0.1412053483178397,
+        "speed": 0.010989506752740574
+      }
+    },
+    {
+      "id": "a5-t18.52",
+      "capture": "a5",
+      "group": "steering/road/steering_held_out",
+      "updates": 72,
+      "model_rmse": {
+        "heading_deg": 0.007280887381340126,
+        "movement_x": 0.013009441384232285,
+        "movement_z": 0.009814594122762414,
+        "position_x": 0.04475786077962207,
+        "position_z": 0.1453157059469651,
+        "speed": 0.008602198189742097
+      },
+      "model_max": {
+        "heading_deg": 0.01440593471065199,
+        "movement_x": 0.0703173197550925,
+        "movement_z": 0.028327063708521116,
+        "position_x": 0.08115339223967499,
+        "position_z": 0.358361304144978,
+        "speed": 0.01419324562407187
+      }
+    },
+    {
+      "id": "a5-t19.76",
+      "capture": "a5",
+      "group": "steering/road/steering_held_out",
+      "updates": 59,
+      "model_rmse": {
+        "heading_deg": 0.06597977239805802,
+        "movement_x": 0.015138944035066408,
+        "movement_z": 0.006998800930969048,
+        "position_x": 0.0733103809692522,
+        "position_z": 0.09146477686229033,
+        "speed": 0.0050060468085393675
+      },
+      "model_max": {
+        "heading_deg": 0.10975417912248986,
+        "movement_x": 0.0668523143787697,
+        "movement_z": 0.027606544557263746,
+        "position_x": 0.12236010426757105,
+        "position_z": 0.13283366146822573,
+        "speed": 0.010038329263145407
+      }
+    },
+    {
+      "id": "a7-t16.99",
+      "capture": "a7",
+      "group": "steering/road/steering_held_out",
+      "updates": 68,
+      "model_rmse": {
+        "heading_deg": 0.0585404542963784,
+        "movement_x": 0.012998690050389264,
+        "movement_z": 0.012793645222778127,
+        "position_x": 0.3395531951447477,
+        "position_z": 0.21084918407549702,
+        "speed": 0.01190416387321533
+      },
+      "model_max": {
+        "heading_deg": 0.08993063236923149,
+        "movement_x": 0.06790271399916498,
+        "movement_z": 0.03669251409529384,
+        "position_x": 0.6921060498087463,
+        "position_z": 0.5014699827936511,
+        "speed": 0.0164548128352493
+      }
+    },
+    {
+      "id": "a7-t18.11",
+      "capture": "a7",
+      "group": "steering/road/steering_held_out",
+      "updates": 69,
+      "model_rmse": {
+        "heading_deg": 0.06487612642778885,
+        "movement_x": 0.01049626132285565,
+        "movement_z": 0.006868288205074861,
+        "position_x": 0.20187370716221778,
+        "position_z": 0.08234758036137294,
+        "speed": 0.006023430827704058
+      },
+      "model_max": {
+        "heading_deg": 0.09041514786812854,
+        "movement_x": 0.07146239909812979,
+        "movement_z": 0.02072437265886684,
+        "position_x": 0.37951149677289564,
+        "position_z": 0.1272069076700859,
+        "speed": 0.010058900059331854
+      }
+    },
+    {
+      "id": "a8-t1.97",
+      "capture": "a8",
+      "group": "steering/road/steering_held_out",
+      "updates": 48,
+      "model_rmse": {
+        "heading_deg": 1.2251154868108967,
+        "movement_x": 0.02173734669999289,
+        "movement_z": 0.02033660692217077,
+        "position_x": 0.3897342289255333,
+        "position_z": 0.2544166073359521,
+        "speed": 0.009607291601284498
+      },
+      "model_max": {
+        "heading_deg": 1.5113675592924665,
+        "movement_x": 0.034518008816992185,
+        "movement_z": 0.041125523092027993,
+        "position_x": 0.8409812021945804,
+        "position_z": 0.6739721472895539,
+        "speed": 0.019805611428193703
+      }
+    },
+    {
+      "id": "a8-t2.78",
+      "capture": "a8",
+      "group": "steering/road/steering_held_out",
+      "updates": 40,
+      "model_rmse": {
+        "heading_deg": 0.009086790819278018,
+        "movement_x": 0.004154999492145559,
+        "movement_z": 0.012475769666399864,
+        "position_x": 0.046977515772906896,
+        "position_z": 0.2018958760606839,
+        "speed": 0.013610607444106691
+      },
+      "model_max": {
+        "heading_deg": 0.01703552143570164,
+        "movement_x": 0.014195599835035155,
+        "movement_z": 0.01673114905071449,
+        "position_x": 0.10647200808513446,
+        "position_z": 0.4155980520697966,
+        "speed": 0.018373605615815247
+      }
+    },
+    {
+      "id": "a8-t3.43",
+      "capture": "a8",
+      "group": "steering/road/steering_held_out",
+      "updates": 33,
+      "model_rmse": {
+        "heading_deg": 0.036115835340952536,
+        "movement_x": 0.006764327001732556,
+        "movement_z": 0.00654117223794108,
+        "position_x": 0.06183886169416735,
+        "position_z": 0.05359310211860766,
+        "speed": 0.0055290649139744285
+      },
+      "model_max": {
+        "heading_deg": 0.0678216608576463,
+        "movement_x": 0.03152929843454899,
+        "movement_z": 0.03146107101626505,
+        "position_x": 0.11972280664686252,
+        "position_z": 0.10613337408065604,
+        "speed": 0.006901268462130794
+      }
+    },
+    {
+      "id": "a8-t6.05",
+      "capture": "a8",
+      "group": "steering/road/steering_held_out",
+      "updates": 55,
+      "model_rmse": {
+        "heading_deg": 0.053373880407405976,
+        "movement_x": 0.003934773966665897,
+        "movement_z": 0.005880798787698642,
+        "position_x": 0.09100911133624888,
+        "position_z": 0.042459812454808794,
+        "speed": 0.006221943647087147
+      },
+      "model_max": {
+        "heading_deg": 0.0769307608801455,
+        "movement_x": 0.006038120547555259,
+        "movement_z": 0.010171255859975137,
+        "position_x": 0.18825886982966267,
+        "position_z": 0.08833204533661387,
+        "speed": 0.010131542905228663
+      }
+    },
+    {
+      "id": "a8-t10.95",
+      "capture": "a8",
+      "group": "steering/road/steering_held_out",
+      "updates": 43,
+      "model_rmse": {
+        "heading_deg": 0.023219494891685944,
+        "movement_x": 0.007873122431453973,
+        "movement_z": 0.007505076570411552,
+        "position_x": 0.028639054858264904,
+        "position_z": 0.02059563319382746,
+        "speed": 0.006313269247624594
+      },
+      "model_max": {
+        "heading_deg": 0.04069646164990104,
+        "movement_x": 0.0462551667485841,
+        "movement_z": 0.04440258141519515,
+        "position_x": 0.0775667268248057,
+        "position_z": 0.053897694160731646,
+        "speed": 0.016647632059515693
+      }
+    },
+    {
+      "id": "a8-t14.84",
+      "capture": "a8",
+      "group": "steering/road/steering_held_out",
+      "updates": 89,
+      "model_rmse": {
+        "heading_deg": 0.029228539207495477,
+        "movement_x": 0.007497562723466678,
+        "movement_z": 0.006530903427820197,
+        "position_x": 0.10576644198538177,
+        "position_z": 0.1801818438671933,
+        "speed": 0.006249563215774521
+      },
+      "model_max": {
+        "heading_deg": 0.050341248753824175,
+        "movement_x": 0.04333241753729719,
+        "movement_z": 0.0372081456938389,
+        "position_x": 0.18445963739752358,
+        "position_z": 0.32016654683724255,
+        "speed": 0.010880751701581204
+      }
+    },
+    {
+      "id": "a8-t16.31",
+      "capture": "a8",
+      "group": "steering/road/steering_held_out",
+      "updates": 54,
+      "model_rmse": {
+        "heading_deg": 0.0072972643922993175,
+        "movement_x": 0.004171876591045853,
+        "movement_z": 0.003807326768318881,
+        "position_x": 0.05660685675831897,
+        "position_z": 0.033271630634873615,
+        "speed": 0.003936472878997799
+      },
+      "model_max": {
+        "heading_deg": 0.013339617168327322,
+        "movement_x": 0.0073197829457662955,
+        "movement_z": 0.00858959281361571,
+        "position_x": 0.1072431115198107,
+        "position_z": 0.05794843118704307,
+        "speed": 0.009669403725540704
+      }
+    },
+    {
+      "id": "mario-a-throttle-15.44",
+      "capture": "mario-a",
+      "group": "throttle_start/road",
+      "updates": 499,
+      "model_rmse": {
+        "speed": 0.0008530479378075135
+      },
+      "model_max": {
+        "speed": 0.00626345233336334
+      }
+    },
+    {
+      "id": "mario-a-throttle-26.45",
+      "capture": "mario-a",
+      "group": "throttle_start/road",
+      "updates": 87,
+      "model_rmse": {
+        "speed": 0.018528583316326088
+      },
+      "model_max": {
+        "speed": 0.028931070884307353
+      }
+    },
+    {
+      "id": "baby-a-throttle-3.48",
+      "capture": "baby-a",
+      "group": "throttle_start/road",
+      "updates": 94,
+      "model_rmse": {
+        "speed": 0.00004117010481748151
+      },
+      "model_max": {
+        "speed": 0.00023783582881975462
+      }
+    },
+    {
+      "id": "baby-a-throttle-19.60",
+      "capture": "baby-a",
+      "group": "throttle_start/road",
+      "updates": 445,
+      "model_rmse": {
+        "speed": 0.003938527122930947
+      },
+      "model_max": {
+        "speed": 0.012909248667536302
+      }
+    },
+    {
+      "id": "a3-reverse_runup",
+      "capture": "a3",
+      "group": "reverse_runup/road",
+      "updates": 357,
+      "model_rmse": {
+        "speed": 0.0003572434984251551
+      },
+      "model_max": {
+        "speed": 0.0021821106385604416
+      }
+    },
+    {
+      "id": "a4-reverse_runup",
+      "capture": "a4",
+      "group": "reverse_runup/road",
+      "updates": 358,
+      "model_rmse": {
+        "speed": 0.00024148562170527921
+      },
+      "model_max": {
+        "speed": 0.0017838278893531623
+      }
+    },
+    {
+      "id": "a7-reverse_runup",
+      "capture": "a7",
+      "group": "reverse_runup/road",
+      "updates": 358,
+      "model_rmse": {
+        "speed": 0.00022784332765626665
+      },
+      "model_max": {
+        "speed": 0.0015958463558498615
+      }
+    },
+    {
+      "id": "b1-rev_run",
+      "capture": "b1",
+      "group": "reverse_runup/road",
+      "updates": 238,
+      "model_rmse": {
+        "speed": 0.000039019431678160543
+      },
+      "model_max": {
+        "speed": 0.00046175155118888256
+      }
+    },
+    {
+      "id": "e1-rev_long",
+      "capture": "e1",
+      "group": "reverse_runup/road",
+      "updates": 276,
+      "model_rmse": {
+        "speed": 0.007227602886959167
+      },
+      "model_max": {
+        "speed": 0.01622810951820841
+      }
+    },
+    {
+      "id": "e2-rev_long",
+      "capture": "e2",
+      "group": "reverse_runup/road",
+      "updates": 296,
+      "model_rmse": {
+        "speed": 0.006989670229800262
+      },
+      "model_max": {
+        "speed": 0.01622799030891886
+      }
+    },
+    {
+      "id": "a1-brake_stop-21.7",
+      "capture": "a1",
+      "group": "brake/road",
+      "updates": 89,
+      "model_rmse": {
+        "speed": 0.00009271156668045449
+      },
+      "model_max": {
+        "speed": 0.00033987326184892197
+      }
+    },
+    {
+      "id": "a2-brake_stop-22.0",
+      "capture": "a2",
+      "group": "brake/off_road",
+      "updates": 90,
+      "model_rmse": {
+        "speed": 0.983541308508465
+      },
+      "model_max": {
+        "speed": 1.459989473610272
+      }
+    },
+    {
+      "id": "a3-brake_stop-23.9",
+      "capture": "a3",
+      "group": "brake/off_road",
+      "updates": 90,
+      "model_rmse": {
+        "speed": 1.0307395283522487
+      },
+      "model_max": {
+        "speed": 1.4967254920488129
+      }
+    },
+    {
+      "id": "a4-brake_stop-22.6",
+      "capture": "a4",
+      "group": "brake/road",
+      "updates": 59,
+      "model_rmse": {
+        "speed": 0.0001352984302932857
+      },
+      "model_max": {
+        "speed": 0.000397898206599967
+      }
+    },
+    {
+      "id": "a5-brake_stop-21.5",
+      "capture": "a5",
+      "group": "brake/road",
+      "updates": 88,
+      "model_rmse": {
+        "speed": 0.00019600254543995684
+      },
+      "model_max": {
+        "speed": 0.0006553015361923098
+      }
+    },
+    {
+      "id": "a7-brake_stop-19.7",
+      "capture": "a7",
+      "group": "brake/road",
+      "updates": 89,
+      "model_rmse": {
+        "speed": 0.0004992403735170017
+      },
+      "model_max": {
+        "speed": 0.0010808571679270518
+      }
+    },
+    {
+      "id": "a8-brake_stop-18.0",
+      "capture": "a8",
+      "group": "brake/road",
+      "updates": 89,
+      "model_rmse": {
+        "speed": 0.00010128824544411937
+      },
+      "model_max": {
+        "speed": 0.000398370988092811
+      }
+    },
+    {
+      "id": "b1-brake_low-9.6",
+      "capture": "b1",
+      "group": "brake/road",
+      "updates": 89,
+      "model_rmse": {
+        "speed": 0.00005164231741259003
+      },
+      "model_max": {
+        "speed": 0.00029311515346108763
+      }
+    }
+  ],
+  "scenarios": {
+    "brake/off_road": 2,
+    "brake/road": 6,
+    "reverse_runup/road": 6,
+    "steering/road/steering_held_out": 18,
+    "steering/road/steering_in_sample": 16,
+    "throttle_start/road": 4
+  },
+  "updates": {
+    "brake/off_road": 180,
+    "brake/road": 503,
+    "reverse_runup/road": 1883,
+    "steering/road/steering_held_out": 1134,
+    "steering/road/steering_in_sample": 1130,
+    "throttle_start/road": 1125
+  },
+  "totals": {
+    "brake/off_road": {
+      "model": {
+        "speed": {
+          "paired": 180,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 165.73688079689254,
+          "sum_sq": 182.6799732765324,
+          "max_abs": 1.4967254920488129
+        }
+      },
+      "persistence": {
+        "speed": {
+          "paired": 180,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 256.2067681439221,
+          "sum_sq": 450.9538664270051,
+          "max_abs": 2.5714187622070312
+        }
+      },
+      "rapier": {
+        "speed": {
+          "paired": 180,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 165.73688079689254,
+          "sum_sq": 182.6799732765324,
+          "max_abs": 1.4967254920488129
+        }
+      }
+    },
+    "brake/road": {
+      "model": {
+        "speed": {
+          "paired": 503,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 0.06824670972731171,
+          "sum_sq": 0.000028558603482734847,
+          "max_abs": 0.0010808571679270518
+        }
+      },
+      "persistence": {
+        "speed": {
+          "paired": 503,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 1310.0778064988554,
+          "sum_sq": 4338.079099658257,
+          "max_abs": 5.5045095682144165
+        }
+      },
+      "rapier": {
+        "speed": {
+          "paired": 503,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 0.06824670972731171,
+          "sum_sq": 0.000028558603482734847,
+          "max_abs": 0.0010808571679270518
+        }
+      }
+    },
+    "reverse_runup/road": {
+      "model": {
+        "speed": {
+          "paired": 1883,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 3.1657258138985718,
+          "sum_sq": 0.028964365544352114,
+          "max_abs": 0.01622810951820841
+        }
+      },
+      "persistence": {
+        "speed": {
+          "paired": 1883,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 5724.645031914113,
+          "sum_sq": 19250.298830929758,
+          "max_abs": 3.974287509918213
+        }
+      },
+      "rapier": {
+        "speed": {
+          "paired": 1883,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 3.1657258138985718,
+          "sum_sq": 0.028964365544352114,
+          "max_abs": 0.01622810951820841
+        }
+      }
+    },
+    "steering/road/steering_held_out": {
+      "model": {
+        "heading_deg": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 90.813136466998,
+          "sum_sq": 75.19914972823901,
+          "max_abs": 1.5113675592924665
+        },
+        "movement_x": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 7.013145486299518,
+          "sum_sq": 0.13643818232777094,
+          "max_abs": 0.07146239909812979
+        },
+        "movement_z": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 7.642208161734464,
+          "sum_sq": 0.12694035891852973,
+          "max_abs": 0.1706838035001308
+        },
+        "position_x": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 117.10566347224837,
+          "sum_sq": 36.16106247063255,
+          "max_abs": 0.8409812021945804
+        },
+        "position_z": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 106.78091097107387,
+          "sum_sq": 22.095989081758038,
+          "max_abs": 0.6739721472895539
+        },
+        "speed": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 7.007650627068566,
+          "sum_sq": 0.0694311974142517,
+          "max_abs": 0.02069141912562955
+        }
+      },
+      "persistence": {
+        "heading_deg": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 10101.564850516335,
+          "sum_sq": 143850.1410787736,
+          "max_abs": 37.085299176364174
+        },
+        "movement_x": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 583.1734541790822,
+          "sum_sq": 459.6294522353663,
+          "max_abs": 1.7758198113583616
+        },
+        "movement_z": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 852.6685548712229,
+          "sum_sq": 1986.9023717268885,
+          "max_abs": 5.896140614748131
+        },
+        "position_x": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 15190.030625337064,
+          "sum_sq": 371704.1971665578,
+          "max_abs": 53.56329302574354
+        },
+        "position_z": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 20703.450295534258,
+          "sum_sq": 1740715.8628144653,
+          "max_abs": 251.0115567181707
+        },
+        "speed": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 852.5040469443288,
+          "sum_sq": 2013.7613673231876,
+          "max_abs": 5.861491106922747
+        }
+      },
+      "rapier": {
+        "heading_deg": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 90.813136466998,
+          "sum_sq": 75.19914972823901,
+          "max_abs": 1.5113675592924665
+        },
+        "movement_x": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 7.013145486299518,
+          "sum_sq": 0.13643818232777094,
+          "max_abs": 0.07146239909812979
+        },
+        "movement_z": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 7.642208161734464,
+          "sum_sq": 0.12694035891852973,
+          "max_abs": 0.1706838035001308
+        },
+        "position_x": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 117.10763727465336,
+          "sum_sq": 36.161213099463176,
+          "max_abs": 0.8409805297851562
+        },
+        "position_z": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 106.78707604891437,
+          "sum_sq": 22.09913145302614,
+          "max_abs": 0.6739654541015625
+        },
+        "speed": {
+          "paired": 1134,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 7.007650627068566,
+          "sum_sq": 0.0694311974142517,
+          "max_abs": 0.02069141912562955
+        }
+      }
+    },
+    "steering/road/steering_in_sample": {
+      "model": {
+        "heading_deg": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 40.912587102068784,
+          "sum_sq": 6.1647033365732,
+          "max_abs": 0.29636341262761334
+        },
+        "movement_x": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 5.982684013196871,
+          "sum_sq": 0.10753216267038165,
+          "max_abs": 0.07353316336686389
+        },
+        "movement_z": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 6.8014969901097135,
+          "sum_sq": 0.07380084149757161,
+          "max_abs": 0.0781382436641738
+        },
+        "position_x": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 90.0183846195514,
+          "sum_sq": 23.50625321315551,
+          "max_abs": 0.8379901100706135
+        },
+        "position_z": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 104.33907475169421,
+          "sum_sq": 16.997249043466947,
+          "max_abs": 0.47029192411719123
+        },
+        "speed": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 6.603926018276705,
+          "sum_sq": 0.05882481963830698,
+          "max_abs": 0.018279176739438352
+        }
+      },
+      "persistence": {
+        "heading_deg": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 9193.074277930513,
+          "sum_sq": 104309.46803097455,
+          "max_abs": 26.62458040708188
+        },
+        "movement_x": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 624.0238559792269,
+          "sum_sq": 531.8647729985515,
+          "max_abs": 2.7319730690175095
+        },
+        "movement_z": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 678.4598586187767,
+          "sum_sq": 1298.9484053941005,
+          "max_abs": 4.1619873046875
+        },
+        "position_x": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 15633.14480831692,
+          "sum_sq": 372206.78580707795,
+          "max_abs": 59.46420105360766
+        },
+        "position_z": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 18094.90573673742,
+          "sum_sq": 1384274.3601968284,
+          "max_abs": 193.6727294921875
+        },
+        "speed": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 656.3587199718542,
+          "sum_sq": 1289.5113232985016,
+          "max_abs": 4.190959558296089
+        }
+      },
+      "rapier": {
+        "heading_deg": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 40.912587102068784,
+          "sum_sq": 6.1647033365732,
+          "max_abs": 0.29636341262761334
+        },
+        "movement_x": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 5.982684013196871,
+          "sum_sq": 0.10753216267038165,
+          "max_abs": 0.07353316336686389
+        },
+        "movement_z": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 6.8014969901097135,
+          "sum_sq": 0.07380084149757161,
+          "max_abs": 0.0781382436641738
+        },
+        "position_x": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 90.01605693356305,
+          "sum_sq": 23.50425025949528,
+          "max_abs": 0.8379364013671875
+        },
+        "position_z": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 104.34775963008191,
+          "sum_sq": 16.997462170172717,
+          "max_abs": 0.47020721435546875
+        },
+        "speed": {
+          "paired": 1130,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 6.603926018276705,
+          "sum_sq": 0.05882481963830698,
+          "max_abs": 0.018279176739438352
+        }
+      }
+    },
+    "throttle_start/road": {
+      "model": {
+        "speed": {
+          "paired": 1125,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 2.7630819964800897,
+          "sum_sq": 0.03713394597861368,
+          "max_abs": 0.028931070884307353
+        }
+      },
+      "persistence": {
+        "speed": {
+          "paired": 1125,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 6488.442399058342,
+          "sum_sq": 42904.61933378616,
+          "max_abs": 7.784946708474308
+        }
+      },
+      "rapier": {
+        "speed": {
+          "paired": 1125,
+          "missing_reference": 0,
+          "missing_candidate": 0,
+          "sum_abs": 2.7630819964800897,
+          "sum_sq": 0.03713394597861368,
+          "max_abs": 0.028931070884307353
+        }
+      }
+    }
+  }
+}

@@ -1,1 +1,551 @@
-//! Reserved for independently measured, emulator-agnostic vehicle dynamics.
+//! Emulator-independent MK8DX kart dynamics built only from our own measurements.
+//!
+//! One call to [`Params::step`] is one game update (1/60 s of game time). The laws and their
+//! parameters come from the versioned model files in `models/`, which record the game version,
+//! the `main` build ID and the captures that support them. Nothing here reads the emulator.
+//!
+//! Scope of the measurements: 150cc Solo Time Trial, Mario or Baby Mario with default equipment,
+//! flat road, keyboard (full-deflection digital) input. Not modelled: boosts, drift, collisions,
+//! off-road surfaces, slopes, other racers and equipment, partial stick. See the model files'
+//! `not_covered` lists.
+
+use serde::Deserialize;
+use serde_json::Value;
+
+/// Game time of one update.
+pub const STEP_SECONDS: f64 = 1.0 / 60.0;
+
+const LONGITUDINAL: &str = include_str!("../../../models/mk8dx-4.0.0-longitudinal.v1.json");
+const STEERING: &str = include_str!("../../../models/mk8dx-4.0.0-steering.v1.json");
+const REVERSE_BRAKE: &str = include_str!("../../../models/mk8dx-4.0.0-reverse-brake.v1.json");
+const FRAMES: &str = include_str!("../../../models/mk8dx-4.0.0-frames.v1.json");
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Racer {
+    Mario,
+    BabyMario,
+}
+
+/// Which fit of the steering parameters to use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SteeringFit {
+    /// Refit on all seven steering captures.
+    Refit,
+    /// Fitted on captures `a1`, `a2` and `a3` only, for scoring the others.
+    HeldOut,
+}
+
+/// What the player holds during one update, as the game sees it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Input {
+    pub throttle: bool,
+    pub brake: bool,
+    /// +1 Left, -1 Right, 0 straight. Full deflection only.
+    pub steer: i8,
+}
+
+/// Kart state after an update. World frame: heading is `atan2(forward_x, forward_z)` in degrees,
+/// the vertical axis is y, and flat ground is y = 0.
+#[derive(Debug, Clone, PartialEq)]
+pub struct State {
+    /// Signed forward speed, native units per update.
+    pub speed: f64,
+    /// Filtered stick position, -1..1 (+ is Left).
+    pub stick: f64,
+    /// Heading change per update in degrees.
+    pub yaw_rate: f64,
+    /// Turn-drag state, 0..1.
+    pub turn_loss: f64,
+    /// Heading in degrees, not wrapped.
+    pub heading_deg: f64,
+    /// Movement vector of the last update: the position step.
+    pub movement: [f64; 3],
+    pub position: [f64; 3],
+}
+
+impl State {
+    pub fn at_rest(position: [f64; 3], heading_deg: f64) -> Self {
+        Self {
+            speed: 0.0,
+            stick: 0.0,
+            yaw_rate: 0.0,
+            turn_loss: 0.0,
+            heading_deg,
+            movement: [0.0; 3],
+            position,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Header {
+    id: String,
+    game_version: String,
+    main_build_id: String,
+    synthetic: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct RacerLongitudinal {
+    rate: f64,
+    limit_zero_coins: f64,
+    limit_per_coin: Option<f64>,
+    drag: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct LongitudinalParams {
+    mario: RacerLongitudinal,
+    baby_mario: RacerLongitudinal,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct BrakeParams {
+    brake_rate: f64,
+    brake_cap: f64,
+    coast_drag_reverse: f64,
+    throttle_in_reverse_step: f64,
+}
+
+/// Steering parameters of one direction of travel.
+#[derive(Debug, Clone, Deserialize)]
+struct DirectionSteering {
+    a_on: f64,
+    b_on: f64,
+    a_off: f64,
+    b_off_intercept: f64,
+    b_off_slope: f64,
+    knots: Vec<f64>,
+    rate_limit: Vec<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct TurnDrag {
+    c_on: f64,
+    c_off: f64,
+    #[serde(rename = "C")]
+    c: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct SteeringParams {
+    forward: DirectionSteering,
+    reverse: DirectionSteering,
+    turn_drag: TurnDrag,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct LateralDecay {
+    gain_per_update: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct FramesParams {
+    ground_forward_tilt_deg: f64,
+    lateral_decay: LateralDecay,
+}
+
+/// Every parameter of the model for one racer and coin count.
+#[derive(Debug, Clone)]
+pub struct Params {
+    pub racer: Racer,
+    pub coins: u32,
+    longitudinal: RacerLongitudinal,
+    brake: BrakeParams,
+    steering: SteeringParams,
+    lateral_gain: f64,
+    /// Tilt of the chassis below the ground frame, degrees. Kept for the basis, which the flat
+    /// model does not need: on flat ground the ground forward axis is horizontal.
+    pub chassis_tilt_deg: f64,
+    pub game_version: String,
+    pub main_build_id: String,
+    pub model_ids: Vec<String>,
+}
+
+fn parse<T: for<'de> Deserialize<'de>>(value: &Value, what: &str) -> Result<T, String> {
+    serde_json::from_value(value.clone()).map_err(|err| format!("{what}: {err}"))
+}
+
+impl Params {
+    /// The parameters of the checked-in model files.
+    pub fn checked_in(racer: Racer, coins: u32, fit: SteeringFit) -> Result<Self, String> {
+        Self::from_json(
+            [LONGITUDINAL, STEERING, REVERSE_BRAKE, FRAMES],
+            racer,
+            coins,
+            fit,
+        )
+    }
+
+    /// Builds the parameters from the four model documents (longitudinal, steering,
+    /// reverse and brake, frames). They must agree on game version and build ID and none may be
+    /// synthetic.
+    pub fn from_json(
+        docs: [&str; 4],
+        racer: Racer,
+        coins: u32,
+        fit: SteeringFit,
+    ) -> Result<Self, String> {
+        let values: Vec<Value> = docs
+            .iter()
+            .map(|doc| serde_json::from_str(doc).map_err(|err| err.to_string()))
+            .collect::<Result<_, _>>()?;
+        let headers: Vec<Header> = values
+            .iter()
+            .map(|v| parse(v, "model header"))
+            .collect::<Result<_, _>>()?;
+        let first = &headers[0];
+        for header in &headers {
+            if header.synthetic {
+                return Err(format!("{} is synthetic", header.id));
+            }
+            if header.game_version != first.game_version
+                || header.main_build_id != first.main_build_id
+            {
+                return Err(format!(
+                    "{} disagrees with {} on game version or build ID",
+                    header.id, first.id
+                ));
+            }
+        }
+        let longitudinal: LongitudinalParams = parse(&values[0]["parameters"], "longitudinal")?;
+        let steering_path = match fit {
+            SteeringFit::Refit => &values[1]["parameters"],
+            SteeringFit::HeldOut => &values[1]["held_out"]["parameters"],
+        };
+        let steering: SteeringParams = parse(steering_path, "steering")?;
+        let brake: BrakeParams = parse(&values[2]["parameters"], "reverse and brake")?;
+        let frames: FramesParams = parse(&values[3], "frames")?;
+        let racer_long = match racer {
+            Racer::Mario => longitudinal.mario,
+            Racer::BabyMario => longitudinal.baby_mario,
+        };
+        if coins > 0 && racer_long.limit_per_coin.is_none() {
+            return Err("the coin dependence of this racer's limit is not measured".into());
+        }
+        Ok(Self {
+            racer,
+            coins,
+            longitudinal: racer_long,
+            brake,
+            steering,
+            lateral_gain: frames.lateral_decay.gain_per_update,
+            chassis_tilt_deg: frames.ground_forward_tilt_deg,
+            game_version: first.game_version.clone(),
+            main_build_id: first.main_build_id.clone(),
+            model_ids: headers.iter().map(|h| h.id.clone()).collect(),
+        })
+    }
+
+    /// Speed limit of the throttle law at the configured coin count.
+    pub fn speed_limit(&self) -> f64 {
+        let per_coin = self.longitudinal.limit_per_coin.unwrap_or(0.0);
+        self.longitudinal.limit_zero_coins + per_coin * f64::from(self.coins)
+    }
+
+    fn direction(&self, speed_sign: f64) -> &DirectionSteering {
+        if speed_sign >= 0.0 {
+            &self.steering.forward
+        } else {
+            &self.steering.reverse
+        }
+    }
+
+    fn rate_limit(dir: &DirectionSteering, speed: f64) -> f64 {
+        interp(&dir.knots, &dir.rate_limit, speed.abs())
+    }
+
+    /// Speed change from the drive law before turn drag, from the speed of the last update.
+    fn drive(&self, v: f64, input: Input) -> f64 {
+        let throttle = self.longitudinal.rate * (self.speed_limit() - v);
+        let brake = self.brake.brake_rate * (-self.brake.brake_cap - v);
+        match (input.throttle, input.brake) {
+            (true, false) if v < 0.0 => self.brake.throttle_in_reverse_step,
+            (true, false) => throttle,
+            // Measured only moving forward, where the two terms add. In reverse the brake law is
+            // used alone: an assumption, not a measurement.
+            (true, true) if v >= 0.0 => throttle + brake,
+            (_, true) => brake,
+            (false, false) if v >= 0.0 => -self.longitudinal.drag * v,
+            (false, false) => -self.brake.coast_drag_reverse * v,
+        }
+    }
+
+    /// A state seeded from observations at one update. The stick position is inferred from the
+    /// observed yaw rate the way the steering fit does.
+    pub fn seeded(
+        &self,
+        speed: f64,
+        yaw_rate: f64,
+        heading_deg: f64,
+        movement: [f64; 3],
+        position: [f64; 3],
+    ) -> State {
+        let dir = self.direction(speed);
+        let sign = if speed >= 0.0 { 1.0 } else { -1.0 };
+        let stick = yaw_rate / (sign * Self::rate_limit(dir, speed).max(0.3));
+        State {
+            speed,
+            stick,
+            yaw_rate,
+            turn_loss: 0.0,
+            heading_deg,
+            movement,
+            position,
+        }
+    }
+
+    /// Advances the kart by one game update.
+    pub fn step(&self, state: &State, input: Input) -> State {
+        let turn = &self.steering.turn_drag;
+        let steering = input.steer != 0;
+        let u = f64::from(input.steer);
+
+        // Turn drag state, then speed from the previous speed.
+        let turn_loss = if steering {
+            state.turn_loss + turn.c_on * (1.0 - state.turn_loss)
+        } else {
+            state.turn_loss * (1.0 - turn.c_off)
+        };
+        let v_prev = state.speed;
+        let speed = v_prev + self.drive(v_prev, input) - turn.c * v_prev * turn_loss;
+
+        // Stick and yaw rate, using the new speed. Turns follow the sign of the speed.
+        let sign = if speed < 0.0 || (speed == 0.0 && v_prev < 0.0) {
+            -1.0
+        } else {
+            1.0
+        };
+        let dir = self.direction(sign);
+        let (stick, b) = if steering {
+            (state.stick + dir.a_on * (u - state.stick), dir.b_on)
+        } else {
+            (
+                state.stick * (1.0 - dir.a_off),
+                dir.b_off_intercept + dir.b_off_slope * speed.abs(),
+            )
+        };
+        let target = sign * Self::rate_limit(dir, speed) * stick;
+        let yaw_rate = state.yaw_rate + b * (target - state.yaw_rate);
+        let heading_deg = state.heading_deg + yaw_rate;
+
+        // Frames: the along-axis part of the movement is the speed, the part across it decays.
+        // On flat ground the ground forward axis is horizontal and has the chassis heading.
+        let h = heading_deg.to_radians();
+        let fwd = [h.sin(), 0.0, h.cos()];
+        let along = state.movement[0] * fwd[0] + state.movement[2] * fwd[2];
+        let keep = 1.0 - self.lateral_gain;
+        let movement = [
+            speed * fwd[0] + keep * (state.movement[0] - along * fwd[0]),
+            0.0,
+            speed * fwd[2] + keep * (state.movement[2] - along * fwd[2]),
+        ];
+        let position = [
+            state.position[0] + movement[0],
+            state.position[1],
+            state.position[2] + movement[2],
+        ];
+        State {
+            speed,
+            stick,
+            yaw_rate,
+            turn_loss,
+            heading_deg,
+            movement,
+            position,
+        }
+    }
+}
+
+/// Piecewise-linear interpolation, clamped to the end values.
+fn interp(knots: &[f64], values: &[f64], x: f64) -> f64 {
+    if x <= knots[0] {
+        return values[0];
+    }
+    for i in 1..knots.len() {
+        if x <= knots[i] {
+            let t = (x - knots[i - 1]) / (knots[i] - knots[i - 1]);
+            return values[i - 1] + t * (values[i] - values[i - 1]);
+        }
+    }
+    values[values.len() - 1]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn params() -> Params {
+        Params::checked_in(Racer::Mario, 0, SteeringFit::Refit).unwrap()
+    }
+
+    fn run(p: &Params, n: usize, input: Input, mut s: State) -> State {
+        for _ in 0..n {
+            s = p.step(&s, input);
+        }
+        s
+    }
+
+    const THROTTLE: Input = Input {
+        throttle: true,
+        brake: false,
+        steer: 0,
+    };
+
+    #[test]
+    fn model_files_agree_on_build_and_are_not_synthetic() {
+        let p = params();
+        assert_eq!(p.game_version, "4.0.0");
+        assert!(p.main_build_id.starts_with("2c336a9b"));
+        assert_eq!(p.model_ids.len(), 4);
+    }
+
+    #[test]
+    fn first_throttle_update_adds_rate_times_limit() {
+        let p = params();
+        let s = p.step(&State::at_rest([0.0; 3], 180.0), THROTTLE);
+        // 0.0105 * 7.825 = 0.0821625, observed 0.08216
+        assert!((s.speed - 0.0821625).abs() < 1e-9);
+    }
+
+    #[test]
+    fn throttle_approaches_the_limit_and_coin_raises_it() {
+        let p = params();
+        let s = run(&p, 2000, THROTTLE, State::at_rest([0.0; 3], 180.0));
+        assert!((s.speed - 7.825).abs() < 1e-6);
+        let one = Params::checked_in(Racer::Mario, 1, SteeringFit::Refit).unwrap();
+        assert!((one.speed_limit() - 7.875).abs() < 1e-12);
+        let baby = Params::checked_in(Racer::BabyMario, 0, SteeringFit::Refit).unwrap();
+        assert!((baby.speed_limit() - 7.7).abs() < 1e-12);
+    }
+
+    #[test]
+    fn baby_mario_coins_are_refused_because_unmeasured() {
+        assert!(Params::checked_in(Racer::BabyMario, 1, SteeringFit::Refit).is_err());
+    }
+
+    #[test]
+    fn coasting_multiplies_speed_by_0_98_forward_and_0_95_in_reverse() {
+        let p = params();
+        let mut s = State::at_rest([0.0; 3], 0.0);
+        s.speed = 5.0;
+        assert!((p.step(&s, Input::default()).speed - 4.9).abs() < 1e-12);
+        s.speed = -4.0;
+        assert!((p.step(&s, Input::default()).speed + 3.8).abs() < 1e-12);
+    }
+
+    #[test]
+    fn brake_runs_through_zero_toward_minus_four() {
+        let p = params();
+        let brake = Input {
+            brake: true,
+            ..Input::default()
+        };
+        let mut s = State::at_rest([0.0; 3], 0.0);
+        s.speed = 3.0;
+        let mut crossed = false;
+        for _ in 0..3000 {
+            let next = p.step(&s, brake);
+            crossed |= s.speed > 0.0 && next.speed < 0.0;
+            s = next;
+        }
+        assert!(crossed);
+        assert!((s.speed + 4.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn steering_has_no_effect_at_rest() {
+        let p = params();
+        let left = Input {
+            steer: 1,
+            ..Input::default()
+        };
+        let s = run(&p, 60, left, State::at_rest([0.0; 3], 180.0));
+        assert_eq!(s.speed, 0.0);
+        assert_eq!(s.heading_deg, 180.0);
+    }
+
+    #[test]
+    fn left_raises_the_heading_forward_and_lowers_it_in_reverse() {
+        let p = params();
+        let left = Input {
+            throttle: true,
+            steer: 1,
+            ..Input::default()
+        };
+        let mut s = State::at_rest([0.0; 3], 0.0);
+        s.speed = 5.0;
+        s.movement = [0.0, 0.0, 5.0];
+        assert!(run(&p, 30, left, s.clone()).heading_deg > 10.0);
+        let rev = Input {
+            brake: true,
+            steer: 1,
+            ..Input::default()
+        };
+        s.speed = -3.0;
+        assert!(run(&p, 30, rev, s).heading_deg < -5.0);
+    }
+
+    #[test]
+    fn steady_yaw_rate_matches_the_fitted_table() {
+        let p = params();
+        let left = Input {
+            steer: 1,
+            ..Input::default()
+        };
+        let mut s = State::at_rest([0.0; 3], 0.0);
+        s.speed = 5.6;
+        s.stick = 0.0;
+        // coasting at 5.6 decays, so hold the throttle near the limit and compare loosely
+        let s = run(
+            &p,
+            40,
+            Input {
+                throttle: true,
+                ..left
+            },
+            s,
+        );
+        assert!(
+            s.yaw_rate > 0.7 && s.yaw_rate < 1.0,
+            "yaw rate {}",
+            s.yaw_rate
+        );
+    }
+
+    #[test]
+    fn straight_motion_moves_one_speed_per_update_along_the_heading() {
+        let p = params();
+        let mut s = State::at_rest([0.0; 3], 180.0);
+        s.speed = 6.0;
+        s.movement = [0.0, 0.0, -6.0];
+        let next = p.step(&s, THROTTLE);
+        assert!((next.movement[2] + next.speed).abs() < 1e-9);
+        assert!(next.movement[0].abs() < 1e-9);
+        assert!((next.position[2] - (-next.speed)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn lateral_movement_decays_by_the_measured_persistence() {
+        let p = params();
+        let mut s = State::at_rest([0.0; 3], 0.0);
+        s.speed = 4.0;
+        s.movement = [1.0, 0.0, 4.0]; // 1.0 across the heading
+        let next = p.step(
+            &s,
+            Input {
+                throttle: true,
+                ..Input::default()
+            },
+        );
+        let persistence = 1.0 - 0.255;
+        assert!((next.movement[0] - persistence).abs() < 1e-9);
+    }
+
+    #[test]
+    fn interpolation_clamps_at_the_ends() {
+        assert_eq!(interp(&[0.0, 1.0], &[2.0, 4.0], -1.0), 2.0);
+        assert_eq!(interp(&[0.0, 1.0], &[2.0, 4.0], 0.5), 3.0);
+        assert_eq!(interp(&[0.0, 1.0], &[2.0, 4.0], 9.0), 4.0);
+    }
+}

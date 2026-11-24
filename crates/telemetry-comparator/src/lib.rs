@@ -9,6 +9,8 @@ pub struct Comparison {
     pub missing_reference: usize,
     pub missing_candidate: usize,
     pub mean_absolute_error: Option<f64>,
+    pub root_mean_square_error: Option<f64>,
+    pub max_absolute_error: Option<f64>,
 }
 
 /// Compares frames present in either input. A frame absent from both inputs is
@@ -37,6 +39,8 @@ pub fn compare_channel(
 
     let mut result = Comparison::default();
     let mut mean = 0.0;
+    let mut mean_square = 0.0;
+    let mut max = 0.0_f64;
     for [left, right] in frames.into_values() {
         result.missing_reference += usize::from(left.is_none());
         result.missing_candidate += usize::from(right.is_none());
@@ -47,9 +51,13 @@ pub fn compare_channel(
             }
             result.paired += 1;
             mean += (error - mean) / result.paired as f64;
+            mean_square += (error * error - mean_square) / result.paired as f64;
+            max = max.max(error);
         }
     }
     result.mean_absolute_error = (result.paired > 0).then_some(mean);
+    result.root_mean_square_error = (result.paired > 0).then(|| mean_square.sqrt());
+    result.max_absolute_error = (result.paired > 0).then_some(max);
     Ok(result)
 }
 
@@ -76,6 +84,8 @@ mod tests {
                 missing_reference: 2,
                 missing_candidate: 2,
                 mean_absolute_error: Some(2.0),
+                root_mean_square_error: Some(2.0),
+                max_absolute_error: Some(2.0),
             })
         );
         assert_eq!(
@@ -84,5 +94,15 @@ mod tests {
                 .mean_absolute_error,
             None
         );
+    }
+
+    #[test]
+    fn reports_root_mean_square_and_maximum_error() {
+        let reference = [sample(0, Some(0.0)), sample(1, Some(0.0))];
+        let candidate = [sample(0, Some(3.0)), sample(1, Some(-4.0))];
+        let result = compare_channel(&reference, &candidate, "test").unwrap();
+        assert_eq!(result.mean_absolute_error, Some(3.5));
+        assert_eq!(result.max_absolute_error, Some(4.0));
+        assert!((result.root_mean_square_error.unwrap() - 12.5_f64.sqrt()).abs() < 1e-12);
     }
 }

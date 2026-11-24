@@ -4,7 +4,7 @@ The baseline is MK8DX 4.0.0 in a 150cc Solo Time Trial with Mario and default eq
 
 ## Goal: a first playable model
 
-The first target is a minimum viable kart in Bevy and Rapier, built only from our own measurements. It accelerates from rest toward a racer- and coin-dependent top speed, steers, brakes and reverses, takes a boost, and stays on flat and sloped ground. It is judged by the telemetry comparator against recorded runs. Fidelity comes later. Priorities below are ordered by how much each item unlocks for that model. The crates `kart-dynamics` and `kart-rapier` are still stubs, so the model work itself is item 6.
+The first target is a minimum viable kart in Bevy and Rapier, built only from our own measurements. It accelerates from rest toward a racer- and coin-dependent top speed, steers, brakes and reverses, takes a boost, and stays on flat and sloped ground. It is judged by the telemetry comparator against recorded runs. Fidelity comes later. Priorities below are ordered by how much each item unlocks for that model. The crates `kart-dynamics` and `kart-rapier` held the first model after item 6, for flat ground and the measured laws only.
 
 ## Done — baseline evidence
 
@@ -31,7 +31,13 @@ The first target is a minimum viable kart in Bevy and Rapier, built only from ou
    - roll and how far the basis follows banks: the road normal is not observed, and the vertical movement on slopes (error 0.07 per update) is not predicted, though pitch follows the path's climb through a rough first-order filter of gain 0.3;
    - the two held-out captures with contact (`a3` off-road, `a8` wall) are not reproduced, which belongs with Collisions and Surface and traction;
    - whether tilt and persistence change with racer (Baby Mario reads 1.4753 degrees), equipment, surface or input, and the rear-view camera control and a fresh banked-segment run were not repeated.
-6. [ ] **Model and comparison.** Implement the acceleration, steering and braking laws in `kart-dynamics` with fitted parameters kept in a versioned file, wire it to `kart-rapier`, and score it against recorded runs with the telemetry comparator. Report experiments, metrics before and after, regression results, remaining discrepancies and assumptions, as `AGENTS.md` requires.
+6. [x] **Model and comparison.** `kart-dynamics` implements the throttle, coast, brake and reverse, steering with turn drag, and frames laws from the versioned model files, `kart-rapier` drives a headless Rapier world on flat ground with it, and `simulation-runner score` compares free runs with 52 recorded stretches through `telemetry-comparator` (5,955 updates, `experiments/mk8dx-4.0.0-model-scenarios.v1.ndjson`). Against a persistence baseline: held-out steering heading RMSE 0.26 degrees (baseline 11.3), speed 0.008 (1.33), position 0.14 to 0.18 (18 to 39); throttle from standstill speed RMSE 0.006 (6.2); reverse run-ups 0.004 (3.2); road brakes 0.0002 (2.9). Only the steering law is held out of its fit. [Kart model and comparison](docs/mk8dx-memory-discovery.md#kart-model-and-comparison-against-recorded-runs) Still open:
+   - boosts, slopes and roll, and drift: the goal's "takes a boost" and "stays on sloped ground" are not met, because there is no measured law (Priority 2). Rapier is only wired for flat ground;
+   - off-road brake windows are missed by about 1 per update (the +0.028 term needs a surface signal);
+   - collisions, other racers and equipment, partial stick, and coins for Baby Mario;
+   - assumptions to measure: both keys held in reverse, the reverse throttle step at speeds a few thousandths below zero (0.0795 against 0.0822), and the one-update key lag, which the scenarios take from the response and a game-ready input path would need from the key log;
+   - only the steering law is held out, so the longitudinal and brake laws should be scored on a new session, and a live comparison (the model driven by a fresh recorded input log) is not done;
+   - a Bevy app or renderer around `kart-rapier`.
 
 ## Priority 2 — Extends the model
 

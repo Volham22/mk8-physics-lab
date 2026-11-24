@@ -12,3 +12,6 @@ workspace = true
 serde.workspace = true
 serde_json.workspace = true
 telemetry-schema.workspace = true
+kart-dynamics.workspace = true
+kart-rapier.workspace = true
+telemetry-comparator.workspace = true

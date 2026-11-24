@@ -11,3 +11,4 @@ workspace = true
 [dependencies]
 bevy.workspace = true
 bevy_rapier3d.workspace = true
+kart-dynamics.workspace = true

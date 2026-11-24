@@ -1,3 +1,5 @@
+mod scoring;
+
 use std::{env, fs, process::ExitCode};
 use telemetry_schema::Experiment;
 
@@ -12,7 +14,35 @@ fn run() -> Result<Experiment, String> {
     Ok(experiment)
 }
 
+/// `simulation-runner score SCENARIOS.ndjson [REPORT.json]`
+fn score() -> Result<(), String> {
+    let args: Vec<_> = env::args().skip(2).collect();
+    let (path, out) = match args.as_slice() {
+        [path] => (path, None),
+        [path, out] => (path, Some(out)),
+        _ => return Err("usage: simulation-runner score SCENARIOS.ndjson [REPORT.json]".into()),
+    };
+    let text = fs::read_to_string(path).map_err(|err| err.to_string())?;
+    let scenarios = scoring::read_scenarios(&text)?;
+    let report = scoring::score(&scenarios)?;
+    print!("{}", report.table());
+    if let Some(out) = out {
+        let json = serde_json::to_string_pretty(&report).map_err(|err| err.to_string())?;
+        fs::write(out, json + "\n").map_err(|err| err.to_string())?;
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
+    if env::args().nth(1).as_deref() == Some("score") {
+        return match score() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("{err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     match run() {
         Ok(experiment) => {
             println!(

@@ -5,10 +5,10 @@ A Linux workspace for collecting and comparing telemetry ahead of an independent
 | Component | Current scope |
 | --- | --- |
 | `telemetry-schema` | Rust v1 telemetry and experiment data types |
-| `kart-dynamics` | Reserved for the emulator-independent vehicle model |
-| `kart-rapier` | Headless Bevy and Rapier dependency boundary |
-| `simulation-runner` | CLI that validates experiment definitions |
-| `telemetry-comparator` | Library that aligns samples by frame and compares available values |
+| `kart-dynamics` | Emulator-independent kart model: acceleration, braking, reverse, steering and frames, from the versioned model files |
+| `kart-rapier` | Headless Rapier world on flat ground driven by `kart-dynamics` |
+| `simulation-runner` | CLI that validates experiment definitions and scores the kart model against recorded runs (`score`) |
+| `telemetry-comparator` | Library that aligns samples by frame and reports mean, root-mean-square and maximum error |
 | `mk8lab` | Python client, CLI, and synthetic emulator server |
 
 The direct engine dependencies are Bevy 0.20.0 and bevy_rapier3d 0.37.0. Cargo.lock pins the resolved tree. The workspace uses Rust 1.97.1 and Python 3.11 or newer. The Python runtime uses the standard library.

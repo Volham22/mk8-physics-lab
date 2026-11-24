@@ -159,7 +159,9 @@ def fit_alpha(u):
 
 def segments(u):
     """Runs of updates without a jump of the movement vector or the speed (wall contact, edges)."""
-    jump = (np.linalg.norm(np.diff(u.M, axis=0), axis=1) > EVENT_DM) | (np.abs(np.diff(u.V)) > EVENT_DV)
+    jump = (np.linalg.norm(np.diff(u.M, axis=0), axis=1) > EVENT_DM) | (
+        np.abs(np.diff(u.V)) > EVENT_DV
+    )
     cuts = np.r_[0, np.flatnonzero(jump) + 1, len(u)]
     return [(a, b) for a, b in zip(cuts[:-1], cuts[1:]) if b - a > SETTLE + 3]
 
@@ -221,7 +223,10 @@ def speed_residuals(u, alpha_deg):
         ("ground_forward", np.einsum("ij,ij->i", u.M, Fp)),
     ):
         r = (u.V - proj)[mask]
-        out[name] = {"rms": float(np.sqrt(np.mean(r**2))), "p95": float(np.percentile(np.abs(r), 95))}
+        out[name] = {
+            "rms": float(np.sqrt(np.mean(r**2))),
+            "p95": float(np.percentile(np.abs(r), 95)),
+        }
     return out
 
 
@@ -257,7 +262,11 @@ def metrics(u, alpha_deg, gain):
             "v_times_ground_forward": rms(base[fast][:, 1]),
             "model": rms(e[fast][:, 1]),
         },
-        "position_step_minus_movement_median": float(np.median(np.linalg.norm(step - u.M[1:], axis=1)[mov])) if mov.any() else None,
+        "position_step_minus_movement_median": float(
+            np.median(np.linalg.norm(step - u.M[1:], axis=1)[mov])
+        )
+        if mov.any()
+        else None,
     }
 
 
@@ -265,7 +274,9 @@ def collect(labels_run):
     out = []
     for run, labels in labels_run:
         for lab in labels:
-            if (Path(run) / f"{lab}.steer.ndjson").exists() or (Path(run) / f"{lab}.reads.ndjson").exists():
+            if (Path(run) / f"{lab}.steer.ndjson").exists() or (
+                Path(run) / f"{lab}.reads.ndjson"
+            ).exists():
                 out.append(load(run, lab))
     return out
 
@@ -352,7 +363,9 @@ def cmd_fit(args):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("report")
     r.add_argument("run")

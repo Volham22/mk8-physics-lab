@@ -18,6 +18,15 @@
   "off_road": "an off-road surface adds +0.028 to the brake term, which halves the reverse cap to -2.0",
   "key_lag": "the first visible effect of a press or release comes 0 to 2 updates after the host event"
  },
+ "parameters": {
+  "brake_rate": 0.014,
+  "brake_cap": 4.0,
+  "coast_drag_forward": 0.02,
+  "coast_drag_reverse": 0.05,
+  "throttle_in_reverse_step": 0.0795,
+  "off_road_brake_extra": 0.028,
+  "source": "The rounded values stated in `law`; the fitted values are under `measured` (brake rate 0.01396 and caps -3.997 to -4.003 over eight run-ups)."
+ },
  "not_covered": [
   "Why the cap halves off-road, which surfaces do it, and where the Stadium road edge lies (it depends on z)",
   "The cause of the throttle term running 0.005 to 0.006 below the forward law just after a reversal",

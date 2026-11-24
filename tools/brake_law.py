@@ -444,6 +444,17 @@ METADATA = {
         "update_rate_hz": 60,
         "source": "docs/mk8dx-memory-discovery.md#time-base-one-update-is-a-fixed-160-s-step",
     },
+    "parameters": {
+        "brake_rate": 0.014,
+        "brake_cap": 4.0,
+        "coast_drag_forward": 0.02,
+        "coast_drag_reverse": 0.05,
+        "throttle_in_reverse_step": 0.0795,
+        "off_road_brake_extra": 0.028,
+        "source": (
+            "The rounded values stated in `law`; the fitted values are under `measured` (brake rate 0.01396 and caps -3.997 to -4.003 over eight run-ups)."
+        ),
+    },
     "law": {
         "brake": "while s is held, v = v + 0.014 * (-4.0 - v), at any speed and through zero, with no pause at v = 0",
         "coast": "no key: v = v * (1 - 0.02) while v > 0, v = v * (1 - 0.05) while v < 0",
