@@ -6,7 +6,7 @@
 //! against the same reference: the dynamics alone, the dynamics inside the Rapier world, and a
 //! persistence baseline that keeps the seed's speed and yaw rate (what a model without laws does).
 
-use kart_dynamics::{Input, Params, Racer, State, SteeringFit};
+use kart_dynamics::{Input, Params, Racer, State, SteeringFit, Surface};
 use kart_rapier::RapierKart;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -36,6 +36,9 @@ pub struct InputRow {
     pub throttle: bool,
     pub brake: bool,
     pub steer: i8,
+    /// "road" (the default) or "off_road": the surface under the kart for this update.
+    #[serde(default)]
+    pub surface: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -142,6 +145,11 @@ fn input_of(row: &InputRow) -> Input {
         throttle: row.throttle,
         brake: row.brake,
         steer: row.steer,
+        surface: if row.surface == "off_road" {
+            Surface::OffRoad
+        } else {
+            Surface::Road
+        },
     }
 }
 

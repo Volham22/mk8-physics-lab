@@ -245,6 +245,9 @@ def label_surfaces(scenarios):
             s["surface"] = (
                 "off_road" if any(s["id"].startswith(f"{c}-{p}-") for c, p in off) else "road"
             )
+            if s["surface"] == "off_road":  # the surface input of the model, per update
+                for row in s["inputs"]:
+                    row["surface"] = "off_road"
 
 
 def main():

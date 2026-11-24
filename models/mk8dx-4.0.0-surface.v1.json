@@ -1,0 +1,78 @@
+{
+ "id": "mk8dx-4.0.0-surface-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, grass (the infield beside the straight), keyboard keys. The model gives the change of the road laws on grass; the game world decides which surface the kart is on.",
+ "step": {
+  "update_rate_hz": 60
+ },
+ "law": {
+  "throttle": "forward throttle on grass: v = v + rate * (limit_scale * limit - v), the road rate and a limit multiplied by limit_scale (about one half)",
+  "brake": "while s is held on grass: v = v + brake_rate * (-cap - v) + brake_extra, which gives a cap of about -2.0",
+  "coast": "no key on grass: the road coast factor (1 - drag) is multiplied by coast_factor each update (forward drag 0.0396, reverse 0.0692)",
+  "overspeed": "throttle held on grass while v is above the grass limit: v = v - overspeed_decay * v (about the road coast drag), not the throttle law",
+  "reverse_throttle": "a held while v < 0 on grass: v = v + reverse_throttle_step; with both keys the brake term is added",
+  "steering": "unchanged: the steering law, the turn drag and the lateral persistence of the road were assumed on grass (peak yaw rate ratio 1.00 in two taps)"
+ },
+ "parameters": {
+  "throttle_limit_scale": 0.49553364693248997,
+  "brake_extra": 0.028317187686419262,
+  "coast_factor": 0.9799323334995613,
+  "reverse_throttle_step": 0.04340179651642242,
+  "overspeed_decay": 0.01985196089264237
+ },
+ "measured": {
+  "throttle": {
+   "updates": 361,
+   "limit_fixed_rate": 3.8775507872467343,
+   "limit_scale": 0.49553364693248997,
+   "residual_rms_at_fitted_scale": 0.0006052665812063885
+  },
+  "brake": {
+   "updates": 281,
+   "extra": 0.028317187686419262,
+   "cap": 1.9773437366843383
+  },
+  "coast": {
+   "coast_fwd": {
+    "drag": 0.03959197564955915,
+    "factor": 0.9800081881126947,
+    "updates": 96
+   },
+   "coast_rev": {
+    "drag": 0.06913634505789366,
+    "factor": 0.9798564788864278,
+    "updates": 81
+   }
+  },
+  "reverse_throttle_step": {
+   "updates": 38,
+   "mean": 0.04340179651642242,
+   "sd": 0.0026301838390827624
+  },
+  "overspeed": {
+   "updates": 24,
+   "decay": 0.01985196089264237,
+   "rms": 0.0043809318798772034,
+   "speed_range": [
+    4.169075420053229,
+    6.620555723203776
+   ]
+  }
+ },
+ "not_covered": [
+  "Surfaces other than the Stadium grass (dirt, sand, snow, water, boost pads and other courses)",
+  "Forward throttle with the brake held on grass (assumed additive)",
+  "Baby Mario and other racers and equipment (the limit scale is measured for Mario only)",
+  "The reverse throttle step on grass alone (derived from both keys in reverse, 38 updates)",
+  "Steering, turn drag and lateral persistence on grass beyond two taps at speed 2 to 5",
+  "How the speed changes at the road edge beyond the observed instant switch of the laws"
+ ],
+ "evidence": [
+  "captures/suyu-discovery-fw225-surface-v1/gdev (phases of tools/plans/surface-v1.json)",
+  "tools/surface_fit.py publish (this file)"
+ ]
+}

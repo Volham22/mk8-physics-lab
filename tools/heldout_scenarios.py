@@ -45,6 +45,7 @@ WINDOW = 120
 STATUS = "held_out"
 STEER_DELAY_MS = None
 STEER_RELEASE_MS = None
+SURFACE_LABELS = False
 TAP_PRE, TAP_POST = 4, 45
 MIN_UPDATES = 20
 STEER = {"Left": 1, "Right": -1}
@@ -78,6 +79,39 @@ def inputs_for(windows, t, delay_s, steer_delay_s=None, steer_release_delay_s=No
     ]
 
 
+def surface_labels(spec):
+    """Per-update surface from the signatures of the road-law residual (tools/surface_scan.py).
+
+    A throttle update whose residual is within 0.012 of -0.041, a brake update within 0.012 of
+    +0.028, or a coast update above speed 0.5 within 0.006 of -0.0196 * v, is off-road; a throttle or brake update within 0.012 of 0 is road. Other updates (coast,
+    both keys, taps) take the nearest classified update in time, and the result is smoothed with a
+    median over 9 updates. Returns an array with one entry per transition i -> i+1.
+    """
+    import surface_scan as ss
+
+    _, _, v, res, cls, ok = ss.scan(spec)
+    state = np.full(len(res), np.nan)
+    for i in np.where(ok)[0]:
+        if cls[i] == "throttle_fwd":
+            over = -0.0201 * v[i] - 0.0105 * (7.825 - v[i])  # residual while decaying above the grass limit
+            if abs(res[i] + 0.041) < 0.012 or (v[i] > 3.95 and abs(res[i] - over) < 0.012):
+                state[i] = 1.0
+            else:
+                state[i] = 0.0 if abs(res[i]) < 0.012 else np.nan
+        elif cls[i] in ("coast_fwd", "coast_rev") and abs(v[i]) > 0.5:
+            # extra coast drag off-road: residual of about -0.0196 * v against the road law
+            state[i] = 1.0 if abs(res[i] + 0.0196 * v[i]) < 0.006 else (0.0 if abs(res[i]) < 0.006 else np.nan)
+        elif cls[i] in ("brake_fwd", "brake_rev"):
+            state[i] = 1.0 if abs(res[i] - 0.028) < 0.012 else (0.0 if abs(res[i]) < 0.012 else np.nan)
+    known = np.where(~np.isnan(state))[0]
+    if len(known) == 0:
+        return np.zeros(len(res))
+    nearest = known[np.abs(np.arange(len(res))[:, None] - known[None, :]).argmin(axis=1)]
+    filled = state[nearest]
+    pad = np.r_[np.full(4, filled[0]), filled, np.full(4, filled[-1])]
+    return np.array([np.median(pad[i : i + 9]) for i in range(len(res))])
+
+
 def both_in_reverse(rows, speed, a, b):
     """True if both keys are held while the kart moves backwards in updates a..b (an input regime)."""
     return any(
@@ -94,7 +128,7 @@ def scenario(sid, kind, label, s, e, u, frames, heading, rows, delay_ms):
         "capture": label,
         "racer": "mario",
         "coins": 0,
-        "surface": "road",
+        "surface": "off_road" if np.mean([r.get("surface") == "off_road" for r in rows[s + 1 : e]] or [0]) > 0.5 else "road",
         "cut_by_wall": False,
         "key_delay_ms": delay_ms,
         "fit_status": {"steering": STATUS, "frames": STATUS, "speed_laws": STATUS},
@@ -162,6 +196,10 @@ def build(delay_ms, tag, kinds):
             windows.setdefault(key, []).append((a, b))
         rows = inputs_for(windows, u["t"], delay_ms / 1000.0, STEER_DELAY_MS and STEER_DELAY_MS / 1000.0, STEER_RELEASE_MS and STEER_RELEASE_MS / 1000.0)
         suffix = tag
+        if SURFACE_LABELS:
+            lab = surface_labels(f"{RUN.relative_to(ROOT)}:{label}")
+            for k in range(1, len(rows)):
+                rows[k]["surface"] = "off_road" if lab[k - 1] > 0.5 else "road"
         if "free" in kinds:
             out.append(
                 scenario(f"{label}-free{suffix}", "heldout_free" + suffix.replace("-", "_"), label,
@@ -187,13 +225,14 @@ def build(delay_ms, tag, kinds):
 
 
 def main():
-    global RUN, LABELS, STATUS, STEER_DELAY_MS, STEER_RELEASE_MS
+    global RUN, LABELS, STATUS, STEER_DELAY_MS, STEER_RELEASE_MS, SURFACE_LABELS
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--delay-ms", type=float, help="default: models/mk8dx-4.0.0-input-path.v1.json")
     ap.add_argument("--steer-delay-ms", type=float, help="delay of the steering keys if it differs")
     ap.add_argument("--steer-release-delay-ms", type=float, help="delay of a steering key release if it differs from the press")
     ap.add_argument("--taps", action="store_true", help="export one scenario per isolated steering tap instead of free runs and windows")
+    ap.add_argument("--surface-labels", action="store_true", help="label each update road or off_road from the residual signatures")
     ap.add_argument("--lag", type=int, help="integer lag in updates (N/60 s) instead of a delay")
     ap.add_argument("--sweep", action="store_true", help="also add free runs at other delays")
     ap.add_argument("--labels", default=",".join(LABELS), help="captures to export")
@@ -203,6 +242,7 @@ def main():
     args = ap.parse_args()
     STEER_DELAY_MS = args.steer_delay_ms
     STEER_RELEASE_MS = args.steer_release_delay_ms
+    SURFACE_LABELS = args.surface_labels
     RUN, LABELS, STATUS = args.run, tuple(args.labels.split(",")), args.status
     if args.lag is not None:
         delay = args.lag * 1000.0 / 60.0

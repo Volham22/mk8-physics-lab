@@ -19,6 +19,7 @@ const LONGITUDINAL: &str = include_str!("../../../models/mk8dx-4.0.0-longitudina
 const STEERING: &str = include_str!("../../../models/mk8dx-4.0.0-steering.v2.json");
 const REVERSE_BRAKE: &str = include_str!("../../../models/mk8dx-4.0.0-reverse-brake.v1.json");
 const FRAMES: &str = include_str!("../../../models/mk8dx-4.0.0-frames.v1.json");
+const SURFACE: &str = include_str!("../../../models/mk8dx-4.0.0-surface.v1.json");
 const INPUT_PATH: &str = include_str!("../../../models/mk8dx-4.0.0-input-path.v1.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,13 +37,23 @@ pub enum SteeringFit {
     HeldOut,
 }
 
-/// What the player holds during one update, as the game sees it.
+/// The surface under the kart. The game world decides it; the laws for each are measured.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Surface {
+    #[default]
+    Road,
+    /// Grass beside the Mario Kart Stadium straight, the only off-road surface measured.
+    OffRoad,
+}
+
+/// What the player holds during one update, and what is under the kart, as the game sees it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Input {
     pub throttle: bool,
     pub brake: bool,
     /// +1 Left, -1 Right, 0 straight. Full deflection only.
     pub steer: i8,
+    pub surface: Surface,
 }
 
 /// Kart state after an update. World frame: heading is `atan2(forward_x, forward_z)` in degrees,
@@ -98,6 +109,16 @@ struct RacerLongitudinal {
 struct LongitudinalParams {
     mario: RacerLongitudinal,
     baby_mario: RacerLongitudinal,
+}
+
+/// Off-road changes to the road laws, from `models/mk8dx-4.0.0-surface.v1.json`.
+#[derive(Debug, Clone, Deserialize)]
+struct SurfaceParams {
+    throttle_limit_scale: f64,
+    brake_extra: f64,
+    coast_factor: f64,
+    reverse_throttle_step: f64,
+    overspeed_decay: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -193,6 +214,7 @@ pub struct Params {
     pub coins: u32,
     longitudinal: RacerLongitudinal,
     brake: BrakeParams,
+    surface: SurfaceParams,
     steering: SteeringParams,
     lateral_gain: f64,
     /// Tilt of the chassis below the ground frame, degrees. Kept for the basis, which the flat
@@ -211,18 +233,18 @@ impl Params {
     /// The parameters of the checked-in model files.
     pub fn checked_in(racer: Racer, coins: u32, fit: SteeringFit) -> Result<Self, String> {
         Self::from_json(
-            [LONGITUDINAL, STEERING, REVERSE_BRAKE, FRAMES],
+            [LONGITUDINAL, STEERING, REVERSE_BRAKE, FRAMES, SURFACE],
             racer,
             coins,
             fit,
         )
     }
 
-    /// Builds the parameters from the four model documents (longitudinal, steering,
-    /// reverse and brake, frames). They must agree on game version and build ID and none may be
+    /// Builds the parameters from the five model documents (longitudinal, steering,
+    /// reverse and brake, frames, surface). They must agree on game version and build ID and none may be
     /// synthetic.
     pub fn from_json(
-        docs: [&str; 4],
+        docs: [&str; 5],
         racer: Racer,
         coins: u32,
         fit: SteeringFit,
@@ -257,6 +279,7 @@ impl Params {
         let steering: SteeringParams = parse(steering_path, "steering")?;
         let brake: BrakeParams = parse(&values[2]["parameters"], "reverse and brake")?;
         let frames: FramesParams = parse(&values[3], "frames")?;
+        let surface: SurfaceParams = parse(&values[4]["parameters"], "surface")?;
         let racer_long = match racer {
             Racer::Mario => longitudinal.mario,
             Racer::BabyMario => longitudinal.baby_mario,
@@ -269,6 +292,7 @@ impl Params {
             coins,
             longitudinal: racer_long,
             brake,
+            surface,
             steering,
             lateral_gain: frames.lateral_decay.gain_per_update,
             chassis_tilt_deg: frames.ground_forward_tilt_deg,
@@ -298,19 +322,38 @@ impl Params {
 
     /// Speed change from the drive law before turn drag, from the speed of the last update.
     fn drive(&self, v: f64, input: Input) -> f64 {
-        let throttle = self.longitudinal.rate * (self.speed_limit() - v);
-        let brake = self.brake.brake_rate * (-self.brake.brake_cap - v);
+        let off = input.surface == Surface::OffRoad;
+        let limit = if off {
+            self.speed_limit() * self.surface.throttle_limit_scale
+        } else {
+            self.speed_limit()
+        };
+        // Above the grass limit the throttle law gives way to a decay of the speed.
+        let throttle = if off && v > limit {
+            -self.surface.overspeed_decay * v
+        } else {
+            self.longitudinal.rate * (limit - v)
+        };
+        let brake = self.brake.brake_rate * (-self.brake.brake_cap - v)
+            + if off { self.surface.brake_extra } else { 0.0 };
+        let reverse_step = if off {
+            self.surface.reverse_throttle_step
+        } else {
+            self.brake.throttle_in_reverse_step
+        };
+        let coast_keep = if off { self.surface.coast_factor } else { 1.0 };
         match (input.throttle, input.brake) {
-            (true, false) if v < 0.0 => self.brake.throttle_in_reverse_step,
+            (true, false) if v < 0.0 => reverse_step,
             (true, false) => throttle,
             // Both keys: the two terms add, forward (throttle law) and in reverse (the constant
             // reverse throttle step). Reverse measured on held-out capture h1 (46 updates, mean
             // residual -0.0008, rms 0.0017); see the held-out validation section of the report.
+            // Off-road the same addition is assumed forward and measured in reverse.
             (true, true) if v >= 0.0 => throttle + brake,
-            (true, true) => self.brake.throttle_in_reverse_step + brake,
+            (true, true) => reverse_step + brake,
             (_, true) => brake,
-            (false, false) if v >= 0.0 => -self.longitudinal.drag * v,
-            (false, false) => -self.brake.coast_drag_reverse * v,
+            (false, false) if v >= 0.0 => (1.0 - self.longitudinal.drag) * coast_keep * v - v,
+            (false, false) => (1.0 - self.brake.coast_drag_reverse) * coast_keep * v - v,
         }
     }
 
@@ -433,6 +476,7 @@ mod tests {
         throttle: true,
         brake: false,
         steer: 0,
+        surface: Surface::Road,
     };
 
     #[test]
@@ -440,7 +484,7 @@ mod tests {
         let p = params();
         assert_eq!(p.game_version, "4.0.0");
         assert!(p.main_build_id.starts_with("2c336a9b"));
-        assert_eq!(p.model_ids.len(), 4);
+        assert_eq!(p.model_ids.len(), 5);
     }
 
     #[test]
@@ -490,6 +534,35 @@ mod tests {
     }
 
     #[test]
+    fn off_road_halves_the_limits_and_adds_coast_drag() {
+        let p = params();
+        let off = |throttle, brake| Input {
+            throttle,
+            brake,
+            surface: Surface::OffRoad,
+            ..Input::default()
+        };
+        // Throttle approaches about half the road limit.
+        let s = run(&p, 3000, off(true, false), State::at_rest([0.0; 3], 180.0));
+        assert!((s.speed - 7.825 * 0.4955).abs() < 0.01);
+        // The brake cap is about -2 (-4 plus the fitted offset 0.0283 over the rate 0.014).
+        let s = run(&p, 3000, off(false, true), State::at_rest([0.0; 3], 180.0));
+        assert!((s.speed + 1.977).abs() < 0.01);
+        // Coasting loses an extra 2 percent per update on top of the road drag.
+        let mut s = State::at_rest([0.0; 3], 0.0);
+        s.speed = 2.0;
+        assert!((p.step(&s, off(false, false)).speed - 2.0 * 0.98 * 0.98).abs() < 1e-3);
+        // Above the grass limit the throttle only decays the speed (entering grass at speed).
+        s.speed = 6.0;
+        let fast = p.step(&s, off(true, false)).speed;
+        assert!((fast - 6.0 * (1.0 - 0.01985)).abs() < 1e-3);
+        s.speed = 2.0;
+        // The road is unchanged.
+        let road = p.step(&s, Input::default()).speed;
+        assert!((road - 1.96).abs() < 1e-12);
+    }
+
+    #[test]
     fn both_keys_in_reverse_add_the_brake_law_and_the_reverse_throttle_step() {
         let p = params();
         let mut s = State::at_rest([0.0; 3], 0.0);
@@ -498,6 +571,7 @@ mod tests {
             throttle: true,
             brake: true,
             steer: 0,
+            ..Input::default()
         };
         let expected = -1.5 + 0.014 * (-4.0 + 1.5) + 0.0795;
         assert!((p.step(&s, both).speed - expected).abs() < 1e-12);
