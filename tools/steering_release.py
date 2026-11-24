@@ -121,11 +121,13 @@ def publish(out):
     doc = {k: v1[k] for k in ("game", "game_version", "main_build_id", "synthetic", "scope", "step", "heading")}
     doc = {"id": "mk8dx-4.0.0-steering-v2", "version": 2, **doc}
 
-    def fit_all(labels):
+    def fit_all(labels, start):
+        """`start` is the v1 parameter block to start the search from: the held-out fit starts from
+        the v1 held-out parameters so that no later capture leaks into it."""
         segs = collect(labels)
         params = {}
         for d, key, knots in (("fwd", "forward", sf.KNOTS_FWD), ("rev", "reverse", sf.KNOTS_REV)):
-            law, rms = fit_swap(segs[d], knots, initial(v1["parameters"][key]))
+            law, rms = fit_swap(segs[d], knots, initial(start[key]))
             params[key] = block(law, rms, len(segs[d]))
         return params
 
@@ -139,11 +141,11 @@ def publish(out):
         "captures/suyu-discovery-fw225-steering-v1/a1 to a8 (a6 is a replay and excluded)",
         "tools/steering_release.py publish (this file); the taps in captures/suyu-discovery-fw225-taps-v1 are not in the fit",
     ]
-    doc["parameters"] = {**fit_all(labels), "turn_drag": v1["parameters"]["turn_drag"]}
+    doc["parameters"] = {**fit_all(labels, v1["parameters"]), "turn_drag": v1["parameters"]["turn_drag"]}
     doc["held_out"] = {
         "train_captures": ["a1", "a2", "a3"],
         "test_captures": ["a5", "a4", "a7", "a8"],
-        "parameters": {**fit_all(("a1", "a2", "a3")), "turn_drag": v1["held_out"]["parameters"]["turn_drag"]},
+        "parameters": {**fit_all(("a1", "a2", "a3"), v1["held_out"]["parameters"]), "turn_drag": v1["held_out"]["parameters"]["turn_drag"]},
     }
     Path(out).write_text(json.dumps(doc, indent=1) + "\n")
     print(json.dumps({k: {x: doc["parameters"][k][x] for x in ("a_off_intercept", "a_off_slope", "b_off_intercept", "b_off_slope", "fit_yaw_rate_rms_deg_per_update")} for k in ("forward", "reverse")}, indent=1))

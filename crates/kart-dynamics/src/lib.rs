@@ -16,7 +16,7 @@ use serde_json::Value;
 pub const STEP_SECONDS: f64 = 1.0 / 60.0;
 
 const LONGITUDINAL: &str = include_str!("../../../models/mk8dx-4.0.0-longitudinal.v1.json");
-const STEERING: &str = include_str!("../../../models/mk8dx-4.0.0-steering.v1.json");
+const STEERING: &str = include_str!("../../../models/mk8dx-4.0.0-steering.v2.json");
 const REVERSE_BRAKE: &str = include_str!("../../../models/mk8dx-4.0.0-reverse-brake.v1.json");
 const FRAMES: &str = include_str!("../../../models/mk8dx-4.0.0-frames.v1.json");
 const INPUT_PATH: &str = include_str!("../../../models/mk8dx-4.0.0-input-path.v1.json");
@@ -113,7 +113,10 @@ struct BrakeParams {
 struct DirectionSteering {
     a_on: f64,
     b_on: f64,
-    a_off: f64,
+    /// Stick release rate after a key is released: `a_off_intercept + a_off_slope * |v|` (slow).
+    a_off_intercept: f64,
+    a_off_slope: f64,
+    /// Yaw-rate follow rate after release: `b_off_intercept + b_off_slope * |v|` (fast).
     b_off_intercept: f64,
     b_off_slope: f64,
     knots: Vec<f64>,
@@ -361,7 +364,7 @@ impl Params {
             (state.stick + dir.a_on * (u - state.stick), dir.b_on)
         } else {
             (
-                state.stick * (1.0 - dir.a_off),
+                state.stick * (1.0 - (dir.a_off_intercept + dir.a_off_slope * speed.abs())),
                 dir.b_off_intercept + dir.b_off_slope * speed.abs(),
             )
         };
