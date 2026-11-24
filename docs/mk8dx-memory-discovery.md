@@ -425,6 +425,38 @@ The first playable model is `kart-dynamics` (the laws), `kart-rapier` (a headles
 
 **Regression.** `cargo test --workspace --locked` runs 12 dynamics tests (laws, build ID agreement, first update 0.0821625, brake through zero to -4, no yaw at rest, lateral persistence), two Rapier tests, 7 scoring tests that gate the checked-in scenarios (held-out steering heading RMSE below 0.4 degrees, speed below 0.02, position below 0.3, the model at least ten times better than persistence, Rapier within 0.01 of the dynamics, off-road brake windows still unmodelled) and the comparator and experiment tests, which all pass, as do `cargo fmt --check`, `cargo clippy -D warnings`, ruff and the 43 Python tests. Reproduce with `python3 tools/model_scenarios.py --out experiments/mk8dx-4.0.0-model-scenarios.v1.ndjson` and `cargo run -p simulation-runner -- score experiments/mk8dx-4.0.0-model-scenarios.v1.ndjson`.
 
+## Held-out validation session
+
+**Setup.** On 2026-11-24 a fresh Suyu session (build `2b16baf5…+mk8lab.2`, firmware 22.5.0, loader-reported `main` build ID `2C336A9B…`, the ID in the profile) ran Mario Kart Stadium, 150cc Solo Time Trial, Mario, standard kart, tires and Super Glider, zero coins at each restart. The capture addresses of the profile gave plausible speed and position from the first read. Three plans from `tools/plans/heldout-v1.json` (`tools/plans/make_heldout_plans.py`, fixed seed, hold lengths unlike the fitting plans) ran through the driver's `phases` action: `h1` (throttle, coast, brake, reverse, throttle in reverse and both keys), `h2` (steering pulses at several speeds) and `h3` (steering under the brake from near full speed, then a reverse turn). `tools/steering_capture.py` recorded them at 2 ms into `captures/suyu-discovery-fw225-heldout-v1/`, which Git ignores. No law was fitted on these captures. The first launch used a navigation file that landed in a 2-player Grand Prix menu, was stopped before any capture, and was replaced by menu steps checked one screenshot at a time.
+
+**Method.** `tools/heldout_scenarios.py` exports `experiments/mk8dx-4.0.0-heldout-scenarios.v1.ndjson` (28 scenarios). Unlike the earlier scenarios, the input of each update comes from the logged key events, with a **key lag of 1 update fixed before scoring** (`input of update k = keys held at the observation time of k minus 1/60 s`). The sweep to lag 0 and 2 is sensitivity only. Each capture is cut at the first wall or off-axis event of the steering fit (speed drop above 0.25 in one update, movement jump above 0.8, heading more than 45 degrees off the axis): `h1` is not cut, `h2` at update 521 and `h3` at 519. Free runs start at rest and use the key log alone. Windows of 120 updates are seeded from the observed state, as in the earlier scenarios. The report is `experiments/mk8dx-4.0.0-heldout-score.v1.json`, scored with `simulation-runner score`.
+
+| Group (scenarios, updates) | Channel | Model MAE / RMSE / max | Persistence RMSE |
+| --- | --- | --- | --- |
+| Windows without both keys in reverse (17, 1904) | speed | 0.034 / 0.108 / 1.36 | 2.64 |
+| | heading, degrees | 0.33 / 0.73 / 2.87 | 14.7 |
+| | position x, z | 0.59, 1.06 / 1.33, 2.39 / 6.7, 17.5 | 44.6, 141.6 |
+| Window with both keys in reverse (1, 120) | speed | 0.78 / 1.23 / 2.75 | 1.91 |
+| Free runs from rest (3, 2458) | speed | 0.126 / 0.41 / 2.73 | 3.45 |
+| | heading, degrees | 0.35 / 0.76 / 3.18 | 4.61 |
+| | position x, z | 2.6, 46 / 9.1, 94 / 51, 265 | 12.5, 1022 |
+| `h1` free run cut before the first both-keys update (1, 1046) | speed | 0.056 / 0.10 / 0.40 | 2.86 |
+| | heading, degrees | 0.16 / 0.27 / 1.31 | 0.27 |
+| | position x, z | 0.43, 25.6 / 0.79, 31.9 / 2.4, 48 | 0.79, 1152 |
+
+The model beats the persistence baseline by a wide margin in every group except the `h1` heading, where the kart barely turns. Compared with the in-sample figures above (speed RMSE 0.006 to 0.008, heading 0.26 degrees, position 0.14 to 0.18) the held-out windows are worse by about 14 times in speed, 3 times in heading and 7 times in position x. Four causes were separated:
+
+1. **Both keys held in reverse (the first assumption of the model is wrong).** The model uses the brake law alone. In the 46 reverse updates with both keys held, the observed step is the brake law plus the constant reverse throttle step: `dv = 0.014 * (-4 - v) + 0.0795` has a mean residual of -0.0008 and an RMS of 0.0017 over speeds -1.89 to -0.24. The brake law alone is off by +0.079 per update, which gives the 2.7 speed error in `h1-w978` and the speed RMS of 0.53 in the `h1` free run (0.10 when it is cut before the first such update). This is the same additive rule as with both keys going forward. It has not been put in the model, so these captures stay held out.
+2. **Key-edge timing.** One-step residuals of the laws are small away from key edges (RMS 0.0011 coast in reverse, 0.0013 both keys in reverse, 0.0019 throttle in reverse, 0.0020 brake in reverse, 0.0028 coast forward, 0.0092 brake forward) and large in the 8 updates around an edge (RMS 0.04 to 0.09, maximum 0.29). One update of brake is 0.15, so a key that reaches the game one update earlier or later than the fixed lag explains the speed errors of 0.14 in `h1-w378` and `h1-w498`. The free-run speed RMS changes little with the lag (0.417, 0.407 and 0.405 for lag 0, 1 and 2), so the lag is not one constant. This is the input-path assumption of TODO item 8.
+3. **Heading from pulse timing.** The heading error (0.4 to 0.9 degrees RMS in the `h2` windows, 1.55 in the 520-update free run) is of the size of one update of yaw rate (about 1 degree) and accumulates to a lateral error of 20 units RMS over about 2,000 units of road. It is consistent with the same key timing, but this was not separated from the model error.
+4. **Wall contact before the cut.** In `h2-w498` the speed falls under throttle from update 4 of the window with no key change (-0.06 to -0.18 per update), before the first speed drop above 0.25 that the event rule catches. The window and the end of the `h2` free run contain a wall scrape that the model does not cover (TODO collisions).
+
+**Other findings.** `h1-w1098` has a heading RMS of 2.4 degrees with no steering key: the seed yaw rate was -0.18 degrees per update at speed -0.45, the model decays it by 0.94 per update, and the observed heading moves by 0.26 degrees in the window. That points to a faster decay at low speed in reverse than the 0.89 measured so far, but the cause was not established. The HUD showed one coin at the end of `h1` and `h3`; the pickup time is unknown, so every scenario uses zero coins (the limit differs by 0.05, 0.0005 per update on the throttle step). The tails of `h2` and `h3` ran off the road or into a wall and are cut by the event rules.
+
+**Regression.** No model or Rust code changed. `cargo test --workspace --locked` (12 dynamics tests and the rest) and 43 Python tests pass. The 52-stretch scenarios were not rescored because the model is unchanged.
+
+**Assumptions introduced.** Key lag of 1 update (fixed beforehand, not tuned), zero coins, road surface everywhere, the event cuts above, and the declared regime tag for both keys held in reverse (a rule on the input and speed sign, applied before looking at residuals).
+
 ## Capture a controlled driving run
 
 1. Apply the Suyu patch, rebuild `suyu-cmd`, and use a private socket directory. Retain the emulator's **full launch log**, including the `mk8lab NSO` records and session marker. The layout command uses those records to identify `main`, even when the SDK loads last. Record the title screen version separately if it differs from the loader display metadata. [Build and launch guide](suyu-bridge.md#build-and-apply-the-bridge)
