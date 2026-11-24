@@ -10,14 +10,6 @@
   "update_rate_hz": 60,
   "source": "docs/mk8dx-memory-discovery.md#time-base-one-update-is-a-fixed-160-s-step"
  },
- "law": {
-  "brake": "while s is held, v = v + 0.014 * (-4.0 - v), at any speed and through zero, with no pause at v = 0",
-  "coast": "no key: v = v * (1 - 0.02) while v > 0, v = v * (1 - 0.05) while v < 0",
-  "throttle_in_reverse": "a held while v < 0: v = v + 0.0795, not the forward law",
-  "both_keys": "a and s held, moving forward: the throttle law and the brake law add",
-  "off_road": "an off-road surface adds +0.028 to the brake term, which halves the reverse cap to -2.0",
-  "key_lag": "the first visible effect of a press or release comes 0 to 2 updates after the host event"
- },
  "parameters": {
   "brake_rate": 0.014,
   "brake_cap": 4.0,
@@ -26,6 +18,14 @@
   "throttle_in_reverse_step": 0.0795,
   "off_road_brake_extra": 0.028,
   "source": "The rounded values stated in `law`; the fitted values are under `measured` (brake rate 0.01396 and caps -3.997 to -4.003 over eight run-ups)."
+ },
+ "law": {
+  "brake": "while s is held, v = v + 0.014 * (-4.0 - v), at any speed and through zero, with no pause at v = 0",
+  "coast": "no key: v = v * (1 - 0.02) while v > 0, v = v * (1 - 0.05) while v < 0",
+  "throttle_in_reverse": "a held while v < 0: v = v + 0.0795, not the forward law",
+  "both_keys": "a and s held: the throttle and brake terms add, moving forward (throttle law) and in reverse (the constant reverse throttle step 0.0795)",
+  "off_road": "an off-road surface adds +0.028 to the brake term, which halves the reverse cap to -2.0",
+  "key_lag": "the first visible effect of a press or release comes about 20 to 25 ms after the host event; see models/mk8dx-4.0.0-input-path.v1.json"
  },
  "not_covered": [
   "Why the cap halves off-road, which surfaces do it, and where the Stadium road edge lies (it depends on z)",
@@ -37,6 +37,7 @@
  ],
  "evidence": [
   "captures/suyu-discovery-fw225-brake-v1/b1, b2, e1, e2",
+  "captures/suyu-discovery-fw225-heldout-v1/h1 (both keys in reverse)",
   "captures/suyu-discovery-fw225-steering-v1/a1 to a8",
   "captures/suyu-discovery-fw225-accel-v1/mario-a, baby-a",
   "tools/plans/brake-v1.json",
@@ -281,6 +282,18 @@
     "mean_residual_vs_sum_of_laws": -0.0005944297158927286,
     "sd": 0.00016273670979674522
    }
+  },
+  "both_keys_reverse": {
+   "capture": "h1",
+   "updates": 39,
+   "speed_range": [
+    -1.6954537630081177,
+    -0.31519144773483276
+   ],
+   "mean_residual_vs_sum_of_laws": -0.0006680581860053239,
+   "sd": 0.0002155946139146574,
+   "mean_residual_vs_brake_law_alone": 0.07883194181399468,
+   "key_delay_ms": 22.5
   },
   "brake_key_lag_updates": [
    {

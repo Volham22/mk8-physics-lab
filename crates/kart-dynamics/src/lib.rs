@@ -19,6 +19,7 @@ const LONGITUDINAL: &str = include_str!("../../../models/mk8dx-4.0.0-longitudina
 const STEERING: &str = include_str!("../../../models/mk8dx-4.0.0-steering.v1.json");
 const REVERSE_BRAKE: &str = include_str!("../../../models/mk8dx-4.0.0-reverse-brake.v1.json");
 const FRAMES: &str = include_str!("../../../models/mk8dx-4.0.0-frames.v1.json");
+const INPUT_PATH: &str = include_str!("../../../models/mk8dx-4.0.0-input-path.v1.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Racer {
@@ -145,6 +146,43 @@ struct FramesParams {
     lateral_decay: LateralDecay,
 }
 
+/// The delay between a logged key event and the game reacting to it, from
+/// `models/mk8dx-4.0.0-input-path.v1.json`. The kart laws take one [`Input`] per update; this says
+/// which key state to read for an update observed at a given host time.
+#[derive(Debug, Clone)]
+pub struct InputPath {
+    pub delay_seconds: f64,
+    pub game_version: String,
+    pub main_build_id: String,
+}
+
+impl InputPath {
+    pub fn checked_in() -> Result<Self, String> {
+        Self::from_json(INPUT_PATH)
+    }
+
+    pub fn from_json(doc: &str) -> Result<Self, String> {
+        let value: Value = serde_json::from_str(doc).map_err(|err| err.to_string())?;
+        let header: Header = parse(&value, "input path header")?;
+        if header.synthetic {
+            return Err(format!("{} is synthetic", header.id));
+        }
+        let delay_ms = value["parameters"]["delay_ms"]
+            .as_f64()
+            .ok_or("input path: delay_ms is missing")?;
+        Ok(Self {
+            delay_seconds: delay_ms / 1000.0,
+            game_version: header.game_version,
+            main_build_id: header.main_build_id,
+        })
+    }
+
+    /// Host time at which to read the key state for an update observed at `observed_seconds`.
+    pub fn key_time(&self, observed_seconds: f64) -> f64 {
+        observed_seconds - self.delay_seconds
+    }
+}
+
 /// Every parameter of the model for one racer and coin count.
 #[derive(Debug, Clone)]
 pub struct Params {
@@ -262,9 +300,11 @@ impl Params {
         match (input.throttle, input.brake) {
             (true, false) if v < 0.0 => self.brake.throttle_in_reverse_step,
             (true, false) => throttle,
-            // Measured only moving forward, where the two terms add. In reverse the brake law is
-            // used alone: an assumption, not a measurement.
+            // Both keys: the two terms add, forward (throttle law) and in reverse (the constant
+            // reverse throttle step). Reverse measured on held-out capture h1 (46 updates, mean
+            // residual -0.0008, rms 0.0017); see the held-out validation section of the report.
             (true, true) if v >= 0.0 => throttle + brake,
+            (true, true) => self.brake.throttle_in_reverse_step + brake,
             (_, true) => brake,
             (false, false) if v >= 0.0 => -self.longitudinal.drag * v,
             (false, false) => -self.brake.coast_drag_reverse * v,
@@ -432,6 +472,32 @@ mod tests {
         assert!((p.step(&s, Input::default()).speed - 4.9).abs() < 1e-12);
         s.speed = -4.0;
         assert!((p.step(&s, Input::default()).speed + 3.8).abs() < 1e-12);
+    }
+
+    #[test]
+    fn input_path_delay_is_loaded_and_agrees_with_the_other_model_files() {
+        let path = InputPath::checked_in().unwrap();
+        assert!((path.delay_seconds - 0.0225).abs() < 1e-12);
+        assert!((path.key_time(1.0) - 0.9775).abs() < 1e-12);
+        let p = params();
+        assert_eq!(path.game_version, p.game_version);
+        assert_eq!(path.main_build_id, p.main_build_id);
+        let synthetic = r#"{"id":"x","game_version":"4.0.0","main_build_id":"00","synthetic":true,"parameters":{"delay_ms":1.0}}"#;
+        assert!(InputPath::from_json(synthetic).is_err());
+    }
+
+    #[test]
+    fn both_keys_in_reverse_add_the_brake_law_and_the_reverse_throttle_step() {
+        let p = params();
+        let mut s = State::at_rest([0.0; 3], 0.0);
+        s.speed = -1.5;
+        let both = Input {
+            throttle: true,
+            brake: true,
+            steer: 0,
+        };
+        let expected = -1.5 + 0.014 * (-4.0 + 1.5) + 0.0795;
+        assert!((p.step(&s, both).speed - expected).abs() < 1e-12);
     }
 
     #[test]

@@ -252,6 +252,47 @@ def throttle_and_both(res):
     res["both_keys"] = both
 
 
+HELDOUT = CAPTURES / "suyu-discovery-fw225-heldout-v1"
+KEY_DELAY_S = 0.0225  # models/mk8dx-4.0.0-input-path.v1.json
+
+
+def both_keys_reverse(res):
+    """Both keys held while moving backwards, from held-out capture h1 (steady updates only).
+
+    The sum of the brake law and the reverse throttle step is compared with the observed step.
+    Updates within 4 of a key edge are left out so key timing does not enter the residual.
+    """
+    run, label = HELDOUT, "h1"
+    t, v, origin = speed_updates(run, label)
+    windows = {}
+    for key, a, b in sl.key_windows(run, label, origin):
+        windows.setdefault(key, []).append((a, b))
+
+    def held(key):
+        out = np.zeros(len(t) - 1, bool)
+        for a, b in windows.get(key, []):
+            out |= (t[1:] - KEY_DELAY_S >= a) & (t[1:] - KEY_DELAY_S < b)
+        return out
+
+    thr, brk = held("a"), held("s")
+    both = thr & brk
+    edge = np.zeros(len(both), bool)
+    for k in np.where((thr[1:] != thr[:-1]) | (brk[1:] != brk[:-1]))[0]:
+        edge[max(0, k - 3) : k + 5] = True
+    vp, dv = v[:-1], np.diff(v)
+    sel = both & ~edge & (vp < -0.1) & (v[1:] < 0)
+    pred = -0.014 * (4.0 + vp) + 0.0795
+    res["both_keys_reverse"] = {
+        "capture": "h1",
+        "updates": int(sel.sum()),
+        "speed_range": [float(vp[sel].min()), float(vp[sel].max())],
+        "mean_residual_vs_sum_of_laws": float(np.mean(dv[sel] - pred[sel])),
+        "sd": float(np.std(dv[sel] - pred[sel])),
+        "mean_residual_vs_brake_law_alone": float(np.mean(dv[sel] + 0.014 * (4.0 + vp[sel]))),
+        "key_delay_ms": KEY_DELAY_S * 1000,
+    }
+
+
 def key_lag(res):
     """Updates between a brake press or release and its first visible effect."""
     rows = []
@@ -459,9 +500,9 @@ METADATA = {
         "brake": "while s is held, v = v + 0.014 * (-4.0 - v), at any speed and through zero, with no pause at v = 0",
         "coast": "no key: v = v * (1 - 0.02) while v > 0, v = v * (1 - 0.05) while v < 0",
         "throttle_in_reverse": "a held while v < 0: v = v + 0.0795, not the forward law",
-        "both_keys": "a and s held, moving forward: the throttle law and the brake law add",
+        "both_keys": "a and s held: the throttle and brake terms add, moving forward (throttle law) and in reverse (the constant reverse throttle step 0.0795)",
         "off_road": "an off-road surface adds +0.028 to the brake term, which halves the reverse cap to -2.0",
-        "key_lag": "the first visible effect of a press or release comes 0 to 2 updates after the host event",
+        "key_lag": "the first visible effect of a press or release comes about 20 to 25 ms after the host event; see models/mk8dx-4.0.0-input-path.v1.json",
     },
     "not_covered": [
         "Why the cap halves off-road, which surfaces do it, and where the Stadium road edge lies (it depends on z)",
@@ -473,6 +514,7 @@ METADATA = {
     ],
     "evidence": [
         "captures/suyu-discovery-fw225-brake-v1/b1, b2, e1, e2",
+        "captures/suyu-discovery-fw225-heldout-v1/h1 (both keys in reverse)",
         "captures/suyu-discovery-fw225-steering-v1/a1 to a8",
         "captures/suyu-discovery-fw225-accel-v1/mario-a, baby-a",
         "tools/plans/brake-v1.json",
@@ -491,6 +533,7 @@ def main():
     brake_law(res)
     coast_law(res)
     throttle_and_both(res)
+    both_keys_reverse(res)
     key_lag(res)
     turn_drag(res)
     off_road_run(res)

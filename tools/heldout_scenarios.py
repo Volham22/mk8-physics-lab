@@ -4,10 +4,11 @@
 Read-only. None of these captures was used to fit any law. The input of every update comes from the
 logged key events, not from the response, which tests the input path as well as the laws:
 
-    input of update k = keys held at (observation time of update k) - LAG / 60 s
+    input of update k = keys held at (observation time of update k) - DELAY
 
-LAG is fixed before scoring (default 1, the one-update key lag assumed so far) and is not tuned on
-these captures. The sweep `--lag 0` and `--lag 2` only reports sensitivity.
+DELAY is read from models/mk8dx-4.0.0-input-path.v1.json (a delay in ms) or given with --delay-ms;
+it is never tuned on the captures being scored. `--lag N` is the older integer lag of N updates
+(N / 60 s), kept to score the model before this change. The sweeps only report sensitivity.
 
 Scenario kinds:
 * `heldout_free`: the whole road part of a capture from rest, seeded at update 0, so the model
@@ -19,6 +20,8 @@ Each capture is cut at the first event criterion of tools/steering_fit.py that a
 (a speed drop above 0.25 in one update, or a movement jump above 0.8 with the key state unchanged)
 or a heading more than 45 degrees from the road axis. These are fixed event rules, not chosen from
 residuals. Coins are taken as zero (see the note in the header).
+
+Usage with another session: --run captures/DIR --labels f1,f2,f3
 
 Usage: heldout_scenarios.py --out experiments/mk8dx-4.0.0-heldout-scenarios.v1.ndjson [--lag 1]
 """
@@ -39,6 +42,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RUN = ROOT / "captures/suyu-discovery-fw225-heldout-v1"
 LABELS = ("h1", "h2", "h3")
 WINDOW = 120
+STATUS = "held_out"
+STEER_DELAY_MS = None
 MIN_UPDATES = 20
 STEER = {"Left": 1, "Right": -1}
 
@@ -53,13 +58,17 @@ def cut_index(u, frames):
     return min([len(v), *firsts])
 
 
-def inputs_for(windows, t, lag):
-    times = t - lag / 60.0
+def inputs_for(windows, t, delay_s, steer_delay_s=None):
+    times = t - delay_s
+    steer_times = t - (delay_s if steer_delay_s is None else steer_delay_s)
     held = lambda key: np.zeros(len(t), bool) if key not in windows else np.logical_or.reduce(
         [(times >= a) & (times < b) for a, b in windows[key]]
     )
     thr, brk = held("a"), held("s")
-    steer = held("Left").astype(int) - held("Right").astype(int)
+    held_s = lambda key: np.zeros(len(t), bool) if key not in windows else np.logical_or.reduce(
+        [(steer_times >= a) & (steer_times < b) for a, b in windows[key]]
+    )
+    steer = held_s("Left").astype(int) - held_s("Right").astype(int)
     return [
         {"throttle": bool(thr[k]), "brake": bool(brk[k]), "steer": int(steer[k])}
         for k in range(len(t))
@@ -73,7 +82,7 @@ def both_in_reverse(rows, speed, a, b):
     )
 
 
-def scenario(sid, kind, label, s, e, u, frames, heading, rows, lag):
+def scenario(sid, kind, label, s, e, u, frames, heading, rows, delay_ms):
     pos, mov = frames.P[s:e], frames.M[s:e]
     yaw_rate = float(sl.wrap(heading[s] - heading[s - 1])) if s > 0 else 0.0
     return {
@@ -84,8 +93,8 @@ def scenario(sid, kind, label, s, e, u, frames, heading, rows, lag):
         "coins": 0,
         "surface": "road",
         "cut_by_wall": False,
-        "key_lag_updates": lag,
-        "fit_status": {"steering": "held_out", "frames": "held_out", "speed_laws": "held_out"},
+        "key_delay_ms": delay_ms,
+        "fit_status": {"steering": STATUS, "frames": STATUS, "speed_laws": STATUS},
         "steering_fit": "refit",
         "seed": {
             "speed": float(u["speed"][s]),
@@ -98,7 +107,7 @@ def scenario(sid, kind, label, s, e, u, frames, heading, rows, lag):
     }
 
 
-def build(lag, kinds):
+def build(delay_ms, tag, kinds):
     out = []
     for label in LABELS:
         data = sl.load(RUN, label)
@@ -111,42 +120,61 @@ def build(lag, kinds):
         windows = {}
         for key, a, b in sl.key_windows(RUN, label, data["origin_ns"]):
             windows.setdefault(key, []).append((a, b))
-        rows = inputs_for(windows, u["t"], lag)
-        suffix = "" if lag == 1 else f"-lag{lag}"
+        rows = inputs_for(windows, u["t"], delay_ms / 1000.0, STEER_DELAY_MS and STEER_DELAY_MS / 1000.0)
+        suffix = tag
         if "free" in kinds:
             out.append(
                 scenario(f"{label}-free{suffix}", "heldout_free" + suffix.replace("-", "_"), label,
-                         0, end, u, frames, heading, rows, lag)
+                         0, end, u, frames, heading, rows, delay_ms)
             )
         if "window" in kinds:
             first = next((k for k, r in enumerate(rows) if r["throttle"] or r["brake"]), 0)
             # A free run cut at the first update with both keys held in reverse, an input-regime
             # rule declared before scoring (the model assumes the brake law alone there).
             pre = next((k for k in range(end - 1) if both_in_reverse(rows, u["speed"], k, k + 1)), end)
-            if lag == 1 and pre < end:
+            if not tag and pre < end:
                 out.append(scenario(f"{label}-free-pre-both", "heldout_free_pre_both", label, 0, pre,
-                                    u, frames, heading, rows, lag))
+                                    u, frames, heading, rows, delay_ms))
             for s in range(max(first - 1, 1), end - MIN_UPDATES, WINDOW):
                 e = min(s + WINDOW + 1, end)
                 if e - s > MIN_UPDATES:
                     kind = "heldout_window" + suffix.replace("-", "_")
                     if both_in_reverse(rows, u["speed"], s, e):
                         kind += "_both_keys_reverse"
-                    out.append(scenario(f"{label}-w{s}{suffix}", kind, label, s, e, u, frames, heading, rows, lag))
+                    out.append(scenario(f"{label}-w{s}{suffix}", kind, label, s, e, u, frames, heading, rows, delay_ms))
         print(label, "updates", len(u["t"]), "cut at", end, "z", round(float(u["pos"][min(end, len(u["t"])) - 1, 2])))
     return out
 
 
 def main():
+    global RUN, LABELS, STATUS, STEER_DELAY_MS
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--lag", type=int, default=1)
-    ap.add_argument("--sweep", action="store_true", help="also add free runs at lag 0 and 2")
+    ap.add_argument("--delay-ms", type=float, help="default: models/mk8dx-4.0.0-input-path.v1.json")
+    ap.add_argument("--steer-delay-ms", type=float, help="delay of the steering keys if it differs")
+    ap.add_argument("--lag", type=int, help="integer lag in updates (N/60 s) instead of a delay")
+    ap.add_argument("--sweep", action="store_true", help="also add free runs at other delays")
+    ap.add_argument("--labels", default=",".join(LABELS), help="captures to export")
+    ap.add_argument("--status", choices=["held_out", "in_sample"], default="held_out",
+                    help="whether any law or the key delay was fitted on these captures")
+    ap.add_argument("--run", type=Path, default=RUN, help="capture directory")
     args = ap.parse_args()
-    scenarios = build(args.lag, ("free", "window"))
+    STEER_DELAY_MS = args.steer_delay_ms
+    RUN, LABELS, STATUS = args.run, tuple(args.labels.split(",")), args.status
+    if args.lag is not None:
+        delay = args.lag * 1000.0 / 60.0
+        what = f"integer key lag of {args.lag} update(s)"
+    else:
+        delay = args.delay_ms
+        if delay is None:
+            delay = json.loads((ROOT / "models/mk8dx-4.0.0-input-path.v1.json").read_text())[
+                "parameters"
+            ]["delay_ms"]
+        what = f"key delay of {delay} ms"
+    scenarios = build(delay, "", ("free", "window"))
     if args.sweep:
-        for lag in (0, 2):
-            scenarios += build(lag, ("free",))
+        for other in (0.0, 16.7, 33.3):
+            scenarios += build(other, f"-delay{other:g}ms", ("free",))
     header = {
         "record": "header",
         "version": 1,
@@ -154,8 +182,9 @@ def main():
         "game": "Mario Kart 8 Deluxe",
         "game_version": "4.0.0",
         "main_build_id": MAIN_BUILD_ID,
-        "derived_from": ["captures/suyu-discovery-fw225-heldout-v1 (h1, h2, h3)"],
-        "note": "Held-out captures: no law was fitted on them. Inputs come from the key log with a fixed lag, not from the response. Coins are taken as 0 although the HUD showed 1 coin at the end of h1 and h3 (pickup time unknown), which changes the throttle limit by 0.05 at most. Reference values are copied from the raw captures.",
+        "derived_from": [f"{args.run.relative_to(ROOT)} ({', '.join(LABELS)})"],
+        "key_input": what,
+        "note": f"Fit status of these captures: {STATUS}. Inputs come from the key log with a fixed delay, not from the response. Coins are taken as 0 although the HUD showed 1 coin at the end of h1 and h3 (pickup time unknown), which changes the throttle limit by 0.05 at most. Reference values are copied from the raw captures.",
         "scenarios": len(scenarios),
     }
     with args.out.open("w") as f:

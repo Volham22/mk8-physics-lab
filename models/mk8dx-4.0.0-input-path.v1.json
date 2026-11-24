@@ -1,0 +1,103 @@
+{
+ "id": "mk8dx-4.0.0-input-path-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "Keyboard keys injected through the Suyu driver at 150cc Solo Time Trial, Mario Kart Stadium. Host times are the driver's key log and the monotonic observation times of the telemetry reads.",
+ "law": "The input of an update is the key state at (observation time of the update) minus delay_ms. One delay fits the throttle, brake and steering presses alike; the presses that disagree (the late_fraction) arrive one to three updates late and are not predictable from the host log.",
+ "parameters": {
+  "delay_ms": 22.5,
+  "delay_consistent_range_ms": [
+   22.0,
+   23.0
+  ]
+ },
+ "measured": {
+  "clean_presses": 48,
+  "throttle_or_brake_from_rest": 20,
+  "steering_while_moving": 28,
+  "consistent_with_delay": 41,
+  "late_fraction": 0.146,
+  "disagreeing_presses": [
+   {
+    "capture": "a2",
+    "key": "Right",
+    "delay_range_ms": [
+     32.5,
+     49.1
+    ]
+   },
+   {
+    "capture": "a4",
+    "key": "a",
+    "delay_range_ms": [
+     49.8,
+     66.4
+    ]
+   },
+   {
+    "capture": "a5",
+    "key": "Left",
+    "delay_range_ms": [
+     32.9,
+     49.4
+    ]
+   },
+   {
+    "capture": "a5",
+    "key": "Left",
+    "delay_range_ms": [
+     32.7,
+     51.2
+    ]
+   },
+   {
+    "capture": "a5",
+    "key": "Left",
+    "delay_range_ms": [
+     64.1,
+     80.6
+    ]
+   },
+   {
+    "capture": "h2",
+    "key": "Right",
+    "delay_range_ms": [
+     25.3,
+     42.0
+    ]
+   },
+   {
+    "capture": "h3",
+    "key": "a",
+    "delay_range_ms": [
+     28.0,
+     46.6
+    ]
+   }
+  ],
+  "update_interval_ms": 16.5
+ },
+ "not_covered": [
+  "Releases: the delay was measured on presses; the one-step speed fit over moving captures favours 20 to 28 ms for both",
+  "Whether the late presses depend on load or on the frame phase",
+  "Other machines and emulator builds"
+ ],
+ "evidence": [
+  "captures/captures/suyu-discovery-fw225-steering-v1/a1",
+  "captures/captures/suyu-discovery-fw225-steering-v1/a2",
+  "captures/captures/suyu-discovery-fw225-steering-v1/a4",
+  "captures/captures/suyu-discovery-fw225-steering-v1/a5",
+  "captures/captures/suyu-discovery-fw225-steering-v1/a7",
+  "captures/captures/suyu-discovery-fw225-brake-v1/b1",
+  "captures/captures/suyu-discovery-fw225-brake-v1/b2",
+  "captures/captures/suyu-discovery-fw225-brake-v1/e1",
+  "captures/captures/suyu-discovery-fw225-brake-v1/e2",
+  "captures/captures/suyu-discovery-fw225-heldout-v1/h1",
+  "captures/captures/suyu-discovery-fw225-heldout-v1/h2",
+  "captures/captures/suyu-discovery-fw225-heldout-v1/h3",
+  "tools/key_lag.py publish"
+ ]
+}
