@@ -133,11 +133,14 @@ def build_taps(delay_ms):
             ph = json.loads(line)
             if "tap" in ph.get("phase", ""):
                 planned.append(((ph["begin_ns"] - data["origin_ns"]) / 1e9, ph["intended_s"]))
+        end = cut_index(u, frames)  # the same wall and off-axis rule as for the free runs
         for tap in tt.taps(RUN, label):
             if not any(b - 0.1 <= tap["press_s"] <= b + 0.3 for b, _ in planned):
                 continue  # a closed-loop alignment press, not a planned tap
             s = int(np.searchsorted(u["t"], tap["t"][0]))
             e = s + len(tap["t"])
+            if e > end:
+                continue  # the window reaches a wall contact
             out.append(
                 scenario(f"{label}-{tap['key']}-{tap['hold_ms']:.0f}ms-t{tap['press_s']:.1f}", tap_class(tap), label, s, e, u, frames, heading, rows, delay_ms)
             )
