@@ -1,0 +1,38 @@
+{
+ "id": "mk8dx-4.0.0-air-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "Excitebike Arena Time Trial, 150cc, Mario, standard kart, zero coins, lane x = -462, clean flights only (see tools/air_flight_fit.py).",
+ "law": "While the kart is off the road the horizontal movement keeps its direction from path_freeze_delay_updates after take-off (steering turns the chassis only; before that the ground frame law still rotates the path) and its length follows the ground throttle and coast laws until apex_delay_updates after the apex of the flight (the apex is the vertical movement at take-off divided by gravity per update); from then on it is multiplied by drag_per_update every update and the throttle and coast laws do not act. Hypothesis: the physical cause (the remainder velocity damping of the game) is not established.",
+ "parameters": {
+  "apex_delay_updates": 4,
+  "drag_per_update": 0.9975,
+  "path_freeze_delay_updates": 6,
+  "landing_uphill_min_grade_deg": 10.0,
+  "landing_uphill_speed_gain": 1.0
+ },
+ "measured": {
+  "flights": 15,
+  "rms_horizontal_movement_ground_law_only": 0.377345523940519,
+  "rms_horizontal_movement_in_sample": 0.1846453946476917,
+  "rms_horizontal_movement_leave_one_capture_out": 0.20226693852744845,
+  "uphill_landings": 12,
+  "uphill_landing_ratio_median": 1.0710680166740363,
+  "uphill_landing_ratio_range": [
+   1.0325405722127787,
+   1.1435666030308993
+  ]
+ },
+ "fit_captures": [
+  "captures/suyu-discovery-fw225-air-v1:e2",
+  "captures/suyu-discovery-fw225-air-v1:e3",
+  "captures/suyu-discovery-fw225-air-v1:r1",
+  "captures/suyu-discovery-fw225-air-v1:t1",
+  "captures/suyu-discovery-fw225-air-v2:n1",
+  "captures/suyu-discovery-fw225-air-v2:n3",
+  "captures/suyu-discovery-fw225-crest-restore-v1:s3"
+ ]
+}

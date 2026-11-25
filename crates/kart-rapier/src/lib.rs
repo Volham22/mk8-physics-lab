@@ -276,6 +276,13 @@ pub struct RapierKart {
     air_velocity: Option<Vector>,
     /// The body's height at the start of the previous update, to get its last vertical movement.
     previous_y: Option<Real>,
+    /// The air law and the gravity it is tied to, loaded once.
+    air_law: kart_dynamics::AirLaw,
+    gravity_per_update: f64,
+    /// Updates since take-off (0 at the first airborne update) and the vertical movement of the
+    /// last ground update, per update.
+    air_updates: u32,
+    takeoff_rise: f64,
 }
 
 impl RapierKart {
@@ -346,7 +353,18 @@ impl RapierKart {
             gravity: None,
             air_velocity: None,
             previous_y: None,
+            air_law: kart_dynamics::AirLaw::checked_in().expect("checked-in air law"),
+            gravity_per_update: kart_dynamics::Gravity::checked_in()
+                .expect("checked-in gravity model")
+                .per_update,
+            air_updates: 0,
+            takeoff_rise: 0.0,
         }
+    }
+
+    /// Replaces the air law (the checked-in one by default); used to compare variants.
+    pub fn set_air_law(&mut self, law: kart_dynamics::AirLaw) {
+        self.air_law = law;
     }
 
     pub fn params(&self) -> &Params {
@@ -415,7 +433,14 @@ impl RapierKart {
     /// no measured air law), but the body's velocity is ballistic, and the kart lands when the
     /// road is met.
     pub fn step(&mut self, mut input: Input) {
-        input.airborne = self.air_velocity.is_some();
+        if self.air_velocity.is_some() {
+            input.airborne = self.air_updates >= self.air_law.path_freeze_delay_updates;
+            input.air_drag = self
+                .air_law
+                .drag_active(self.air_updates, self.takeoff_rise, self.gravity_per_update)
+                .then_some(self.air_law.drag_per_update);
+            self.air_updates += 1;
+        }
         self.state = self.params.step(&self.state, input);
         let per_second = 1.0 / STEP_SECONDS as Real;
         let dt = STEP_SECONDS as Real;
@@ -442,6 +467,9 @@ impl RapierKart {
             let landed = Self::surface(&self.world, t.x, t.z, t.y, Some(self.body))
                 .is_some_and(|(h, n)| t.y <= h + KART_HALF_EXTENTS[1] / n.y.max(1e-3));
             self.air_velocity = if landed { None } else { Some(velocity) };
+            if landed {
+                self.apply_landing_gain(t.x, t.z, t.y);
+            }
             return;
         }
         let mx = (self.state.movement[0] * per_second as f64) as Real;
@@ -470,6 +498,8 @@ impl RapierKart {
                 if road_ahead.is_none_or(|h| ballistic_y - h > TAKEOFF_GAP) {
                     let leaving = Vector::new(vx, last_rise * per_second + g.y * dt, vz);
                     self.air_velocity = Some(leaving);
+                    self.air_updates = 0;
+                    self.takeoff_rise = f64::from(last_rise);
                     self.world.bodies[self.body].set_linvel(leaving, true);
                     self.world.step();
                     return;
@@ -480,6 +510,23 @@ impl RapierKart {
         }
         self.world.bodies[self.body].set_linvel(Vector::new(vx, vy, vz), true);
         self.world.step();
+    }
+
+    /// Landing on an up-slope keeps the 3D speed (about 7% more than the horizontal speed the
+    /// flight ended with): see `AirLaw::landing_uphill_speed_gain`.
+    fn apply_landing_gain(&mut self, x: Real, z: Real, y: Real) {
+        let Some((_, n)) = Self::surface(&self.world, x, z, y, Some(self.body)) else {
+            return;
+        };
+        let (mx, mz) = (self.state.movement[0], self.state.movement[2]);
+        let uphill = f64::from(n.x) * mx + f64::from(n.z) * mz < 0.0;
+        let grade = f64::from(n.y.clamp(-1.0, 1.0)).acos().to_degrees();
+        if uphill && grade >= self.air_law.landing_uphill_min_grade_deg {
+            let gain = self.air_law.landing_uphill_speed_gain;
+            self.state.speed *= gain;
+            self.state.movement[0] *= gain;
+            self.state.movement[2] *= gain;
+        }
     }
 
     /// The unit normal of the road under the kart.

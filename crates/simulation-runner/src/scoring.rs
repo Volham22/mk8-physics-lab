@@ -6,7 +6,7 @@
 //! against the same reference: the dynamics alone, the dynamics inside the Rapier world, and a
 //! persistence baseline that keeps the seed's speed and yaw rate (what a model without laws does).
 
-use kart_dynamics::{Input, Params, Racer, State, SteeringFit, Surface};
+use kart_dynamics::{AirLaw, Input, Params, Racer, State, SteeringFit, Surface};
 use kart_rapier::RapierKart;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -45,6 +45,9 @@ pub struct InputRow {
     /// The kart is airborne at this update (path direction held).
     #[serde(default)]
     pub airborne: bool,
+    /// The kart is past the apex of its flight (the drag regime of the air law).
+    #[serde(default)]
+    pub air_drag: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -158,6 +161,11 @@ fn input_of(row: &InputRow) -> Input {
         },
         item: row.item,
         airborne: row.airborne,
+        air_drag: row.air_drag.then(|| {
+            AirLaw::checked_in()
+                .expect("checked-in air law")
+                .drag_per_update
+        }),
     }
 }
 

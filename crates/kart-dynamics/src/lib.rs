@@ -22,6 +22,7 @@ const FRAMES: &str = include_str!("../../../models/mk8dx-4.0.0-frames.v1.json");
 const SURFACE: &str = include_str!("../../../models/mk8dx-4.0.0-surface.v1.json");
 const BOOST: &str = include_str!("../../../models/mk8dx-4.0.0-boost.v1.json");
 const GRAVITY: &str = include_str!("../../../models/mk8dx-4.0.0-gravity.v1.json");
+const AIR: &str = include_str!("../../../models/mk8dx-4.0.0-air.v1.json");
 const INPUT_PATH: &str = include_str!("../../../models/mk8dx-4.0.0-input-path.v1.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +50,7 @@ pub enum Surface {
 }
 
 /// What the player holds during one update, and what is under the kart, as the game sees it.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Input {
     pub throttle: bool,
     pub brake: bool,
@@ -58,10 +59,14 @@ pub struct Input {
     pub surface: Surface,
     /// The Mushroom is used at this update (the key press as it reaches the game).
     pub item: bool,
-    /// The kart is off the ground at this update. Hypothesis from five flights (`n2`, `s1` to
-    /// `s3`): steering still turns the chassis, but the direction of travel is not rotated toward
-    /// it until the kart lands. Supplied by the world, like `surface`.
+    /// The kart is off the ground and past `AirLaw::path_freeze_delay_updates`. Hypothesis from five
+    /// flights (`n2`, `s1` to `s3`): steering still turns the chassis, but the direction of travel
+    /// is not rotated toward it until the kart lands. Supplied by the world, like `surface`.
     pub airborne: bool,
+    /// While airborne and past the apex of the flight: the factor the speed is multiplied by in
+    /// place of the throttle and coast laws (`AirLaw::drag_per_update`). Supplied by the world
+    /// when `AirLaw::drag_active` says so.
+    pub air_drag: Option<f64>,
 }
 
 /// Kart state after an update. World frame: heading is `atan2(forward_x, forward_z)` in degrees,
@@ -229,6 +234,70 @@ impl InputPath {
     /// Host time at which to read the key state for an update observed at `observed_seconds`.
     pub fn key_time(&self, observed_seconds: f64) -> f64 {
         observed_seconds - self.delay_seconds
+    }
+}
+
+/// The horizontal law in flight, from `models/mk8dx-4.0.0-air.v1.json`: the ground throttle and
+/// coast laws hold until `apex_delay_updates` after the apex of the flight, then the speed is
+/// multiplied by `drag_per_update` every update.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AirLaw {
+    /// Updates after take-off during which the path still rotates toward the heading.
+    pub path_freeze_delay_updates: u32,
+    pub apex_delay_updates: f64,
+    pub drag_per_update: f64,
+    /// Landing on an up-slope of at least this grade (degrees) multiplies the speed by
+    /// `landing_uphill_speed_gain` (the 3D speed is kept on a ramp face).
+    pub landing_uphill_min_grade_deg: f64,
+    pub landing_uphill_speed_gain: f64,
+    pub game_version: String,
+    pub main_build_id: String,
+}
+
+impl AirLaw {
+    pub fn checked_in() -> Result<Self, String> {
+        Self::from_json(AIR)
+    }
+
+    pub fn from_json(doc: &str) -> Result<Self, String> {
+        let value: Value = serde_json::from_str(doc).map_err(|err| err.to_string())?;
+        let header: Header = parse(&value, "air header")?;
+        if header.synthetic {
+            return Err(format!("{} is synthetic", header.id));
+        }
+        let get = |name: &str| {
+            value["parameters"][name]
+                .as_f64()
+                .ok_or(format!("air: {name} is missing"))
+        };
+        let drag = get("drag_per_update")?;
+        if !(0.0..=1.0).contains(&drag) {
+            return Err("air: drag_per_update must be between 0 and 1".into());
+        }
+        Ok(Self {
+            path_freeze_delay_updates: get("path_freeze_delay_updates")? as u32,
+            apex_delay_updates: get("apex_delay_updates")?,
+            drag_per_update: drag,
+            landing_uphill_min_grade_deg: get("landing_uphill_min_grade_deg")?,
+            landing_uphill_speed_gain: get("landing_uphill_speed_gain")?,
+            game_version: header.game_version,
+            main_build_id: header.main_build_id,
+        })
+    }
+
+    /// Whether the drag regime has started. `updates_in_air` counts from 0 at the first airborne
+    /// update; `vertical_at_takeoff` is the vertical movement of the last ground update (native
+    /// units per update, up is positive) and `gravity_per_update` the (negative) gravity. The apex
+    /// is `vertical_at_takeoff / |gravity|` updates after take-off, or the take-off itself when
+    /// the kart leaves the road already falling.
+    pub fn drag_active(
+        &self,
+        updates_in_air: u32,
+        vertical_at_takeoff: f64,
+        gravity_per_update: f64,
+    ) -> bool {
+        let apex = vertical_at_takeoff.max(0.0) / gravity_per_update.abs();
+        f64::from(updates_in_air) >= apex + self.apex_delay_updates
     }
 }
 
@@ -471,8 +540,19 @@ impl Params {
         } else {
             state.turn_loss * (1.0 - turn.c_off)
         };
-        let v_prev = state.speed;
+        // In the air the speed laws act on the horizontal movement (the speed along a ramp is
+        // larger than its horizontal part, and the throttle step was measured on the latter).
+        let flat = state.movement[0].hypot(state.movement[2]);
+        let in_air = input.airborne || input.air_drag.is_some();
+        let v_prev = if in_air && flat > 1e-9 {
+            flat.copysign(state.speed)
+        } else {
+            state.speed
+        };
         let mut speed = v_prev + self.drive(v_prev, input) - turn.c * v_prev * turn_loss;
+        if let Some(keep) = input.air_drag {
+            speed = v_prev * keep;
+        }
 
         // Mushroom: a use starts a boost after a delay; a second use while boosting restarts the
         // timer. The boost adds a constant step to the throttle law up to a cap, and when it ends
@@ -530,9 +610,8 @@ impl Params {
         let fwd = [h.sin(), 0.0, h.cos()];
         let along = state.movement[0] * fwd[0] + state.movement[2] * fwd[2];
         let keep = 1.0 - self.lateral_gain;
-        let flat = state.movement[0].hypot(state.movement[2]);
         let movement = if input.airborne && flat > 1e-9 {
-            // In the air the path keeps its direction; the speed law still sets its length.
+            // In the air the path keeps its direction; the speed law sets its length.
             let k = speed.abs() / flat;
             [state.movement[0] * k, 0.0, state.movement[2] * k]
         } else {
@@ -597,6 +676,7 @@ mod tests {
         surface: Surface::Road,
         item: false,
         airborne: false,
+        air_drag: None,
     };
 
     #[test]
@@ -879,6 +959,49 @@ mod tests {
             "the ground law rotates the path"
         );
         assert!((air.movement[2].abs() - air.speed.abs()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn air_law_switches_to_drag_after_the_apex_plus_delay() {
+        let law = AirLaw::checked_in().unwrap();
+        let g = Gravity::checked_in().unwrap().per_update;
+        // Rising at 2.88 per update: apex 20 updates after take-off.
+        let switch = (2.88 / g.abs() + law.apex_delay_updates).ceil() as u32;
+        assert!(!law.drag_active(switch - 1, 2.88, g));
+        assert!(law.drag_active(switch, 2.88, g));
+        // Leaving the road already falling: the delay alone counts.
+        assert!(law.drag_active(law.apex_delay_updates as u32, -1.0, g));
+        assert!(
+            AirLaw::from_json(&AIR.replace("\"synthetic\": false", "\"synthetic\": true")).is_err()
+        );
+    }
+
+    #[test]
+    fn air_drag_replaces_the_throttle_law_and_keeps_the_path() {
+        let p = params();
+        let mut s = State::at_rest([0.0; 3], 180.0);
+        s.speed = 6.0;
+        s.movement = [0.0, 0.0, -5.0]; // horizontal part of a movement along a ramp
+        let law = AirLaw::checked_in().unwrap();
+        let air = Input {
+            throttle: true,
+            airborne: true,
+            air_drag: Some(law.drag_per_update),
+            ..Input::default()
+        };
+        let next = p.step(&s, air);
+        // The speed laws act on the horizontal movement in the air (5.0, not the ramp speed 6.0).
+        assert!((next.speed - 5.0 * law.drag_per_update).abs() < 1e-12);
+        assert!((next.movement[2] + 5.0 * law.drag_per_update).abs() < 1e-12);
+        // Without the drag flag the throttle law acts.
+        let up = p.step(
+            &s,
+            Input {
+                air_drag: None,
+                ..air
+            },
+        );
+        assert!(up.speed > 5.0);
     }
 
     #[test]

@@ -1,3 +1,4 @@
+mod lane;
 mod scoring;
 
 use std::{env, fs, process::ExitCode};
@@ -33,7 +34,26 @@ fn score() -> Result<(), String> {
     Ok(())
 }
 
+/// `simulation-runner lane-replay CASES.ndjson`
+fn lane_replay() -> Result<(), String> {
+    let path = env::args()
+        .nth(2)
+        .ok_or("usage: simulation-runner lane-replay CASES.ndjson")?;
+    let text = fs::read_to_string(path).map_err(|err| err.to_string())?;
+    print!("{}", lane::report(&lane::read_cases(&text)?)?);
+    Ok(())
+}
+
 fn main() -> ExitCode {
+    if env::args().nth(1).as_deref() == Some("lane-replay") {
+        return match lane_replay() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("{err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if env::args().nth(1).as_deref() == Some("score") {
         return match score() {
             Ok(()) => ExitCode::SUCCESS,
