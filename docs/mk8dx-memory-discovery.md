@@ -774,3 +774,26 @@ Reproduce with `python3 tools/pedal_release.py captures/suyu-discovery-fw225-pai
 **Next evaluation.** Freeze (this commit), then record a new Excitebike session with different throttle plans (and coasting or braking in the air), and score the frozen law on take-off to apex height and the flight's height trajectory, with the take-off movement taken from the last observed ground update.
 
 Reproduce: `python3 tools/gravity_fit.py --out models/mk8dx-4.0.0-gravity.v1.json captures/suyu-discovery-fw225-air-v1:t1 captures/suyu-discovery-fw225-air-v1:r1`.
+
+### Fresh-session score of the frozen gravity (captures `e1` to `e3`)
+
+**Setup.** The model above was committed (`8532b42`) before these captures existed. The same launch, then three new plans (`tools/plans/flight-v1.json`, run with `tools/run_flight_plan.sh`): `e1` 5 s of throttle then coast, `e2` 6 s of throttle with two 0.3 s brake taps (in the air at times), `e3` throttle with a 1 s coast and a 0.3 s Left tap. Each ran with the per-update capture and the guest-time stream. The plans differ from `t1` and `r1` in take-off speed and in coast, brake and steering during the flights. They are **fresh for the gravity law**; the model was not changed from them.
+
+**Method.** `tools/flight_eval.py` finds flights with looser rules than the fit (band -0.30 to -0.03, tolerance 0.03, against -0.25 to -0.05 and 0.02), predicts each flight's height from its first update (`y[n] = y0 + n*M0 + g*n*(n+1)/2`) and compares with the observed height. A flight is by construction a run of near-constant acceleration, so this scores the constant and its height path, not take-off or landing.
+
+**Result.** 29 flights found; 3 of them (`e3` 737, 750 and 768) are not free flight (constant dMy -0.0399 while climbing a steep ramp at speeds up to 8.9 with zero-filled reads between them) and are excluded after the fact; both summaries are given.
+
+| | flights | observed per-flight dMy (mean, sd) | height error rms | max | end of flight, mean / rms |
+| --- | ---: | --- | ---: | ---: | --- |
+| frozen gravity, all found | 29 | -0.1365, 0.0348 | 3.04 | 18.97 | +0.58 / 3.92 |
+| frozen gravity, excluding the 3 | 26 | -0.1476, 0.0124 | 3.10 | 18.97 | +0.95 / 4.04 |
+| zero gravity (the old model), excluding the 3 | 26 | | 43.98 | 208.57 | +36.30 / 61.51 |
+| Rapier default 9.81, excluding the 3 | 26 | | 43.16 | 204.52 | +35.63 / 60.37 |
+
+Height is in native units (the kart's 1.4669 degree tilt aside, apex heights above the take-off reach 20 units here and 125 above the grid in `r1`). On the 26 flights the frozen constant is 2.4% weaker than the fresh mean (-0.1441 against -0.1476) and the spread between flights is larger than in the fitting data (0.0124 against 0.0073). The largest miss is `e2` 525 (mean -0.1596 over 38 updates, end of flight +18.97); the structure seen in the fit (a drift of +0.0008 per update and one step of about -0.013 in some flights) is still there and is not modelled. Braking in the air (`e2`) and a steering tap (`e3`) did not make flights depart from the constant visibly: the largest misses are not in those windows, but the per-flight sample is small and the windows were not separated.
+
+**Remaining discrepancies.** The take-off and landing rule is not scored. The drift within flights and the 5% spread between flights are unexplained. Horizontal laws in the air were not scored here (the kart model is not driven from these captures). The 3 excluded segments are a ground phenomenon on a steep ramp that the model does not describe.
+
+**Decision.** No refit: the constant is within about 2.4% on fresh flights and a height error of about 4 units at the end of 20- to 50-update flights. Refitting on all four captures would only move it by a few percent and would make `e1` to `e3` training data, so it waits for a reason (a visible mismatch in the viewer) and another fresh session.
+
+Reproduce: `python3 tools/flight_eval.py --exclude e3:737 e3:750 e3:768 -- RUN:e1 RUN:e2 RUN:e3` with `RUN=captures/suyu-discovery-fw225-air-v1`.

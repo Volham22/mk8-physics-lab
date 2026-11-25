@@ -346,7 +346,7 @@ fn hud(sim: Res<Sim>, mut text: Query<&mut Text, With<Hud>>) {
     let p = sim.kart.body_position();
     let gravity = match sim.kart.gravity() {
         Some(g) => format!(
-            "ON, {:.1} units/s^2 (Excitebike fit, not yet scored on fresh data)",
+            "ON, {:.1} units/s^2 (Excitebike fit; scored on fresh flights)",
             g[1]
         ),
         None => "OFF".to_string(),
