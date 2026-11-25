@@ -18,7 +18,10 @@ starts and ends against the predicted one (a flight is observed when the kart is
 unit above the crawled road for at least 4 updates). State is re-synchronised to the observation after a
 gap in the reads.
 
-Usage: takeoff_eval.py [--threshold T] CRAWL_RUN:LABEL FAST_RUN:LABEL...
+The road profile is one lane (x = -462). `--lane-only` scores each capture only up to the first
+update more than 1 unit off the lane, since beyond it the profile is not the road under the kart.
+
+Usage: takeoff_eval.py [--threshold T] [--lane-only] CRAWL_RUN:LABEL FAST_RUN:LABEL...
 """
 
 import json
@@ -108,6 +111,8 @@ def intervals(mask, min_len):
 def main():
     global THRESHOLD
     args = sys.argv[1:]
+    lane_only = "--lane-only" in args
+    args = [a for a in args if a != "--lane-only"]
     if args[0] == "--threshold":
         THRESHOLD = float(args[1])
         args = args[2:]
@@ -120,6 +125,11 @@ def main():
     for spec in fast:
         run, label = spec.split(":")
         u = fc.load(ROOT / run, label)
+        if lane_only:
+            off = np.flatnonzero(np.abs(u.P[:, 0] - rp.LANE_X) > rp.LANE_TOLERANCE)
+            if len(off):
+                for name in ("B", "M", "P", "V", "t"):
+                    setattr(u, name, getattr(u, name)[: off[0]])
         # An observed flight: the kart is more than LIFT above the crawled road for at least
         # MIN_FLIGHT updates (the constant-acceleration runs of gravity_fit.py are shorter, since
         # read glitches split them).
