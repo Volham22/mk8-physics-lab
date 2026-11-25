@@ -6,7 +6,7 @@ A Linux workspace for collecting and comparing telemetry ahead of an independent
 | --- | --- |
 | `telemetry-schema` | Rust v1 telemetry and experiment data types |
 | `kart-dynamics` | Emulator-independent kart model: acceleration, braking, reverse, steering and frames, from the versioned model files |
-| `kart-rapier` | Headless Rapier world on flat ground driven by `kart-dynamics` |
+| `kart-rapier` | Headless Rapier world on flat or mesh ground (slopes) driven by `kart-dynamics` |
 | `simulation-runner` | CLI that validates experiment definitions and scores the kart model against recorded runs (`score`) |
 | `telemetry-comparator` | Library that aligns samples by frame and reports mean, root-mean-square and maximum error |
 | `mk8lab` | Python client, CLI, and synthetic emulator server |

@@ -254,7 +254,14 @@ impl Params {
     /// The parameters of the checked-in model files.
     pub fn checked_in(racer: Racer, coins: u32, fit: SteeringFit) -> Result<Self, String> {
         Self::from_json(
-            [LONGITUDINAL, STEERING, REVERSE_BRAKE, FRAMES, SURFACE, BOOST],
+            [
+                LONGITUDINAL,
+                STEERING,
+                REVERSE_BRAKE,
+                FRAMES,
+                SURFACE,
+                BOOST,
+            ],
             racer,
             coins,
             fit,
