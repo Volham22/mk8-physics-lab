@@ -1,0 +1,89 @@
+{
+ "s1": [
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.45
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.25
+  },
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 2.0
+  }
+ ],
+ "s2": [
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.75
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.25
+  },
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 2.0
+  }
+ ],
+ "s3": [
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.6
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 2.0
+  }
+ ]
+}
