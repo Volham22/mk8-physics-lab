@@ -1,0 +1,370 @@
+//! Interactive viewer for the measured kart model: keyboard driving, a chase camera, a flat
+//! plane and some ramps.
+//!
+//! The physics is `kart-rapier` (which drives `kart-dynamics` from the versioned model files).
+//! This crate only draws it and turns keys into `kart_dynamics::Input`. Nothing here is a
+//! measurement. In particular the gravity that makes the kart fly off the ramps is **Rapier's
+//! default, not a measured value of the game**, and the kart's size on screen is a choice (native
+//! units have no physical conversion). The 22.5 ms key delay measured on the emulator's injection
+//! path is not applied: it belongs to that path, not to the game.
+//!
+//! Keys: A throttle, S brake, Left/Right steer, E Mushroom, G gravity on/off, R reset.
+
+use bevy::asset::RenderAssetUsages;
+use bevy::mesh::PrimitiveTopology;
+use bevy::prelude::*;
+use kart_rapier::kart_dynamics as kd;
+use kart_rapier::{Ground, Ramp, RapierKart};
+
+/// Where the kart starts: the Stadium grid height, on the x = 0 line of this test ground.
+const START: [f64; 3] = [0.0, 0.0, 60.0];
+/// Heading 180 degrees points along -z, as on the Stadium straight.
+const START_HEADING: f64 = 180.0;
+
+/// Visual size of the kart in native units. A choice for readability, not a measurement.
+const BODY: Vec3 = Vec3::new(3.0, 1.0, 6.0);
+const WHEEL_RADIUS: f32 = 0.9;
+const BELLY: f32 = 0.9;
+/// Chase camera: distance behind the kart and height above it.
+const CAMERA_DISTANCE: f32 = 16.0;
+const CAMERA_HEIGHT: f32 = 7.0;
+
+/// The test ground: the plane plus ramps along -z (all on the x = 0 line).
+fn test_ramps() -> Vec<Ramp> {
+    let ramp = |start_z, length, grade_deg, top_length, down_length| Ramp {
+        start_z,
+        center_x: 0.0,
+        half_width: 60.0,
+        length,
+        grade_deg,
+        top_length,
+        down_length,
+    };
+    vec![
+        // Gentle 5 degree hill with a descent.
+        ramp(-400.0, 300.0, 5.0, 100.0, 300.0),
+        // 10 degree hill with a descent.
+        ramp(-1400.0, 300.0, 10.0, 100.0, 300.0),
+        // Small kicker: 4 degrees, then a vertical drop.
+        ramp(-2600.0, 100.0, 4.0, 0.0, 0.0),
+        // Big jump: 12 degrees, then a vertical drop.
+        ramp(-5000.0, 150.0, 12.0, 0.0, 0.0),
+    ]
+}
+
+#[derive(Resource)]
+struct Sim {
+    kart: RapierKart,
+    ground: Ground,
+    gravity_on: bool,
+}
+
+impl Sim {
+    fn new(gravity_on: bool) -> Self {
+        let ground = Ground::with_ramps(&test_ramps());
+        let kart = Self::build(&ground, gravity_on);
+        Self {
+            kart,
+            ground,
+            gravity_on,
+        }
+    }
+
+    fn build(ground: &Ground, gravity_on: bool) -> RapierKart {
+        let params = kd::Params::checked_in(kd::Racer::Mario, 0, kd::SteeringFit::Refit)
+            .expect("checked-in model files");
+        let mut kart =
+            RapierKart::with_ground(params, kd::State::at_rest(START, START_HEADING), ground);
+        if gravity_on {
+            kart.set_gravity(Some(RapierKart::rapier_default_gravity()));
+        }
+        kart
+    }
+
+    fn reset(&mut self) {
+        self.kart = Self::build(&self.ground, self.gravity_on);
+    }
+}
+
+/// Keys as of the last frame. `item` waits here until a fixed step takes it, so a press between
+/// two steps is not lost.
+#[derive(Resource, Default)]
+struct Keys {
+    throttle: bool,
+    brake: bool,
+    steer: i8,
+    item: bool,
+}
+
+/// The kart's last tilt on the road, kept while it is in the air (there is no measured air
+/// attitude).
+#[derive(Resource, Default)]
+struct Tilt(Quat);
+
+#[derive(Component)]
+struct KartVisual;
+#[derive(Component)]
+struct Hud;
+
+fn main() {
+    App::new()
+        .add_plugins(DefaultPlugins.set(WindowPlugin {
+            primary_window: Some(Window {
+                title: "MK8 physics lab - kart viewer".into(),
+                ..default()
+            }),
+            ..default()
+        }))
+        .insert_resource(Time::<Fixed>::from_hz(1.0 / kd::STEP_SECONDS))
+        .insert_resource(Sim::new(true))
+        .init_resource::<Keys>()
+        .insert_resource(Tilt(Quat::IDENTITY))
+        .insert_resource(ClearColor(Color::srgb(0.55, 0.72, 0.92)))
+        .add_systems(Startup, setup)
+        .add_systems(Update, (read_keys, place_kart, chase_camera, hud).chain())
+        .add_systems(FixedUpdate, step_sim)
+        .run();
+}
+
+fn ground_mesh(ground: &Ground) -> Mesh {
+    let Ground::Mesh {
+        vertices,
+        triangles,
+    } = ground
+    else {
+        panic!("the viewer's ground is a mesh");
+    };
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut normals: Vec<[f32; 3]> = Vec::new();
+    let mut colors: Vec<[f32; 4]> = Vec::new();
+    // The plane's tiles come first (two triangles each) and are drawn as a checker so that speed
+    // can be seen; everything after is a ramp.
+    let plane_tiles = 40usize;
+    for (index, tri) in triangles.iter().enumerate() {
+        let p: Vec<Vec3> = tri
+            .iter()
+            .map(|&i| Vec3::from(vertices[i as usize]))
+            .collect();
+        let normal = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero();
+        let flat = p.iter().all(|v| v.y == 0.0);
+        let color = if index < plane_tiles * plane_tiles * 2 {
+            let tile = index / 2;
+            if (tile / plane_tiles + tile % plane_tiles).is_multiple_of(2) {
+                [0.30, 0.55, 0.30, 1.0]
+            } else {
+                [0.34, 0.60, 0.34, 1.0]
+            }
+        } else if flat {
+            [0.45, 0.45, 0.50, 1.0]
+        } else if normal.y.abs() < 0.01 {
+            [0.55, 0.30, 0.20, 1.0]
+        } else {
+            [0.85, 0.55, 0.20, 1.0]
+        };
+        for v in p {
+            positions.push(v.to_array());
+            normals.push(normal.to_array());
+            colors.push(color);
+        }
+    }
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+}
+
+fn setup(
+    mut commands: Commands,
+    sim: Res<Sim>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    commands.spawn((
+        Mesh3d(meshes.add(ground_mesh(&sim.ground))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::WHITE,
+            perceptual_roughness: 1.0,
+            ..default()
+        })),
+    ));
+
+    // Posts along both sides of the line every 100 units, to see speed and distance.
+    let post = meshes.add(Cuboid::new(1.0, 8.0, 1.0));
+    let post_material = materials.add(Color::srgb(0.9, 0.9, 0.9));
+    for i in -2..=200 {
+        let z = 100.0 - i as f32 * 100.0;
+        for x in [-80.0f32, 80.0] {
+            commands.spawn((
+                Mesh3d(post.clone()),
+                MeshMaterial3d(post_material.clone()),
+                Transform::from_xyz(x, 4.0, z),
+            ));
+        }
+    }
+
+    // The kart: a body, a nose block that shows the front, and four wheels.
+    let body_material = materials.add(Color::srgb(0.85, 0.12, 0.12));
+    let nose_material = materials.add(Color::srgb(0.95, 0.85, 0.15));
+    let wheel_material = materials.add(Color::srgb(0.08, 0.08, 0.08));
+    let wheel = meshes.add(Cylinder::new(WHEEL_RADIUS, 0.8));
+    commands
+        .spawn((Transform::default(), Visibility::default(), KartVisual))
+        .with_children(|parent| {
+            parent.spawn((
+                Mesh3d(meshes.add(Cuboid::new(BODY.x, BODY.y, BODY.z))),
+                MeshMaterial3d(body_material),
+                Transform::from_xyz(0.0, BELLY + BODY.y * 0.5, 0.0),
+            ));
+            parent.spawn((
+                Mesh3d(meshes.add(Cuboid::new(BODY.x * 0.6, BODY.y * 0.8, 1.6))),
+                MeshMaterial3d(nose_material),
+                Transform::from_xyz(0.0, BELLY + BODY.y * 0.5, -BODY.z * 0.5 + 0.2),
+            ));
+            for (x, z) in [(1.7, -1.9), (-1.7, -1.9), (1.7, 1.9), (-1.7, 1.9)] {
+                parent.spawn((
+                    Mesh3d(wheel.clone()),
+                    MeshMaterial3d(wheel_material.clone()),
+                    Transform::from_xyz(x, WHEEL_RADIUS * 0.5 + 0.1, z)
+                        .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+                ));
+            }
+        });
+
+    commands.spawn((
+        DirectionalLight {
+            illuminance: 14_000.0,
+            ..default()
+        },
+        Transform::from_xyz(0.4, 1.0, 0.3).looking_at(Vec3::ZERO, Vec3::Y),
+    ));
+    commands.spawn((
+        Camera3d::default(),
+        Transform::from_xyz(0.0, 12.0, 90.0).looking_at(Vec3::new(0.0, 2.0, 60.0), Vec3::Y),
+    ));
+    commands.spawn((
+        Text::new(""),
+        Node {
+            position_type: PositionType::Absolute,
+            top: px(10),
+            left: px(10),
+            ..default()
+        },
+        Hud,
+    ));
+}
+
+fn read_keys(
+    input: Res<ButtonInput<KeyCode>>,
+    mut keys: ResMut<Keys>,
+    mut sim: ResMut<Sim>,
+    mut tilt: ResMut<Tilt>,
+) {
+    keys.throttle = input.pressed(KeyCode::KeyA);
+    keys.brake = input.pressed(KeyCode::KeyS);
+    keys.steer =
+        i8::from(input.pressed(KeyCode::ArrowLeft)) - i8::from(input.pressed(KeyCode::ArrowRight));
+    keys.item |= input.just_pressed(KeyCode::KeyE);
+    if input.just_pressed(KeyCode::KeyG) {
+        sim.gravity_on = !sim.gravity_on;
+        let gravity = sim.gravity_on.then(RapierKart::rapier_default_gravity);
+        sim.kart.set_gravity(gravity);
+    }
+    if input.just_pressed(KeyCode::KeyR) {
+        sim.reset();
+        tilt.0 = Quat::IDENTITY;
+        keys.item = false;
+    }
+}
+
+fn step_sim(mut sim: ResMut<Sim>, mut keys: ResMut<Keys>) {
+    let input = kd::Input {
+        throttle: keys.throttle,
+        brake: keys.brake,
+        steer: keys.steer,
+        surface: kd::Surface::Road,
+        item: std::mem::take(&mut keys.item),
+    };
+    sim.kart.step(input);
+}
+
+fn yaw(heading_deg: f64) -> Quat {
+    // The model's forward is (sin h, cos h) in (x, z); the mesh's forward is -z.
+    Quat::from_rotation_y((heading_deg - 180.0).to_radians() as f32)
+}
+
+fn place_kart(
+    sim: Res<Sim>,
+    mut tilt: ResMut<Tilt>,
+    mut kart: Query<&mut Transform, With<KartVisual>>,
+) {
+    let Ok(mut transform) = kart.single_mut() else {
+        return;
+    };
+    if !sim.kart.is_airborne()
+        && let Some(n) = sim.kart.ground_normal()
+    {
+        tilt.0 = Quat::from_rotation_arc(Vec3::Y, Vec3::new(n[0] as f32, n[1] as f32, n[2] as f32));
+    }
+    let p = sim.kart.body_position();
+    transform.translation = Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
+    transform.rotation = tilt.0 * yaw(sim.kart.state().heading_deg);
+}
+
+/// The camera keeps a fixed distance behind the kart. Only the direction it looks along and its
+/// height above the kart are smoothed: smoothing the position would let the kart outrun the
+/// camera by speed / rate (about 60 units at top speed), which looks much faster than it is.
+fn chase_camera(
+    time: Res<Time>,
+    sim: Res<Sim>,
+    kart: Query<&Transform, (With<KartVisual>, Without<Camera3d>)>,
+    mut camera: Query<&mut Transform, With<Camera3d>>,
+    mut smoothed: Local<Option<(Vec3, f32)>>,
+) {
+    let (Ok(kart), Ok(mut camera)) = (kart.single(), camera.single_mut()) else {
+        return;
+    };
+    let h = sim.kart.state().heading_deg.to_radians();
+    let forward = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
+    let (mut dir, mut height) = smoothed.unwrap_or((forward, CAMERA_HEIGHT));
+    let blend = 1.0 - (-6.0 * time.delta_secs()).exp();
+    dir = dir.lerp(forward, blend).normalize_or(forward);
+    height += (CAMERA_HEIGHT - height) * blend;
+    *smoothed = Some((dir, height));
+    camera.translation = kart.translation - dir * CAMERA_DISTANCE + Vec3::Y * height;
+    camera.look_at(kart.translation + Vec3::Y * 2.0 + dir * 8.0, Vec3::Y);
+}
+
+fn hud(sim: Res<Sim>, mut text: Query<&mut Text, With<Hud>>) {
+    let Ok(mut text) = text.single_mut() else {
+        return;
+    };
+    let state = sim.kart.state();
+    let p = sim.kart.body_position();
+    let gravity = match sim.kart.gravity() {
+        Some(g) => format!("ON, Rapier default {:.2} (unmeasured)", g[1]),
+        None => "OFF".to_string(),
+    };
+    text.0 = format!(
+        "speed {:+.3} /update   heading {:.1} deg   grade {:.1} deg\n\
+         x {:.0}  y {:.1}  z {:.0}   {}   boost {}\n\
+         gravity {}\n\
+         A throttle  S brake  Left/Right steer  E mushroom  G gravity  R reset\n\
+         Speeds and steering follow the measured laws; flight does not (no measured gravity).",
+        state.speed,
+        state.heading_deg.rem_euclid(360.0),
+        sim.kart.grade_degrees().unwrap_or(0.0),
+        p[0],
+        p[1],
+        p[2],
+        if sim.kart.is_airborne() {
+            "AIRBORNE"
+        } else {
+            "on road"
+        },
+        if state.boost_timer > 0 { "ON" } else { "off" },
+        gravity,
+    );
+}

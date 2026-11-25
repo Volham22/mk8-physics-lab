@@ -12,8 +12,11 @@
 //! forward axis and the measured speed laws show no grade term (see the slope section of the
 //! report). So the body moves at the model's speed along the road surface: its horizontal motion
 //! is the model's heading and the vertical motion follows the surface under it. There is no
-//! gravity and no airtime: no free flight was observed in any capture, so a gravity constant
-//! would be invented. Collisions with walls and boosts are not modelled here.
+//! gravity and no airtime by default: no free flight was observed in any capture, so there is no
+//! measured gravity constant. Gravity can be switched on with [`RapierKart::set_gravity`] for
+//! viewing only: it then takes the kart off the road where the road falls away (an **unmeasured
+//! assumption**, see the airborne notes on `step`). Collisions with walls and boosts are not
+//! modelled here.
 //!
 //! The engine runs headless through the `rapier` crate that `bevy_rapier3d` re-exports. No Bevy
 //! app, window or renderer is created.
@@ -75,8 +78,82 @@ impl Ground {
             triangles,
         }
     }
+
+    /// The flat plane at y = 0 with wedge ramps on it, as one mesh.
+    pub fn with_ramps(ramps: &[Ramp]) -> Self {
+        // The plane is tiled: a ray against a single huge triangle is only accurate to a few
+        // tenths in f32 (seen as a bounce after landing), against 1e-4 for a 1,000-unit tile.
+        let (half_extent, tile) = (20_000.0f32, 1_000.0f32);
+        let n = (2.0 * half_extent / tile) as u32;
+        let mut vertices: Vec<[f32; 3]> = Vec::new();
+        for i in 0..=n {
+            for j in 0..=n {
+                vertices.push([
+                    -half_extent + i as f32 * tile,
+                    0.0,
+                    -half_extent + j as f32 * tile,
+                ]);
+            }
+        }
+        let mut triangles = Vec::new();
+        for i in 0..n {
+            for j in 0..n {
+                let a = i * (n + 1) + j;
+                let b = a + 1;
+                let c = a + n + 1;
+                let d = c + 1;
+                // Counter-clockwise seen from above (+y normal).
+                triangles.push([a, b, c]);
+                triangles.push([b, d, c]);
+            }
+        }
+        for r in ramps {
+            let rise = r.length * r.grade_deg.to_radians().tan();
+            let (x0, x1) = (r.center_x - r.half_width, r.center_x + r.half_width);
+            let profile = [
+                (r.start_z, 0.0),
+                (r.start_z - r.length, rise),
+                (r.start_z - r.length - r.top_length, rise),
+                (r.start_z - r.length - r.top_length - r.down_length, 0.0),
+            ];
+            let base = vertices.len() as u32;
+            for (z, y) in profile {
+                vertices.push([x0, y, z]);
+                vertices.push([x1, y, z]);
+            }
+            for row in 0..3u32 {
+                let a = base + row * 2;
+                triangles.push([a, a + 1, a + 2]);
+                triangles.push([a + 1, a + 3, a + 2]);
+            }
+        }
+        Self::Mesh {
+            vertices,
+            triangles,
+        }
+    }
 }
 const MAX_SPEED_PER_SECOND: Real = 10_000.0;
+/// How far the road must fall below the kart's straight-line path in one update before gravity
+/// (when switched on) lets the kart leave it. A choice, not a measurement.
+const TAKEOFF_GAP: Real = 0.5;
+
+/// A wedge-shaped ramp on the flat plane, rising along -z.
+#[derive(Clone, Copy, Debug)]
+pub struct Ramp {
+    /// z where the slope starts, at the plane's height.
+    pub start_z: f32,
+    /// Centre line in x.
+    pub center_x: f32,
+    pub half_width: f32,
+    /// Horizontal run of the climb.
+    pub length: f32,
+    pub grade_deg: f32,
+    /// Flat top after the climb.
+    pub top_length: f32,
+    /// Horizontal run of the descent behind the top; zero is a vertical drop (a jump lip).
+    pub down_length: f32,
+}
 
 /// A kart driven by the dynamics model inside a Rapier world.
 pub struct RapierKart {
@@ -87,6 +164,11 @@ pub struct RapierKart {
     params: Params,
     state: State,
     origin: [f64; 3],
+    /// Gravity in native units per second squared, or `None` (the default): the kart then
+    /// always follows the road.
+    gravity: Option<Vector>,
+    /// Ballistic velocity (per second) while the kart is off the road.
+    air_velocity: Option<Vector>,
 }
 
 impl RapierKart {
@@ -154,6 +236,8 @@ impl RapierKart {
             params,
             state: initial,
             origin,
+            gravity: None,
+            air_velocity: None,
         }
     }
 
@@ -186,20 +270,62 @@ impl RapierKart {
         Some((y_hint + PROBE_UP - hit.time_of_impact, hit.normal))
     }
 
+    /// Switches gravity on (`Some`) or off (`None`, the default). With it on the kart leaves the
+    /// road where the road falls away and flies ballistically until the road is met again.
+    pub fn set_gravity(&mut self, gravity: Option<[f32; 3]>) {
+        self.gravity = gravity.map(|g| Vector::new(g[0], g[1], g[2]));
+        if self.gravity.is_none() {
+            self.air_velocity = None;
+        }
+    }
+
+    /// Rapier's own default gravity, in native units per second squared. It is a library default
+    /// and not a measurement of the game.
+    pub fn rapier_default_gravity() -> [f32; 3] {
+        let g = PhysicsWorld::default().gravity;
+        [g.x, g.y, g.z]
+    }
+
+    pub fn gravity(&self) -> Option<[f32; 3]> {
+        self.gravity.map(|g| [g.x, g.y, g.z])
+    }
+
+    /// Whether the kart is off the road (only possible with gravity on).
+    pub fn is_airborne(&self) -> bool {
+        self.air_velocity.is_some()
+    }
+
     /// Advances one game update: the model first, then the engine. The body moves at the model's
     /// speed along the road: horizontally by the model's heading, vertically so that the
     /// velocity lies in the road plane, plus a correction that keeps it on the surface.
+    ///
+    /// With gravity on (unmeasured, for viewing): if the road under the next position is more
+    /// than `TAKEOFF_GAP` below the straight-line path, the kart takes off with that velocity
+    /// and falls under gravity. While airborne the model keeps stepping on the input (there is
+    /// no measured air law), but the body's velocity is ballistic, and the kart lands when the
+    /// road is met.
     pub fn step(&mut self, input: Input) {
         self.state = self.params.step(&self.state, input);
-        let per_second = 1.0 / STEP_SECONDS;
+        let per_second = 1.0 / STEP_SECONDS as Real;
+        let dt = STEP_SECONDS as Real;
         let body = &self.world.bodies[self.body];
         let (x, y, z) = (
             body.translation().x,
             body.translation().y,
             body.translation().z,
         );
-        let mx = (self.state.movement[0] * per_second) as Real;
-        let mz = (self.state.movement[2] * per_second) as Real;
+        if let (Some(velocity), Some(g)) = (self.air_velocity, self.gravity) {
+            let velocity = velocity + g * dt;
+            self.world.bodies[self.body].set_linvel(velocity, true);
+            self.world.step();
+            let t = self.world.bodies[self.body].translation();
+            let landed = Self::surface(&self.world, t.x, t.z, t.y, Some(self.body))
+                .is_some_and(|(h, n)| t.y <= h + KART_HALF_EXTENTS[1] / n.y.max(1e-3));
+            self.air_velocity = if landed { None } else { Some(velocity) };
+            return;
+        }
+        let mx = (self.state.movement[0] * per_second as f64) as Real;
+        let mz = (self.state.movement[2] * per_second as f64) as Real;
         let (mut vx, mut vy, mut vz) = (mx, 0.0, mz);
         if let Some((height, n)) = Self::surface(&self.world, x, z, y, Some(self.body)) {
             // Keep the along-road speed: lift the horizontal motion into the road plane and
@@ -212,11 +338,37 @@ impl RapierKart {
                 vz = mz * scale;
                 vy = climb * scale;
             }
+            if self.gravity.is_some() {
+                let ahead = (x + vx * dt, z + vz * dt);
+                let path_y = y + vy * dt;
+                let road_ahead =
+                    Self::surface(&self.world, ahead.0, ahead.1, path_y, Some(self.body))
+                        .map(|(h, nn)| h + KART_HALF_EXTENTS[1] / nn.y.max(1e-3));
+                if road_ahead.is_none_or(|h| path_y - h > TAKEOFF_GAP) {
+                    self.air_velocity = Some(Vector::new(vx, vy, vz));
+                    self.world.bodies[self.body].set_linvel(Vector::new(vx, vy, vz), true);
+                    self.world.step();
+                    return;
+                }
+            }
             let error = height + KART_HALF_EXTENTS[1] / n.y.max(1e-3) - y;
-            vy += error.clamp(-MAX_SNAP_PER_UPDATE, MAX_SNAP_PER_UPDATE) * per_second as Real;
+            vy += error.clamp(-MAX_SNAP_PER_UPDATE, MAX_SNAP_PER_UPDATE) * per_second;
         }
         self.world.bodies[self.body].set_linvel(Vector::new(vx, vy, vz), true);
         self.world.step();
+    }
+
+    /// The unit normal of the road under the kart.
+    pub fn ground_normal(&self) -> Option<[f64; 3]> {
+        let t = self.world.bodies[self.body].translation();
+        let (_, n) = Self::surface(&self.world, t.x, t.z, t.y, Some(self.body))?;
+        Some([f64::from(n.x), f64::from(n.y), f64::from(n.z)])
+    }
+
+    /// The body's velocity in native units per second.
+    pub fn velocity(&self) -> [f64; 3] {
+        let v = self.world.bodies[self.body].linvel();
+        [f64::from(v.x), f64::from(v.y), f64::from(v.z)]
     }
 
     /// The angle of the road under the kart, in degrees from horizontal (positive uphill along
@@ -248,10 +400,12 @@ impl RapierKart {
 
     /// Whether the narrow phase currently reports a touching contact with the ground.
     pub fn on_ground(&self) -> bool {
-        self.world
-            .narrow_phase
-            .contact_pair(self.kart_collider, self.ground_collider)
-            .is_some_and(|pair| pair.has_any_active_contact())
+        !self.is_airborne()
+            && self
+                .world
+                .narrow_phase
+                .contact_pair(self.kart_collider, self.ground_collider)
+                .is_some_and(|pair| pair.has_any_active_contact())
     }
 }
 
@@ -339,6 +493,93 @@ mod tests {
         }
         let g = k.grade_degrees().unwrap();
         assert!((g - 10.0).abs() < 0.5, "grade {g}");
+    }
+
+    fn jump_ground() -> Ground {
+        // A 10 degree wedge of 100 units of run that ends in a vertical drop, on the plane.
+        Ground::with_ramps(&[Ramp {
+            start_z: -200.0,
+            center_x: 0.0,
+            half_width: 50.0,
+            length: 100.0,
+            grade_deg: 10.0,
+            top_length: 0.0,
+            down_length: 0.0,
+        }])
+    }
+
+    fn jump_kart(gravity: bool) -> RapierKart {
+        let params = Params::checked_in(Racer::Mario, 0, SteeringFit::Refit).unwrap();
+        let mut k = RapierKart::with_ground(
+            params,
+            State::at_rest([0.0, 0.0, 0.0], 180.0),
+            &jump_ground(),
+        );
+        if gravity {
+            k.set_gravity(Some(RapierKart::rapier_default_gravity()));
+        }
+        k
+    }
+
+    #[test]
+    fn composed_ground_gives_the_same_climb_as_the_single_ramp() {
+        let mut k = jump_kart(false);
+        let drive = Input {
+            throttle: true,
+            ..Input::default()
+        };
+        let rise = 100.0 * 10f64.to_radians().tan();
+        let mut top = 0.0f64;
+        for _ in 0..200 {
+            k.step(drive);
+            top = top.max(k.body_position()[1]);
+            assert!(!k.is_airborne());
+        }
+        // One update of travel along the slope past the lip is allowed (no gravity: the next
+        // update snaps back to the plane).
+        assert!((top - rise).abs() < 1.5, "top {top} against {rise}");
+    }
+
+    #[test]
+    fn with_gravity_the_kart_leaves_the_lip_flies_and_lands_on_the_plane() {
+        let mut k = jump_kart(true);
+        let drive = Input {
+            throttle: true,
+            ..Input::default()
+        };
+        let (mut flew, mut apex) = (false, 0.0f64);
+        // 1,500 updates end well inside the plane (the flight lands at about update 780).
+        for _ in 0..1500 {
+            k.step(drive);
+            flew |= k.is_airborne();
+            apex = apex.max(k.body_position()[1]);
+        }
+        assert!(flew, "never left the road");
+        let rise = 100.0 * 10f64.to_radians().tan();
+        assert!(apex > rise + 1.0, "apex {apex} against lip {rise}");
+        assert!(
+            !k.is_airborne(),
+            "still in the air at {:?} v {:?}",
+            k.body_position(),
+            k.velocity()
+        );
+        assert!(k.clearance().abs() < 0.1, "clearance {}", k.clearance());
+        assert!(k.body_position()[1].abs() < 0.1);
+    }
+
+    #[test]
+    fn gravity_off_never_leaves_the_road_over_the_same_lip() {
+        let mut k = jump_kart(false);
+        let drive = Input {
+            throttle: true,
+            ..Input::default()
+        };
+        for _ in 0..400 {
+            k.step(drive);
+            assert!(!k.is_airborne());
+        }
+        // It followed the drop down to the plane (5 units per update at most).
+        assert!(k.clearance().abs() < 0.1, "clearance {}", k.clearance());
     }
 
     #[test]

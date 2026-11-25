@@ -7,6 +7,7 @@ A Linux workspace for collecting and comparing telemetry ahead of an independent
 | `telemetry-schema` | Rust v1 telemetry and experiment data types |
 | `kart-dynamics` | Emulator-independent kart model: acceleration, braking, reverse, steering and frames, from the versioned model files |
 | `kart-rapier` | Headless Rapier world on flat or mesh ground (slopes) driven by `kart-dynamics` |
+| `kart-viewer` | Bevy app: keyboard driving, chase camera, a flat plane with ramps (`cargo run -p kart-viewer`) |
 | `simulation-runner` | CLI that validates experiment definitions and scores the kart model against recorded runs (`score`) |
 | `telemetry-comparator` | Library that aligns samples by frame and reports mean, root-mean-square and maximum error |
 | `mk8lab` | Python client, CLI, and synthetic emulator server |
@@ -65,3 +66,7 @@ python -m unittest discover -s tests -v
 ```
 
 The installed package exposes the same CLI as `python -m mk8lab` under the command `mk8lab`.
+
+## Drive the kart model
+
+`cargo run -p kart-viewer` opens a Bevy window with the measured model on a flat plane with four ramps (5 and 10 degree hills, a 4 degree kicker, a 12 degree jump). Keys: A throttle, S brake, Left/Right steer, E Mushroom, G gravity on/off, R reset. Speed and steering follow the measured laws. Flight does not: no gravity or airtime has been measured, so with G on the kart uses Rapier's default gravity (9.81 in native units per second squared) and the HUD says so. At the game's speeds (about 470 native units per second) that gives very long flights. The first build downloads the Bevy rendering crates.

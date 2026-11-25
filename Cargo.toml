@@ -4,6 +4,7 @@ members = [
     "crates/telemetry-schema",
     "crates/kart-dynamics",
     "crates/kart-rapier",
+    "crates/kart-viewer",
     "crates/simulation-runner",
     "crates/telemetry-comparator",
 ]
