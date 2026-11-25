@@ -3449,6 +3449,7 @@ dependencies = [
  "bevy",
  "bevy_rapier3d",
  "kart-dynamics",
+ "serde_json",
 ]
 
 [[package]]

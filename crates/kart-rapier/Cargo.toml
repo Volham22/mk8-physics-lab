@@ -12,3 +12,4 @@ workspace = true
 bevy.workspace = true
 bevy_rapier3d.workspace = true
 kart-dynamics.workspace = true
+serde_json.workspace = true

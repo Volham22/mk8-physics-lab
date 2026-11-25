@@ -80,6 +80,78 @@ impl Ground {
         }
     }
 
+    /// A road built from a measured height profile along z (one lane), extruded flat across
+    /// `half_width` either side of `lane_x`. `heights[i]` is the height at
+    /// `z_first + i * bin_z`. That the road is flat across the lane is an assumption.
+    pub fn from_lane_profile(
+        lane_x: f32,
+        half_width: f32,
+        z_first: f32,
+        bin_z: f32,
+        heights: &[f32],
+    ) -> Self {
+        // Keep only the bins that bend the profile by more than `PROFILE_TOLERANCE`: a quad per
+        // bin puts an internal edge every unit of z, and the kart (several units per update)
+        // catches on them and bounces on flat road.
+        // The bins are noisy (reads and 1-unit binning), which makes a ramp's slope jump between
+        // bins and throws the kart off the lip too hard, so the heights are first averaged
+        // over `PROFILE_SMOOTHING` bins either side.
+        let points: Vec<(f32, f32)> = (0..heights.len())
+            .map(|i| {
+                let (lo, hi) = (
+                    i.saturating_sub(PROFILE_SMOOTHING),
+                    (i + PROFILE_SMOOTHING).min(heights.len() - 1),
+                );
+                let mean = heights[lo..=hi].iter().sum::<f32>() / (hi - lo + 1) as f32;
+                (z_first + i as f32 * bin_z, mean)
+            })
+            .collect();
+        let mut keep = vec![false; points.len()];
+        if let Some(last) = keep.len().checked_sub(1) {
+            keep[0] = true;
+            keep[last] = true;
+            simplify(&points, 0, last, &mut keep);
+        }
+        let mut vertices = Vec::new();
+        for (&(z, h), _) in points.iter().zip(&keep).filter(|(_, k)| **k) {
+            vertices.push([lane_x - half_width, h, z]);
+            vertices.push([lane_x + half_width, h, z]);
+        }
+        let heights = vertices.len() / 2;
+        let mut triangles = Vec::new();
+        // Rows run along +z; the winding keeps the normals up (+y).
+        for row in 0..heights.saturating_sub(1) as u32 {
+            let a = row * 2;
+            triangles.push([a, a + 2, a + 1]);
+            triangles.push([a + 1, a + 2, a + 3]);
+        }
+        Self::Mesh {
+            vertices,
+            triangles,
+        }
+    }
+
+    /// Excitebike Arena's start lane (x = -462) from the checked-in crawl profile
+    /// (`courses/excitebike-lane-profile.v1.json`), `half_width` either side. About a third of its
+    /// bins are interpolated across the crawl's own flights.
+    pub fn excitebike_lane(half_width: f32) -> Self {
+        let doc: serde_json::Value = serde_json::from_str(EXCITEBIKE_LANE).expect("profile JSON");
+        let number = |key: &str| doc[key].as_f64().expect("profile number") as f32;
+        let heights: Vec<f32> = doc["heights"]
+            .as_array()
+            .expect("profile heights")
+            .iter()
+            .map(|v| v.as_f64().expect("height") as f32)
+            .collect();
+        Self::from_lane_profile(
+            number("lane_x"),
+            half_width,
+            number("z_first"),
+            number("bin_z"),
+            &heights,
+        )
+    }
+
     /// The flat plane at y = 0 with wedge ramps on it, as one mesh.
     pub fn with_ramps(ramps: &[Ramp]) -> Self {
         // The plane is tiled: a ray against a single huge triangle is only accurate to a few
@@ -132,6 +204,35 @@ impl Ground {
             vertices,
             triangles,
         }
+    }
+}
+/// Where the Excitebike start lane begins: x, y, z of the start line and the heading (-z).
+pub const EXCITEBIKE_START: ([f64; 3], f64) = ([-462.0, 1001.7769, 1912.4087], 180.0);
+const EXCITEBIKE_LANE: &str = include_str!("../../../courses/excitebike-lane-profile.v1.json");
+/// Half-width, in bins, of the moving average applied to a measured profile.
+const PROFILE_SMOOTHING: usize = 3;
+/// Largest height error, in native units, that merging profile bins may introduce.
+const PROFILE_TOLERANCE: f32 = 0.3;
+
+/// Douglas-Peucker: marks the points between `a` and `b` that lie further than
+/// `PROFILE_TOLERANCE` from the chord.
+fn simplify(points: &[(f32, f32)], a: usize, b: usize, keep: &mut [bool]) {
+    if b <= a + 1 {
+        return;
+    }
+    let ((za, ya), (zb, yb)) = (points[a], points[b]);
+    let (mut worst, mut worst_at) = (0.0f32, a);
+    for (i, &(z, y)) in points.iter().enumerate().take(b).skip(a + 1) {
+        let chord = ya + (yb - ya) * (z - za) / (zb - za);
+        let error = (y - chord).abs();
+        if error > worst {
+            (worst, worst_at) = (error, i);
+        }
+    }
+    if worst > PROFILE_TOLERANCE {
+        keep[worst_at] = true;
+        simplify(points, a, worst_at, keep);
+        simplify(points, worst_at, b, keep);
     }
 }
 const MAX_SPEED_PER_SECOND: Real = 10_000.0;
@@ -641,6 +742,46 @@ mod tests {
         }
         // It followed the drop down to the plane (5 units per update at most).
         assert!(k.clearance().abs() < 0.1, "clearance {}", k.clearance());
+    }
+
+    #[test]
+    fn excitebike_first_jump_flies_like_the_captured_one() {
+        // Captured (r1, e1 to e3, throttle held from the start): the first big jump leaves at
+        // z 962 with a vertical movement of +2.9 to +3.1, is more than 1 unit above the road for 49
+        // updates, peaks 46.5 above the start line's height and lands near z 642. The course is
+        // the profile crawled from the same lane (in-sample geometry) and nothing here was
+        // fitted to these flights: gravity came from other flights and the take-off rule from
+        // replays, so this checks the course mesh and the airborne code together.
+        let ground = Ground::excitebike_lane(40.0);
+        let params = Params::checked_in(Racer::Mario, 0, SteeringFit::Refit).unwrap();
+        let (position, heading) = EXCITEBIKE_START;
+        let mut k = RapierKart::with_ground(params, State::at_rest(position, heading), &ground);
+        k.set_gravity(Some(RapierKart::measured_gravity()));
+        let drive = Input {
+            throttle: true,
+            ..Input::default()
+        };
+        let (mut start, mut landing, mut apex) = (None, None, 0.0f64);
+        for i in 0..400 {
+            k.step(drive);
+            let p = k.body_position();
+            if start.is_none() && k.is_airborne() && p[2] < 1000.0 {
+                start = Some((i, p[2]));
+            }
+            if let Some((_, _)) = start
+                && landing.is_none()
+            {
+                apex = apex.max(p[1] - position[1]);
+                if !k.is_airborne() {
+                    landing = Some((i, p[2]));
+                }
+            }
+        }
+        let ((a, z0), (b, z1)) = (start.unwrap(), landing.unwrap());
+        assert!((z0 - 962.0).abs() < 15.0, "take-off at z {z0}");
+        assert!((40..=60).contains(&(b - a)), "flight of {} updates", b - a);
+        assert!((z1 - 642.0).abs() < 40.0, "landing at z {z1}");
+        assert!((apex - 46.5).abs() < 8.0, "apex {apex} above the start");
     }
 
     #[test]
