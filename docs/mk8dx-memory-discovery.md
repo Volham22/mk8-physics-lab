@@ -847,3 +847,47 @@ Agreement is 91 to 92%, as in the tuning captures (91 to 93%), and take-offs and
 **Horizontal laws and steering in the air (observations, one event each, not scored against the model).** In `n2` a right tap (3.7 s to 3.95 s) fell entirely inside the first flight (updates about 280 to 326). The heading stayed at 180.0 degrees until the landing, and then fell by 8.5 degrees over about 40 updates after the key was released. So steering is either ignored in the air with its state integrating anyway, or delayed: it was not applied while airborne. The model applies steering in the air (it assumes the ground laws) and so predicts a turn during the flight. In `n3` (throttle released inside the first flight) the horizontal movement fell about 1.7% per update for the first ten updates of the flight (6.09 to 4.54) and then about 0.4% per update (4.54 to 4.30), while the forward speed along the chassis fell throughout, so the ground coast factor (0.983) holds for only part of the flight. Whether this is the model's coasting law with the pitch projection or an air law is open. These are two observations; a scored test needs the model driven from the key log (the steering scenarios' machinery) and more taps at different times in the flight.
 
 **Remaining discrepancies and assumptions.** Unchanged from the earlier notes, plus: the air steering and coast behaviour above, which the model does not reproduce; the road profile is one lane (x = -462), so the `n2` and `n3` flights after the taps are not scored. No assumption was introduced; no model changed. Reproduce: `python3 tools/takeoff_eval.py --lane-only --threshold 0.2 RUN1:crawl RUN2:n1 RUN2:n2 RUN2:n3` and `python3 tools/flight_eval.py RUN2:n1 RUN2:n2 RUN2:n3` with `RUN1=captures/suyu-discovery-fw225-air-v1`, `RUN2=captures/suyu-discovery-fw225-air-v2`.
+
+## Game parameter tables (`/Common/Mush`, 4.0.0)
+
+The game ships its kart stat tables as data files. Read them with `tools/game_params.py` to get a prediction for an open item, then confirm the prediction on a fresh capture. Use them instead of searching memory dumps for a parameter. A table value is a hypothesis for the model until a capture confirms it in the scenario being modelled. A match on one setup does not prove the table drives the game in another one.
+
+**Source and scope.** The files come from the base game plus the 4.0.0 update (`main` build `2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000`), the same build as every capture here. They were extracted on 2026-11-25 from the user's own dump, with `nstool` 1.9.2 and local console keys:
+
+```sh
+cd decomp/secure
+nstool -k <prod.keys> --basenca <base program NCA> -x /1/Common/Mush ../romfs/Mush <4.0.0 update program NCA>
+```
+
+The output and the keys stay in ignored folders (`decomp/`, `game_image/`). Do not commit the tables or copy whole rows into the repository: this section quotes only the values that were checked against our measurements.
+
+**Layout.** Every file is a magic, a u32 size, a u16 section count and a u16 header size, then one u32 offset per section at 0x10, relative to the header size. Each section has a reversed 4-character tag, a u16 row count, a u16 version and 8 zero bytes, then the rows: f32, or i32 for the part points. `game_params.py sections` lists them.
+
+| File | Sections | Reading |
+| --- | --- | --- |
+| `Performance.bin` | `PRWG` `PRAC` `PRON` `PROF` `PRDM` `PRMT` `PRSL` `PRSW` `PRSA` `PRSG` `PRTL` `PRTW` `PRTA` `PRTG`, 21 rows each | One table per stat, indexed by stat level. Rows 0 to 19 are monotonic; row 20 breaks the pattern (a default or special entry). Names from the tags: weight, acceleration, on-road and off-road traction, `DM` unknown, mini-turbo, speed on land / water / air / anti-gravity, turning on land / water / air / anti-gravity. |
+| `Performance.bin` | `PTDV` 53 drivers, `PTBD` 41 bodies, `PTTR` 22 tires, `PTWG` 15 gliders | 14 integer stat points per part. Columns 5 to 8 are equal for every driver and so are 9 to 12, which places the four speeds and the four turnings. Columns 0 to 3 are taken as weight, acceleration and the two tractions, columns 4 and 13 are unknown. |
+| `Parts.bin` | `DRVR` `BODY` (80 values per body) `TIRE` (36 per tire) `WING` `MISC` and pairing tables | Mostly geometry (offsets such as ±3.12 and 5.6). Meaning unknown without the code that reads it. Candidate source for wheel contact points (item 19). |
+| `Course.bin` | `CSPM` (8 values per course), `CSTP` | `CSPM` looks like camera and draw distances (2200, 2500, 700). No gravity term. |
+| Others | AI, audio, items, objects, UI | Not examined for physics. |
+
+**Cross-check against the measured laws.** `python3 tools/game_params.py check` compares the tables with `models/mk8dx-4.0.0-longitudinal.v1.json`, for driver row 0 (taken as Mario: its stat class matches Mario's, and the Luigi-like class with turning 5 is row 1) and body, tire and glider row 0 (taken as the standard kart, standard tires and Super Glider; each has the expected identical clone rows).
+
+| Quantity | Table value | Measured (model file) |
+| --- | --- | --- |
+| Mario speed limit, zero coins | `PRSL` level 12, column 0: 7.825 | 7.8251 and 7.8249 fitted, model 7.825 |
+| Mario throttle rate | `PRAC` level 10, column 1: 0.0105 | 0.010498 to 0.010505, model 0.0105 |
+| Baby Mario speed limit | `PRSL` level 7: 7.700 | 7.6999, model 7.700 |
+| Baby Mario throttle rate | `PRAC` level 13: 0.0120 | 0.012000, model 0.012 |
+
+All four measured values appear in the tables to the printed precision. The speed table steps 0.025 per level, with a second column 0.5 higher (its use is unknown; 200cc is a guess). The coin bonus of 0.05 per coin is not in these tables.
+
+**Open: the level rule.** For Mario the point sums are 13 for speed and 11 for acceleration, one level above the matching rows. So `level = sum - 1` fits Mario. For Baby Mario it depends on which driver row is Baby Mario: rows 17 and 18 fit with the same offset of -1, rows 19 and 20 fit with no offset. With one rule for both racers, Baby Mario must be row 17 or 18. Driver row order is not verified. `game_params.py combo --driver N --body N --tire N --glider N` uses the offset of -1; pass `--offset 0` to compare. A third racer or a non-standard part, predicted before it is recorded, decides the rule.
+
+**What the tables say about the open items.**
+
+- **Item 14 (stat tables):** predict speed limit and throttle rate for any combination before recording it, and measure only to confirm. Weight, traction and turning tables exist too, but their units are not yet tied to a measured law.
+- **Item 17 (drift and mini-turbo):** `PRMT` has 12 columns that look like three groups of an integer, a boost multiplier (about 1.05 to 1.40) and a second factor, then three increasing thresholds (280, 590 and 900 at level 0; 244, 518 and 792 at level 12) that look like drift-charge stages. These are unconfirmed readings.
+- **Item 19 (flight):** no file holds a value near the measured gravity of -0.1441 per update squared (or -519 per second squared). The only nearby numbers are unrelated, such as the mini-turbo threshold 518. Gravity and the take-off rule are probably in code, so a write watchpoint on the vertical movement is still the way to find them. The air speed and air turning tables (`PRSA`, `PRTA`) equal the land tables at levels 0 to 19. So the different steering in the air seen in `air-v2` is not a different stat table, and probably comes from flight-state logic.
+
+**Experiments, metrics and assumptions.** No capture was recorded and no model was changed. The cross-check reuses the fitted values of `models/mk8dx-4.0.0-longitudinal.v1.json`, so it is a comparison with in-sample numbers, not a validation. Assumptions: the row identities above, and the column order of the part points.
