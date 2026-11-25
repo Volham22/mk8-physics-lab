@@ -1,0 +1,37 @@
+{
+ "id": "mk8dx-4.0.0-gravity-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "Excitebike Arena Time Trial, 150cc, Mario, standard kart, zero coins, throttle held or released, no item. Vertical movement is in native units per update.",
+ "law": "while the kart is off the road the vertical movement changes by gravity_per_update per update (My[n+1] = My[n] + gravity_per_update). The flights show a spread of about 5% between flights and a drift of 0.0008 per update within a flight that this constant does not reproduce. Hypothesis, not tested here: the horizontal movement follows the ground laws unchanged in flight.",
+ "parameters": {
+  "gravity_per_update": -0.1440741426201277,
+  "gravity_per_second_squared": -518.6669134324596
+ },
+ "measured": {
+  "flights": 13,
+  "updates": 186,
+  "sd_per_update": 0.008096603265848247,
+  "per_flight_mean_sd": 0.007342828640329948,
+  "drag_fit": {
+   "intercept": -0.1443725469976061,
+   "coefficient_on_vertical_movement": -0.0009481605467233508
+  },
+  "criteria": {
+   "min_run": 8,
+   "trim": 1,
+   "tolerance": 0.02,
+   "band": [
+    -0.25,
+    -0.05
+   ]
+  }
+ },
+ "fit_captures": [
+  "captures/suyu-discovery-fw225-air-v1:t1",
+  "captures/suyu-discovery-fw225-air-v1:r1"
+ ]
+}

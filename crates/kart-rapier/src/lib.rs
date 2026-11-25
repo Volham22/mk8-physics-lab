@@ -13,9 +13,10 @@
 //! report). So the body moves at the model's speed along the road surface: its horizontal motion
 //! is the model's heading and the vertical motion follows the surface under it. There is no
 //! gravity and no airtime by default: no free flight was observed in any capture, so there is no
-//! measured gravity constant. Gravity can be switched on with [`RapierKart::set_gravity`] for
-//! viewing only: it then takes the kart off the road where the road falls away (an **unmeasured
-//! assumption**, see the airborne notes on `step`). Collisions with walls and boosts are not
+//! gravity before the Excitebike captures. Gravity can be switched on with
+//! [`RapierKart::set_gravity`]: it then takes the kart off the road where the road falls away.
+//! The gravity value is measured; the take-off rule is an **unmeasured assumption** (see the
+//! airborne notes on `step`). Collisions with walls and boosts are not
 //! modelled here.
 //!
 //! The engine runs headless through the `rapier` crate that `bevy_rapier3d` re-exports. No Bevy
@@ -279,11 +280,12 @@ impl RapierKart {
         }
     }
 
-    /// Rapier's own default gravity, in native units per second squared. It is a library default
-    /// and not a measurement of the game.
-    pub fn rapier_default_gravity() -> [f32; 3] {
-        let g = PhysicsWorld::default().gravity;
-        [g.x, g.y, g.z]
+    /// The gravity measured on Excitebike Arena (`models/mk8dx-4.0.0-gravity.v1.json`), in native
+    /// units per second squared. It is a fit to two exploratory captures, not yet scored on
+    /// fresh data.
+    pub fn measured_gravity() -> [f32; 3] {
+        let g = kart_dynamics::Gravity::checked_in().expect("checked-in gravity model");
+        [0.0, g.per_second_squared() as f32, 0.0]
     }
 
     pub fn gravity(&self) -> Option<[f32; 3]> {
@@ -299,7 +301,7 @@ impl RapierKart {
     /// speed along the road: horizontally by the model's heading, vertically so that the
     /// velocity lies in the road plane, plus a correction that keeps it on the surface.
     ///
-    /// With gravity on (unmeasured, for viewing): if the road under the next position is more
+    /// With gravity on (the measured value, see [`RapierKart::measured_gravity`]): if the road under the next position is more
     /// than `TAKEOFF_GAP` below the straight-line path, the kart takes off with that velocity
     /// and falls under gravity. While airborne the model keeps stepping on the input (there is
     /// no measured air law), but the body's velocity is ballistic, and the kart lands when the
@@ -315,7 +317,13 @@ impl RapierKart {
             body.translation().z,
         );
         if let (Some(velocity), Some(g)) = (self.air_velocity, self.gravity) {
-            let velocity = velocity + g * dt;
+            // Vertical: gravity. Horizontal: the model's movement, because the measured ground
+            // laws (throttle, coast, steering) are assumed unchanged in the air (hypothesis).
+            let velocity = Vector::new(
+                (self.state.movement[0] / STEP_SECONDS) as Real,
+                velocity.y,
+                (self.state.movement[2] / STEP_SECONDS) as Real,
+            ) + g * dt;
             self.world.bodies[self.body].set_linvel(velocity, true);
             self.world.step();
             let t = self.world.bodies[self.body].translation();
@@ -516,7 +524,7 @@ mod tests {
             &jump_ground(),
         );
         if gravity {
-            k.set_gravity(Some(RapierKart::rapier_default_gravity()));
+            k.set_gravity(Some(RapierKart::measured_gravity()));
         }
         k
     }
@@ -548,7 +556,7 @@ mod tests {
             ..Input::default()
         };
         let (mut flew, mut apex) = (false, 0.0f64);
-        // 1,500 updates end well inside the plane (the flight lands at about update 780).
+        // 1,500 updates end well inside the plane (the flight lands within a few dozen updates).
         for _ in 0..1500 {
             k.step(drive);
             flew |= k.is_airborne();

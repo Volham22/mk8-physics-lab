@@ -3,8 +3,9 @@
 //!
 //! The physics is `kart-rapier` (which drives `kart-dynamics` from the versioned model files).
 //! This crate only draws it and turns keys into `kart_dynamics::Input`. Nothing here is a
-//! measurement. In particular the gravity that makes the kart fly off the ramps is **Rapier's
-//! default, not a measured value of the game**, and the kart's size on screen is a choice (native
+//! measurement. The gravity that makes the kart fly off the ramps is the value fitted to two
+//! Excitebike Arena captures (`models/mk8dx-4.0.0-gravity.v1.json`), the take-off rule is a
+//! choice, and the kart's size on screen is a choice (native
 //! units have no physical conversion). The 22.5 ms key delay measured on the emulator's injection
 //! path is not applied: it belongs to that path, not to the game.
 //!
@@ -76,7 +77,7 @@ impl Sim {
         let mut kart =
             RapierKart::with_ground(params, kd::State::at_rest(START, START_HEADING), ground);
         if gravity_on {
-            kart.set_gravity(Some(RapierKart::rapier_default_gravity()));
+            kart.set_gravity(Some(RapierKart::measured_gravity()));
         }
         kart
     }
@@ -269,7 +270,7 @@ fn read_keys(
     keys.item |= input.just_pressed(KeyCode::KeyE);
     if input.just_pressed(KeyCode::KeyG) {
         sim.gravity_on = !sim.gravity_on;
-        let gravity = sim.gravity_on.then(RapierKart::rapier_default_gravity);
+        let gravity = sim.gravity_on.then(RapierKart::measured_gravity);
         sim.kart.set_gravity(gravity);
     }
     if input.just_pressed(KeyCode::KeyR) {
@@ -344,7 +345,10 @@ fn hud(sim: Res<Sim>, mut text: Query<&mut Text, With<Hud>>) {
     let state = sim.kart.state();
     let p = sim.kart.body_position();
     let gravity = match sim.kart.gravity() {
-        Some(g) => format!("ON, Rapier default {:.2} (unmeasured)", g[1]),
+        Some(g) => format!(
+            "ON, {:.1} units/s^2 (Excitebike fit, not yet scored on fresh data)",
+            g[1]
+        ),
         None => "OFF".to_string(),
     };
     text.0 = format!(
@@ -352,7 +356,7 @@ fn hud(sim: Res<Sim>, mut text: Query<&mut Text, With<Hud>>) {
          x {:.0}  y {:.1}  z {:.0}   {}   boost {}\n\
          gravity {}\n\
          A throttle  S brake  Left/Right steer  E mushroom  G gravity  R reset\n\
-         Speeds and steering follow the measured laws; flight does not (no measured gravity).",
+         Speed and steering follow the measured laws; gravity is an exploratory fit, the take-off rule is a choice.",
         state.speed,
         state.heading_deg.rem_euclid(360.0),
         sim.kart.grade_degrees().unwrap_or(0.0),

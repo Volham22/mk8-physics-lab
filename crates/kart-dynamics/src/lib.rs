@@ -21,6 +21,7 @@ const REVERSE_BRAKE: &str = include_str!("../../../models/mk8dx-4.0.0-reverse-br
 const FRAMES: &str = include_str!("../../../models/mk8dx-4.0.0-frames.v1.json");
 const SURFACE: &str = include_str!("../../../models/mk8dx-4.0.0-surface.v1.json");
 const BOOST: &str = include_str!("../../../models/mk8dx-4.0.0-boost.v1.json");
+const GRAVITY: &str = include_str!("../../../models/mk8dx-4.0.0-gravity.v1.json");
 const INPUT_PATH: &str = include_str!("../../../models/mk8dx-4.0.0-input-path.v1.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -224,6 +225,47 @@ impl InputPath {
     /// Host time at which to read the key state for an update observed at `observed_seconds`.
     pub fn key_time(&self, observed_seconds: f64) -> f64 {
         observed_seconds - self.delay_seconds
+    }
+}
+
+/// Vertical acceleration while the kart is off the road, measured on Excitebike Arena
+/// (`models/mk8dx-4.0.0-gravity.v1.json`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Gravity {
+    /// Change of the vertical movement per update (negative is down), native units per update
+    /// squared.
+    pub per_update: f64,
+    pub game_version: String,
+    pub main_build_id: String,
+}
+
+impl Gravity {
+    pub fn checked_in() -> Result<Self, String> {
+        Self::from_json(GRAVITY)
+    }
+
+    pub fn from_json(doc: &str) -> Result<Self, String> {
+        let value: Value = serde_json::from_str(doc).map_err(|err| err.to_string())?;
+        let header: Header = parse(&value, "gravity header")?;
+        if header.synthetic {
+            return Err(format!("{} is synthetic", header.id));
+        }
+        let per_update = value["parameters"]["gravity_per_update"]
+            .as_f64()
+            .ok_or("gravity: gravity_per_update is missing")?;
+        if per_update >= 0.0 {
+            return Err("gravity: gravity_per_update must be negative (down)".into());
+        }
+        Ok(Self {
+            per_update,
+            game_version: header.game_version,
+            main_build_id: header.main_build_id,
+        })
+    }
+
+    /// The acceleration in native units per second squared (negative is down).
+    pub fn per_second_squared(&self) -> f64 {
+        self.per_update / (STEP_SECONDS * STEP_SECONDS)
     }
 }
 
@@ -585,6 +627,18 @@ mod tests {
         assert!((p.step(&s, Input::default()).speed - 4.9).abs() < 1e-12);
         s.speed = -4.0;
         assert!((p.step(&s, Input::default()).speed + 3.8).abs() < 1e-12);
+    }
+
+    #[test]
+    fn gravity_is_loaded_and_agrees_with_the_other_model_files() {
+        let g = Gravity::checked_in().unwrap();
+        assert!((g.per_update + 0.1441).abs() < 1e-3);
+        assert!((g.per_second_squared() + 518.7).abs() < 0.5);
+        let p = params();
+        assert_eq!(g.game_version, p.game_version);
+        assert_eq!(g.main_build_id, p.main_build_id);
+        let synthetic = r#"{"id":"x","game_version":"4.0.0","main_build_id":"00","synthetic":true,"parameters":{"gravity_per_update":-0.1}}"#;
+        assert!(Gravity::from_json(synthetic).is_err());
     }
 
     #[test]
