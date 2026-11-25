@@ -173,6 +173,8 @@ pub struct RapierKart {
     gravity: Option<Vector>,
     /// Ballistic velocity (per second) while the kart is off the road.
     air_velocity: Option<Vector>,
+    /// The body's height at the start of the previous update, to get its last vertical movement.
+    previous_y: Option<Real>,
 }
 
 impl RapierKart {
@@ -242,6 +244,7 @@ impl RapierKart {
             origin,
             gravity: None,
             air_velocity: None,
+            previous_y: None,
         }
     }
 
@@ -320,6 +323,9 @@ impl RapierKart {
             body.translation().y,
             body.translation().z,
         );
+        // The kart's last vertical movement, per update: what it carries over a crest.
+        let last_rise = self.previous_y.map_or(0.0, |previous| y - previous);
+        self.previous_y = Some(y);
         if let (Some(velocity), Some(g)) = (self.air_velocity, self.gravity) {
             // Vertical: gravity. Horizontal: the model's movement, because the measured ground
             // laws (throttle, coast, steering) are assumed unchanged in the air (hypothesis).
@@ -352,12 +358,15 @@ impl RapierKart {
             }
             if let Some(g) = self.gravity {
                 let ahead = (x + vx * dt, z + vz * dt);
-                let ballistic_y = y + vy * dt + g.y * dt * dt;
+                // The ballistic path continues the last movement, not the slope under the kart:
+                // after a crest the road falls away from where the kart was heading, and a
+                // test on the new slope's vertical speed would follow the road down instead.
+                let ballistic_y = y + last_rise + g.y * dt * dt;
                 let road_ahead =
                     Self::surface(&self.world, ahead.0, ahead.1, ballistic_y, Some(self.body))
                         .map(|(h, nn)| h + KART_HALF_EXTENTS[1] / nn.y.max(1e-3));
                 if road_ahead.is_none_or(|h| ballistic_y - h > TAKEOFF_GAP) {
-                    let leaving = Vector::new(vx, vy + g.y * dt, vz);
+                    let leaving = Vector::new(vx, last_rise * per_second + g.y * dt, vz);
                     self.air_velocity = Some(leaving);
                     self.world.bodies[self.body].set_linvel(leaving, true);
                     self.world.step();
@@ -578,6 +587,45 @@ mod tests {
         );
         assert!(k.clearance().abs() < 0.1, "clearance {}", k.clearance());
         assert!(k.body_position()[1].abs() < 0.1);
+    }
+
+    #[test]
+    fn leaves_the_crest_where_a_climb_turns_into_a_descent_whatever_the_phase() {
+        // A 5 degree hill with a short top and a descent of the same grade. The kart reaches the
+        // crest at a different fraction of an update for each start offset; testing the new
+        // slope's vertical speed instead of the last movement missed the take-off for some.
+        for offset in 0..14 {
+            let ground = Ground::with_ramps(&[Ramp {
+                start_z: -300.0 - offset as f32 * 0.5,
+                center_x: 0.0,
+                half_width: 50.0,
+                length: 200.0,
+                grade_deg: 5.0,
+                top_length: 60.0,
+                down_length: 200.0,
+            }]);
+            let params = Params::checked_in(Racer::Mario, 0, SteeringFit::Refit).unwrap();
+            let mut k =
+                RapierKart::with_ground(params, State::at_rest([0.0, 0.0, 0.0], 180.0), &ground);
+            k.set_gravity(Some(RapierKart::measured_gravity()));
+            let drive = Input {
+                throttle: true,
+                ..Input::default()
+            };
+            let mut flights = 0;
+            let mut was = false;
+            for _ in 0..400 {
+                k.step(drive);
+                let now = k.is_airborne();
+                flights += usize::from(now && !was);
+                was = now;
+                if k.body_position()[2] < -620.0 {
+                    break;
+                }
+            }
+            // One flight off the climb's crest and one off the top's end.
+            assert!(flights >= 2, "offset {offset}: {flights} flights");
+        }
     }
 
     #[test]
