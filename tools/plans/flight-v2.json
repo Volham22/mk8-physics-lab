@@ -1,0 +1,120 @@
+{
+ "n1": [
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.4
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.6
+  },
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 6.0
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 3.0
+  }
+ ],
+ "n2": [
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.7
+  },
+  {
+   "phase": "right_tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.25
+  },
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.6
+  },
+  {
+   "phase": "brake_tap",
+   "keys": [
+    "a",
+    "s"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 3.0
+  }
+ ],
+ "n3": [
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.5
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "brake",
+   "keys": [
+    "s"
+   ],
+   "seconds": 0.4
+  },
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 4.5
+  },
+  {
+   "phase": "left_tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.25
+  },
+  {
+   "phase": "throttle",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 3.0
+  }
+ ]
+}
