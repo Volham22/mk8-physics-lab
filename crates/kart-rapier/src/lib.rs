@@ -135,9 +135,12 @@ impl Ground {
     }
 }
 const MAX_SPEED_PER_SECOND: Real = 10_000.0;
-/// How far the road must fall below the kart's straight-line path in one update before gravity
-/// (when switched on) lets the kart leave it. A choice, not a measurement.
-const TAKEOFF_GAP: Real = 0.5;
+/// How far the road must fall below the kart's ballistic path (its last movement plus gravity) in
+/// one update before the kart leaves the road, in native units. Chosen from the replay of the
+/// Excitebike captures on the crawled road profile (`tools/takeoff_eval.py`): on `r1` and `e1`
+/// values of 0.1 to 0.2 gave the best per-update agreement, and 0.2 against 0 on the held-out
+/// `e2` gave 91.3% against 89.7% with half the spurious hops. One lane of one course.
+const TAKEOFF_GAP: Real = 0.2;
 
 /// A wedge-shaped ramp on the flat plane, rising along -z.
 #[derive(Clone, Copy, Debug)]
@@ -301,9 +304,10 @@ impl RapierKart {
     /// speed along the road: horizontally by the model's heading, vertically so that the
     /// velocity lies in the road plane, plus a correction that keeps it on the surface.
     ///
-    /// With gravity on (the measured value, see [`RapierKart::measured_gravity`]): if the road under the next position is more
-    /// than `TAKEOFF_GAP` below the straight-line path, the kart takes off with that velocity
-    /// and falls under gravity. While airborne the model keeps stepping on the input (there is
+    /// With gravity on (the measured value, see [`RapierKart::measured_gravity`]): if the road
+    /// under the next position is more than `TAKEOFF_GAP` below the ballistic path (the kart's
+    /// movement continued, plus one update of gravity), the kart takes off with that movement
+    /// and falls under gravity from that update on, as in the captures. While airborne the model keeps stepping on the input (there is
     /// no measured air law), but the body's velocity is ballistic, and the kart lands when the
     /// road is met.
     pub fn step(&mut self, input: Input) {
@@ -346,15 +350,16 @@ impl RapierKart {
                 vz = mz * scale;
                 vy = climb * scale;
             }
-            if self.gravity.is_some() {
+            if let Some(g) = self.gravity {
                 let ahead = (x + vx * dt, z + vz * dt);
-                let path_y = y + vy * dt;
+                let ballistic_y = y + vy * dt + g.y * dt * dt;
                 let road_ahead =
-                    Self::surface(&self.world, ahead.0, ahead.1, path_y, Some(self.body))
+                    Self::surface(&self.world, ahead.0, ahead.1, ballistic_y, Some(self.body))
                         .map(|(h, nn)| h + KART_HALF_EXTENTS[1] / nn.y.max(1e-3));
-                if road_ahead.is_none_or(|h| path_y - h > TAKEOFF_GAP) {
-                    self.air_velocity = Some(Vector::new(vx, vy, vz));
-                    self.world.bodies[self.body].set_linvel(Vector::new(vx, vy, vz), true);
+                if road_ahead.is_none_or(|h| ballistic_y - h > TAKEOFF_GAP) {
+                    let leaving = Vector::new(vx, vy + g.y * dt, vz);
+                    self.air_velocity = Some(leaving);
+                    self.world.bodies[self.body].set_linvel(leaving, true);
                     self.world.step();
                     return;
                 }

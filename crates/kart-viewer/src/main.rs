@@ -4,8 +4,8 @@
 //! The physics is `kart-rapier` (which drives `kart-dynamics` from the versioned model files).
 //! This crate only draws it and turns keys into `kart_dynamics::Input`. Nothing here is a
 //! measurement. The gravity that makes the kart fly off the ramps is the value fitted to two
-//! Excitebike Arena captures (`models/mk8dx-4.0.0-gravity.v1.json`), the take-off rule is a
-//! choice, and the kart's size on screen is a choice (native
+//! Excitebike Arena captures (`models/mk8dx-4.0.0-gravity.v1.json`), the take-off rule was
+//! tuned on replays of those captures (`tools/takeoff_eval.py`), and the kart's size on screen is a choice (native
 //! units have no physical conversion). The 22.5 ms key delay measured on the emulator's injection
 //! path is not applied: it belongs to that path, not to the game.
 //!
@@ -356,7 +356,7 @@ fn hud(sim: Res<Sim>, mut text: Query<&mut Text, With<Hud>>) {
          x {:.0}  y {:.1}  z {:.0}   {}   boost {}\n\
          gravity {}\n\
          A throttle  S brake  Left/Right steer  E mushroom  G gravity  R reset\n\
-         Speed and steering follow the measured laws; gravity is an exploratory fit, the take-off rule is a choice.",
+         Speed and steering follow the measured laws; gravity and the take-off rule are fitted to Excitebike Arena captures.",
         state.speed,
         state.heading_deg.rem_euclid(360.0),
         sim.kart.grade_degrees().unwrap_or(0.0),

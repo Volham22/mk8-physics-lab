@@ -797,3 +797,25 @@ Height is in native units (the kart's 1.4669 degree tilt aside, apex heights abo
 **Decision.** No refit: the constant is within about 2.4% on fresh flights and a height error of about 4 units at the end of 20- to 50-update flights. Refitting on all four captures would only move it by a few percent and would make `e1` to `e3` training data, so it waits for a reason (a visible mismatch in the viewer) and another fresh session.
 
 Reproduce: `python3 tools/flight_eval.py --exclude e3:737 e3:750 e3:768 -- RUN:e1 RUN:e2 RUN:e3` with `RUN=captures/suyu-discovery-fw225-air-v1`.
+
+### Take-off and landing (captures `crawl`, replay on `r1`, `e1`, `e2`)
+
+**What was missing.** The road's height is not observed, and the long flights hide it: every fast capture flew over the same stretches, so the ground contacts of `t1` to `e3` leave holes (for example z -760 to -557 and -474 to -261). A **crawl** fixes it: `crawl` (plan `crawl` in `tools/plans/flight-v1.json`, 100 pulses of 0.2 s throttle and 0.5 s coast, speed 0.2 to 2.1, 4,434 updates, z 1912 to -3220, same launch) keeps the kart on the road, with 5 short flights left. Its ground contacts are the road profile along the lane x = -462 (`tools/road_profile.py`; the crawl drifted up to 13 units off the lane at points, and only updates within 1 unit are used). It is geometry: it feeds the replay below and is not a fit target.
+
+**Transitions seen in the movement vector** (about 25 flights; the read stream has occasional duplicated and merged updates that split flights, so only clean cases are quoted). (1) *Take-off:* the kart keeps the vertical movement it had on the ramp (for example +2.90 on a ramp, then +2.76, +2.59 as gravity acts) and gravity acts from the first update off the road (the first flight update changes the vertical movement by -0.138 to -0.175 against the fitted -0.144; the horizontal movement shows a one-update transient of -0.23 to +0.04). (2) *Landing:* the vertical movement collapses to the road slope within two or three updates (-3.40, -1.23, -0.00 on a flat landing; -5.19, -3.72, -1.44 on a slope), and the horizontal movement is kept (three clean flat landings change it by 0.5% or less). The model sets the vertical movement at once, one to two updates earlier than the game.
+
+**Replay and score.** `tools/takeoff_eval.py` replays a fast capture along z (observed z steps) on the crawl profile. The kart leaves the road when the ballistic height (last movement plus gravity) is above the road ahead by more than a threshold, then falls with the frozen gravity, and lands when the ballistic height reaches the road. An observed flight is a run of at least 4 updates more than 1 unit above the crawl profile. Results (threshold 0.2; the rule has no other parameter):
+
+| capture | role | height rms (rule) | height rms (never leaves the road) | per-update agreement | take-offs within 3 updates | landings within 3 updates |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `r1` | tuning | 3.62 | 32.7 | 91.5% | 60% | 40% |
+| `e1` | tuning | 9.13 | 19.9 | 93.4% | 50% | 50% |
+| `e2` | held out | 5.50 | 30.1 | 91.3% | 75% | 62% |
+
+The previous viewer rule (leaves when the straight-line height is more than 0.5 above the road) scores 5.0, 9.3 and 6.5 on height with 20 to 45% fewer matched take-offs. A sweep of the threshold on `r1` and `e1` (0 to 3.2) was flat to 0.2, then worse (1.6 or more drops the agreement to 79 to 86%); 0.2 on `e2` against 0 gives 91.3% against 89.7% per update and half the spurious hops (21 against 39). **The threshold 0.2 is tuned on `r1` and `e1` and checked on `e2`; `e2` is not used for it; `r1`, `e1` and `e2` all fed the gravity score, and the road profile is a third source.**
+
+**Remaining discrepancies.** The replay predicts 15 to 31 flights where 5 to 8 are observed over 1 unit high (many are hops of one to three updates over bumps in the profile, which the observation threshold hides); the take-off and landing updates are right to within 3 updates for half to three quarters of the observed ones; the height error reaches 18 to 46 units in the worst flights (a mismatched landing on a ramp face). The crawl profile has chords across the short crawl flights, the lane is one line of one course, and nothing here covers steering in the air, landing on a ramp face at an angle, or the wall contacts.
+
+**Assumptions introduced.** (1) The kart leaves the road and lands by the ballistic rule above (kart-rapier constant `TAKEOFF_GAP` = 0.2 native units); (2) the horizontal movement is preserved at landing and in flight; (3) the vertical movement at landing is the road slope at once. All three rest on the lane x = -462 of Excitebike Arena at Mario's speeds of 3 to 7.
+
+Reproduce: `python3 tools/takeoff_eval.py --threshold 0.2 RUN:crawl RUN:r1 RUN:e1 RUN:e2` with `RUN=captures/suyu-discovery-fw225-air-v1`.

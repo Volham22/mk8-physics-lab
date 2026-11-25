@@ -97,5 +97,1207 @@
    "keys": [],
    "seconds": 3.0
   }
+ ],
+ "crawl": [
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  },
+  {
+   "phase": "pulse",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 0.5
+  }
  ]
 }
