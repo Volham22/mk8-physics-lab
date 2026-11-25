@@ -42,9 +42,12 @@ pub struct InputRow {
     /// The Mushroom is used at this update.
     #[serde(default)]
     pub item: bool,
-    /// The kart is airborne at this update (path direction held).
+    /// The kart is airborne at this update (speed laws on the horizontal movement).
     #[serde(default)]
     pub airborne: bool,
+    /// Airborne and past the path-freeze delay (path direction held).
+    #[serde(default)]
+    pub path_hold: bool,
     /// The kart is past the apex of its flight (the drag regime of the air law).
     #[serde(default)]
     pub air_drag: bool,
@@ -161,6 +164,7 @@ fn input_of(row: &InputRow) -> Input {
         },
         item: row.item,
         airborne: row.airborne,
+        path_hold: row.path_hold,
         air_drag: row.air_drag.then(|| {
             AirLaw::checked_in()
                 .expect("checked-in air law")

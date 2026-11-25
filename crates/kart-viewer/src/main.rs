@@ -322,6 +322,7 @@ fn step_sim(mut sim: ResMut<Sim>, mut keys: ResMut<Keys>) {
         surface: kd::Surface::Road,
         item: std::mem::take(&mut keys.item),
         airborne: false,
+        path_hold: false,
         air_drag: None,
     };
     sim.kart.step(input);

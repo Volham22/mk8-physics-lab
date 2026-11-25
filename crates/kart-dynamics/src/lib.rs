@@ -59,10 +59,14 @@ pub struct Input {
     pub surface: Surface,
     /// The Mushroom is used at this update (the key press as it reaches the game).
     pub item: bool,
-    /// The kart is off the ground and past `AirLaw::path_freeze_delay_updates`. Hypothesis from five
-    /// flights (`n2`, `s1` to `s3`): steering still turns the chassis, but the direction of travel
-    /// is not rotated toward it until the kart lands. Supplied by the world, like `surface`.
+    /// The kart is off the ground: the speed laws act on the horizontal movement (the speed along
+    /// a ramp is larger than its horizontal part). Supplied by the world, like `surface`.
     pub airborne: bool,
+    /// Airborne and past `AirLaw::path_freeze_delay_updates`. Hypothesis from nine flights (`n2`,
+    /// `s1` to `s3`, `f3`): steering still turns the chassis, but the direction of travel is not
+    /// rotated toward it until the kart lands; before the delay the ground frame law still
+    /// rotates it.
+    pub path_hold: bool,
     /// While airborne and past the apex of the flight: the factor the speed is multiplied by in
     /// place of the throttle and coast laws (`AirLaw::drag_per_update`). Supplied by the world
     /// when `AirLaw::drag_active` says so.
@@ -543,7 +547,7 @@ impl Params {
         // In the air the speed laws act on the horizontal movement (the speed along a ramp is
         // larger than its horizontal part, and the throttle step was measured on the latter).
         let flat = state.movement[0].hypot(state.movement[2]);
-        let in_air = input.airborne || input.air_drag.is_some();
+        let in_air = input.airborne;
         let v_prev = if in_air && flat > 1e-9 {
             flat.copysign(state.speed)
         } else {
@@ -610,11 +614,13 @@ impl Params {
         let fwd = [h.sin(), 0.0, h.cos()];
         let along = state.movement[0] * fwd[0] + state.movement[2] * fwd[2];
         let keep = 1.0 - self.lateral_gain;
-        let movement = if input.airborne && flat > 1e-9 {
-            // In the air the path keeps its direction; the speed law sets its length.
+        let movement = if input.path_hold && flat > 1e-9 {
+            // The path keeps its direction; the speed law sets its length.
             let k = speed.abs() / flat;
             [state.movement[0] * k, 0.0, state.movement[2] * k]
         } else {
+            // Ground frame law. In the air `speed` is the horizontal speed, which is the along-
+            // heading part of the horizontal movement.
             [
                 speed * fwd[0] + keep * (state.movement[0] - along * fwd[0]),
                 0.0,
@@ -676,6 +682,7 @@ mod tests {
         surface: Surface::Road,
         item: false,
         airborne: false,
+        path_hold: false,
         air_drag: None,
     };
 
@@ -947,6 +954,7 @@ mod tests {
                 &air,
                 Input {
                     airborne: true,
+                    path_hold: true,
                     ..turn
                 },
             );
@@ -986,6 +994,7 @@ mod tests {
         let air = Input {
             throttle: true,
             airborne: true,
+            path_hold: true,
             air_drag: Some(law.drag_per_update),
             ..Input::default()
         };

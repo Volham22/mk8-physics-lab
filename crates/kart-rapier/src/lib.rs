@@ -434,7 +434,8 @@ impl RapierKart {
     /// road is met.
     pub fn step(&mut self, mut input: Input) {
         if self.air_velocity.is_some() {
-            input.airborne = self.air_updates >= self.air_law.path_freeze_delay_updates;
+            input.airborne = true;
+            input.path_hold = self.air_updates >= self.air_law.path_freeze_delay_updates;
             input.air_drag = self
                 .air_law
                 .drag_active(self.air_updates, self.takeoff_rise, self.gravity_per_update)
