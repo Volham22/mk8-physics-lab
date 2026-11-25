@@ -321,6 +321,7 @@ fn step_sim(mut sim: ResMut<Sim>, mut keys: ResMut<Keys>) {
         steer: keys.steer,
         surface: kd::Surface::Road,
         item: std::mem::take(&mut keys.item),
+        airborne: false,
     };
     sim.kart.step(input);
 }

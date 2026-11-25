@@ -42,6 +42,9 @@ pub struct InputRow {
     /// The Mushroom is used at this update.
     #[serde(default)]
     pub item: bool,
+    /// The kart is airborne at this update (path direction held).
+    #[serde(default)]
+    pub airborne: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -154,6 +157,7 @@ fn input_of(row: &InputRow) -> Input {
             Surface::Road
         },
         item: row.item,
+        airborne: row.airborne,
     }
 }
 

@@ -58,6 +58,10 @@ pub struct Input {
     pub surface: Surface,
     /// The Mushroom is used at this update (the key press as it reaches the game).
     pub item: bool,
+    /// The kart is off the ground at this update. Hypothesis from five flights (`n2`, `s1` to
+    /// `s3`): steering still turns the chassis, but the direction of travel is not rotated toward
+    /// it until the kart lands. Supplied by the world, like `surface`.
+    pub airborne: bool,
 }
 
 /// Kart state after an update. World frame: heading is `atan2(forward_x, forward_z)` in degrees,
@@ -526,11 +530,18 @@ impl Params {
         let fwd = [h.sin(), 0.0, h.cos()];
         let along = state.movement[0] * fwd[0] + state.movement[2] * fwd[2];
         let keep = 1.0 - self.lateral_gain;
-        let movement = [
-            speed * fwd[0] + keep * (state.movement[0] - along * fwd[0]),
-            0.0,
-            speed * fwd[2] + keep * (state.movement[2] - along * fwd[2]),
-        ];
+        let flat = state.movement[0].hypot(state.movement[2]);
+        let movement = if input.airborne && flat > 1e-9 {
+            // In the air the path keeps its direction; the speed law still sets its length.
+            let k = speed.abs() / flat;
+            [state.movement[0] * k, 0.0, state.movement[2] * k]
+        } else {
+            [
+                speed * fwd[0] + keep * (state.movement[0] - along * fwd[0]),
+                0.0,
+                speed * fwd[2] + keep * (state.movement[2] - along * fwd[2]),
+            ]
+        };
         let position = [
             state.position[0] + movement[0],
             state.position[1],
@@ -585,6 +596,7 @@ mod tests {
         steer: 0,
         surface: Surface::Road,
         item: false,
+        airborne: false,
     };
 
     #[test]
@@ -836,6 +848,37 @@ mod tests {
         );
         let persistence = 1.0 - 0.255;
         assert!((next.movement[0] - persistence).abs() < 1e-9);
+    }
+
+    #[test]
+    fn airborne_steering_turns_the_chassis_but_not_the_path() {
+        let p = params();
+        let mut s = State::at_rest([0.0; 3], 180.0);
+        s.speed = 6.0;
+        s.movement = [0.0, 0.0, -6.0];
+        let turn = Input {
+            throttle: true,
+            steer: -1,
+            ..Input::default()
+        };
+        let (mut air, mut ground) = (s.clone(), s.clone());
+        for _ in 0..12 {
+            air = p.step(
+                &air,
+                Input {
+                    airborne: true,
+                    ..turn
+                },
+            );
+            ground = p.step(&ground, turn);
+        }
+        assert!((air.heading_deg - 180.0).abs() > 3.0);
+        assert!(air.movement[0].abs() < 1e-9, "path direction is held");
+        assert!(
+            ground.movement[0].abs() > 0.1,
+            "the ground law rotates the path"
+        );
+        assert!((air.movement[2].abs() - air.speed.abs()).abs() < 1e-9);
     }
 
     #[test]

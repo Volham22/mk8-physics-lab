@@ -414,7 +414,8 @@ impl RapierKart {
     /// and falls under gravity from that update on, as in the captures. While airborne the model keeps stepping on the input (there is
     /// no measured air law), but the body's velocity is ballistic, and the kart lands when the
     /// road is met.
-    pub fn step(&mut self, input: Input) {
+    pub fn step(&mut self, mut input: Input) {
+        input.airborne = self.air_velocity.is_some();
         self.state = self.params.step(&self.state, input);
         let per_second = 1.0 / STEP_SECONDS as Real;
         let dt = STEP_SECONDS as Real;
