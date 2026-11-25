@@ -12,12 +12,16 @@
 //! forward axis and the measured speed laws show no grade term (see the slope section of the
 //! report). So the body moves at the model's speed along the road surface: its horizontal motion
 //! is the model's heading and the vertical motion follows the surface under it. There is no
-//! gravity and no airtime by default: no free flight was observed in any capture, so there is no
-//! gravity before the Excitebike captures. Gravity can be switched on with
-//! [`RapierKart::set_gravity`]: it then takes the kart off the road where the road falls away.
-//! The gravity value is measured; the take-off rule is an **unmeasured assumption** (see the
-//! airborne notes on `step`). Collisions with walls and boosts are not
-//! modelled here.
+//! gravity and no airtime by default. Gravity can be switched on with [`RapierKart::set_gravity`]:
+//! the kart then takes off where the road falls away, flies under the measured constant gravity
+//! (`models/mk8dx-4.0.0-gravity.v1.json`) and lands where the road is met. In the air the model
+//! follows the flight laws of `models/mk8dx-4.0.0-air.v1.json` (item 19): the speed laws act on the
+//! horizontal movement and give way to a drag of 0.9975 per update after the apex of the flight
+//! plus 4 updates; the path keeps rotating toward the heading for 6 updates after take-off and is
+//! then held (steering turns the chassis only). The take-off rule (`TAKEOFF_GAP`) is an
+//! **unmeasured choice**; it takes off about 4 updates before the game's gravity onset on every
+//! ramp of Excitebike's start lane (probably the crawled mesh). Measured on Mario, standard
+//! equipment and that one lane only. Collisions with walls and drift are not modelled here.
 //!
 //! The engine runs headless through the `rapier` crate that `bevy_rapier3d` re-exports. No Bevy
 //! app, window or renderer is created.
@@ -429,9 +433,11 @@ impl RapierKart {
     /// With gravity on (the measured value, see [`RapierKart::measured_gravity`]): if the road
     /// under the next position is more than `TAKEOFF_GAP` below the ballistic path (the kart's
     /// movement continued, plus one update of gravity), the kart takes off with that movement
-    /// and falls under gravity from that update on, as in the captures. While airborne the model keeps stepping on the input (there is
-    /// no measured air law), but the body's velocity is ballistic, and the kart lands when the
-    /// road is met.
+    /// and falls under gravity from that update on, as in the captures. While airborne the model
+    /// keeps stepping on the input with the air flags set (`Input::airborne`, `path_hold` after
+    /// the path-freeze delay, `air_drag` after the apex plus delay, from `AirLaw`), the body's
+    /// velocity is ballistic vertically, and the kart lands where the road is met. Landing on an
+    /// up-slope multiplies the speed by `AirLaw::landing_uphill_speed_gain` (1.0, not adopted).
     pub fn step(&mut self, mut input: Input) {
         if self.air_velocity.is_some() {
             input.airborne = true;
@@ -455,8 +461,8 @@ impl RapierKart {
         let last_rise = self.previous_y.map_or(0.0, |previous| y - previous);
         self.previous_y = Some(y);
         if let (Some(velocity), Some(g)) = (self.air_velocity, self.gravity) {
-            // Vertical: gravity. Horizontal: the model's movement, because the measured ground
-            // laws (throttle, coast, steering) are assumed unchanged in the air (hypothesis).
+            // Vertical: gravity. Horizontal: the model's movement, which follows the air law
+            // (flags set at the top of `step`).
             let velocity = Vector::new(
                 (self.state.movement[0] / STEP_SECONDS) as Real,
                 velocity.y,
@@ -827,6 +833,10 @@ mod tests {
             }
         }
         let ((a, z0), (b, z1)) = (start.unwrap(), landing.unwrap());
+        eprintln!(
+            "first jump: take-off z {z0:.0}, {} updates in the air, apex {apex:.1}, landing z {z1:.0}",
+            b - a
+        );
         assert!((z0 - 962.0).abs() < 15.0, "take-off at z {z0}");
         assert!((40..=60).contains(&(b - a)), "flight of {} updates", b - a);
         assert!((z1 - 642.0).abs() < 40.0, "landing at z {z1}");
