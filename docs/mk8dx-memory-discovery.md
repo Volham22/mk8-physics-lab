@@ -686,3 +686,46 @@ The steering and brake tools have their own synthetic tests in `tests/test_steer
 **Reverse table below 0.5.** 14 reverse taps from rest (`l5`, `dev1`, `eval1`) and 9 forward taps from rest, with 22.5 ms press and 20 ms release delays: the best scale on the model's yaw rate is 1.02 (sd 0.04) for reverse and 1.03 (sd 0.02) for forward; only the shortest tap (61 ms, `l5`) is off, by 15%. A floor of about 0.026 degrees per update remains in the reverse taps' yaw-rate RMS whatever the delays. Neither the reverse table nor the forward one needs a change from this data; no model file changed.
 
 **Assumptions and limits.** One launch, one course, Mario with default equipment. The delays are on a 5 ms grid and the press and release delays trade against each other on short taps. The key-down time is the driver's send time. The alignment hypothesis rests on 3 presses from one capture.
+
+## Paired steering runs and pedal releases
+
+On 2026-11-25 the frozen model at `ddadfc8` was tested on Mario Kart Stadium in a 150cc Solo Time Trial with Mario, standard equipment and zero coins at the grid. The launch inventory in `captures/suyu-discovery-fw225-paired-v2/` records MK8DX 4.0.0, Suyu `2b16baf506886ab7df9c4df0b48ae43e047aa593+mk8lab.2`, and loader main ID `2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000`. The driver used Vulkan and firmware 22.5.0. Raw bounded reads, per-frame telemetry, phase and key logs, and screenshots are preserved in the capture directory.
+
+**Alignment and late presses.** Three completed runs started at the same grid position and held throttle for 1.45 s before four alternating 120 ms taps. Between taps, `plain1` used a fixed 120 ms gap in place of the alignment phase. In `align1` and `align2` the driver read the heading and steered back toward the axis for 197–253 ms. Both conditions also had 240 ms for yaw to decay before that phase and 320 ms after it. The first tap of each run preceded any alignment and serves as a control. The fourth run, `plain2`, was interrupted during run-up and is excluded from all reported metrics. Its raw capture and the preliminary scenario export and score containing it were deleted at the user's request. Use `completed-scenarios.ndjson` and `completed-score.json` for the three completed runs. The three completed guest streams reported zero drops.
+
+| Planned presses | Late (>45 ms) | First yaw response after key-down |
+| --- | ---: | ---: |
+| First tap of each run | 0/3 | 29.6–36.9 ms |
+| Following a fixed gap | 0/3 | 30.5–42.5 ms |
+| Following alignment | 0/6 | 23.8–43.3 ms |
+
+This paired test did not reproduce the earlier excess of late presses after alignment. Six exposed taps give little power to detect a rare delay. Steering corrections and the duration of the gap also changed together, so the comparison cannot isolate the cost of polling.
+
+**Steering at speed.** Score the 12 planned taps from 65 ms before key-down to 220 ms after key-up, ending before z = −1300. At the frozen 22.5 ms delay the yaw-rate RMS per tap was 0.0008–0.1877 degrees/update. Fitting press and release delays per tap on a 5 ms grid gave 0.0008–0.0061. Only the fixed-delay scores are held out. The fitted values describe input-timing sensitivity on these same observations. The prior low-speed forward and reverse checks are in the preceding section.
+
+**Scenario scores and regression.** On the three complete free runs (1,288 updates), speed RMSE was 0.0198 native units/update and heading RMSE was 1.2032 degrees. In 11 seeded windows (1,180 updates) they were 0.0128 and 0.5044. These are the before and after values because the physics and input-path parameters stayed frozen. The largest free-run heading error was 3.28 degrees. Rerunning the original 52-stretch suite (5,955 updates) produced byte-identical before and after reports. Its original fit-status labels still apply.
+
+Reproduce the steering measurements with the commands below. The full-run scenario score includes travel beyond the short tap windows.
+
+```sh
+run="$PWD/captures/suyu-discovery-fw225-paired-v2"
+python3 tools/paired_taps.py "$run" plain1 align1 align2
+python3 tools/heldout_scenarios.py --run "$run" --labels plain1,align1,align2 --out "$run/completed-scenarios.ndjson"
+cargo run --locked -p simulation-runner -- score "$run/completed-scenarios.ndjson" "$run/completed-score.json"
+```
+
+**Recovery launch.** A daemon interruption stopped the driver during `plain2`. The recovery launch `captures/suyu-discovery-fw225-paired-v3/` records the same loader main ID, game version, emulator build and firmware. Its initial `release` attempt began at z = −1960.98 beside the far wall and is excluded from release estimates. The raw telemetry, guest stream and phase log were deleted at the user's request because of wall contamination. The exclusion record remains. Navigation on this launch required operator assistance because the driver's confirm inputs failed to advance the menus.
+
+**Checks.** Cargo tests, Clippy, Ruff checks and the 43 Python tests passed. The Linux formatting check found an existing array-formatting difference in `crates/kart-dynamics/src/lib.rs` at the `Params::checked_in` call. The new analysis scripts pass Ruff formatting. This investigation introduced no physics parameter assumptions. Its timing diagnostics assume that the previously measured coast multipliers identify the first released update on clean road, with unavailable reads and large observation gaps excluded.
+
+The completed `plain1` and `align1` runs also bracket throttle release at 7.01 and 6.60 native units/update. The last driven and first coasting updates place the transition at 11.9–32.8 ms and 12.0–30.8 ms after key-up. Both intervals contain the frozen 22.5 ms delay. These two road observations support the existing throttle-release timing at speed.
+
+The recovery attempt `release2` also began near the wall, at z = −1952.66. Its raw telemetry, guest stream and phase log were deleted at the user's request. The exclusion record remains. A preceding `gridcheck` read found z = 60 and speed zero, about 11 seconds earlier. The cause of this intervening acceleration remains unresolved. Both recovery release streams ended with zero reported drops. The clean low-speed pedal run is reported below. The 43 Python checks were rerun with socket permissions after a sandboxed repeat failed to create Unix sockets, and passed.
+
+**Clean pedal run and decision.** After the operator restarted and released the controls, `release3` began at the grid, speed zero. Six alternating brake and throttle pulses of 120, 220, 350, 180, 280 and 150 ms each had 3.5 s of coast after release. The first brake pulse produced no measurable response and is excluded from timing estimates. The remaining five brake releases were at reverse speeds 0.46–1.01 and six throttle releases at forward speeds 0.48–1.49. Zero telemetry drops were reported over 2,796 samples.
+
+`tools/pedal_release.py` finds the first road-coast update (0.98 forward or 0.95 reverse), requires the preceding update to be driven, and brackets the transition using bounded-read times. Brake intervals ranged from 9.0–27.7 ms to 16.8–35.8 ms after release. Throttle intervals ranged from 7.8–26.5 ms to 24.4–47.1 ms. Ten of eleven intervals contain 22.5 ms. All eleven contain 25 ms. The 2.5 ms difference from the frozen delay is small relative to a game update and these read brackets. This experiment supports a shared pedal-release delay at the measured resolution. It supplies no basis for distinct throttle, brake and steering release parameters. The intervals are recorded in `experiments/mk8dx-4.0.0-pedal-release.v1.json`.
+
+The frozen-model scenario score on `release3` gives speed RMSE 0.0315 over the 2,702-update free run and 0.0308 over 23 seeded windows (2,666 updates). Maximum speed error is 0.3759. The unresponsive first brake pulse and input timing remain discrepancies. Position-z RMSE is 12.91 over the free run and 1.72 in windows. Before and after metrics are identical because the investigation retained the frozen parameters. The grid start, clean straight, low-speed range and zero-coin assumption define the scope of this release test.
+
+Reproduce with `python3 tools/pedal_release.py captures/suyu-discovery-fw225-paired-v3 release3`. The timed phases for the paired steering runs and the pedal sequence are saved in `tools/plans/paired-v1.json`. The complete raw runs remain held-out evaluations of the frozen physics. The per-tap delay scans and any delay chosen from the pedal brackets are in-sample diagnostics. Further changes using these captures require another frozen model and fresh capture before evaluation.

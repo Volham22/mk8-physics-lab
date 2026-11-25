@@ -1,0 +1,570 @@
+{
+  "plain1": [
+    {
+      "phase": "runup",
+      "keys": [
+        "a"
+      ],
+      "seconds": 1.45
+    },
+    {
+      "phase": "tap0",
+      "keys": [
+        "a",
+        "Left"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay0",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "gap0",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "settle0",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap1",
+      "keys": [
+        "a",
+        "Right"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay1",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "gap1",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "settle1",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap2",
+      "keys": [
+        "a",
+        "Left"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay2",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "gap2",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "settle2",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap3",
+      "keys": [
+        "a",
+        "Right"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay3",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "gap3",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "settle3",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "end",
+      "keys": [],
+      "seconds": 0.3
+    }
+  ],
+  "align1": [
+    {
+      "phase": "runup",
+      "keys": [
+        "a"
+      ],
+      "seconds": 1.45
+    },
+    {
+      "phase": "tap0",
+      "keys": [
+        "a",
+        "Left"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay0",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "align0",
+      "align": {
+        "base": [
+          "a"
+        ],
+        "direction": "forward",
+        "tolerance_deg": 2,
+        "max_seconds": 0.25
+      }
+    },
+    {
+      "phase": "settle0",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap1",
+      "keys": [
+        "a",
+        "Right"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay1",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "align1",
+      "align": {
+        "base": [
+          "a"
+        ],
+        "direction": "forward",
+        "tolerance_deg": 2,
+        "max_seconds": 0.25
+      }
+    },
+    {
+      "phase": "settle1",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap2",
+      "keys": [
+        "a",
+        "Left"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay2",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "align2",
+      "align": {
+        "base": [
+          "a"
+        ],
+        "direction": "forward",
+        "tolerance_deg": 2,
+        "max_seconds": 0.25
+      }
+    },
+    {
+      "phase": "settle2",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap3",
+      "keys": [
+        "a",
+        "Right"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay3",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "align3",
+      "align": {
+        "base": [
+          "a"
+        ],
+        "direction": "forward",
+        "tolerance_deg": 2,
+        "max_seconds": 0.25
+      }
+    },
+    {
+      "phase": "settle3",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "end",
+      "keys": [],
+      "seconds": 0.3
+    }
+  ],
+  "align2": [
+    {
+      "phase": "runup",
+      "keys": [
+        "a"
+      ],
+      "seconds": 1.45
+    },
+    {
+      "phase": "tap0",
+      "keys": [
+        "a",
+        "Left"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay0",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "align0",
+      "align": {
+        "base": [
+          "a"
+        ],
+        "direction": "forward",
+        "tolerance_deg": 2,
+        "max_seconds": 0.25
+      }
+    },
+    {
+      "phase": "settle0",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap1",
+      "keys": [
+        "a",
+        "Right"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay1",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "align1",
+      "align": {
+        "base": [
+          "a"
+        ],
+        "direction": "forward",
+        "tolerance_deg": 2,
+        "max_seconds": 0.25
+      }
+    },
+    {
+      "phase": "settle1",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap2",
+      "keys": [
+        "a",
+        "Left"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay2",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "align2",
+      "align": {
+        "base": [
+          "a"
+        ],
+        "direction": "forward",
+        "tolerance_deg": 2,
+        "max_seconds": 0.25
+      }
+    },
+    {
+      "phase": "settle2",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "tap3",
+      "keys": [
+        "a",
+        "Right"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "decay3",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.24
+    },
+    {
+      "phase": "align3",
+      "align": {
+        "base": [
+          "a"
+        ],
+        "direction": "forward",
+        "tolerance_deg": 2,
+        "max_seconds": 0.25
+      }
+    },
+    {
+      "phase": "settle3",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.32
+    },
+    {
+      "phase": "end",
+      "keys": [],
+      "seconds": 0.3
+    }
+  ],
+  "release": [
+    {
+      "phase": "s0",
+      "keys": [
+        "s"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "coasts0",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "a0",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.12
+    },
+    {
+      "phase": "coasta0",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "s1",
+      "keys": [
+        "s"
+      ],
+      "seconds": 0.22
+    },
+    {
+      "phase": "coasts1",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "a1",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.22
+    },
+    {
+      "phase": "coasta1",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "s2",
+      "keys": [
+        "s"
+      ],
+      "seconds": 0.35
+    },
+    {
+      "phase": "coasts2",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "a2",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.35
+    },
+    {
+      "phase": "coasta2",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "s3",
+      "keys": [
+        "s"
+      ],
+      "seconds": 0.18
+    },
+    {
+      "phase": "coasts3",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "a3",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.18
+    },
+    {
+      "phase": "coasta3",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "s4",
+      "keys": [
+        "s"
+      ],
+      "seconds": 0.28
+    },
+    {
+      "phase": "coasts4",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "a4",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.28
+    },
+    {
+      "phase": "coasta4",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "s5",
+      "keys": [
+        "s"
+      ],
+      "seconds": 0.15
+    },
+    {
+      "phase": "coasts5",
+      "keys": [],
+      "seconds": 3.5
+    },
+    {
+      "phase": "a5",
+      "keys": [
+        "a"
+      ],
+      "seconds": 0.15
+    },
+    {
+      "phase": "coasta5",
+      "keys": [],
+      "seconds": 3.5
+    }
+  ]
+}

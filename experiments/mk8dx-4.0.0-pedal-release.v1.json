@@ -1,0 +1,74 @@
+{
+  "synthetic": false,
+  "model_commit": "ddadfc8",
+  "capture": "captures/suyu-discovery-fw225-paired-v3/release3.steer.ndjson",
+  "method": "road coast transitions bracketed by bounded read times",
+  "releases": [
+    {
+      "key": "a",
+      "speed": 0.4802131652832031,
+      "lower_ms": 7.843716,
+      "upper_ms": 26.454282
+    },
+    {
+      "key": "s",
+      "speed": -0.6162796020507812,
+      "lower_ms": 16.815359,
+      "upper_ms": 35.75191
+    },
+    {
+      "key": "a",
+      "speed": 1.0033149719238281,
+      "lower_ms": 24.365873,
+      "upper_ms": 47.09613
+    },
+    {
+      "key": "s",
+      "speed": -1.011136531829834,
+      "lower_ms": 9.032729,
+      "upper_ms": 27.695764
+    },
+    {
+      "key": "a",
+      "speed": 1.4891986846923828,
+      "lower_ms": 12.657497,
+      "upper_ms": 31.482337
+    },
+    {
+      "key": "s",
+      "speed": -0.5032578110694885,
+      "lower_ms": 13.678292,
+      "upper_ms": 32.452817
+    },
+    {
+      "key": "a",
+      "speed": 0.7838554978370667,
+      "lower_ms": 14.922739,
+      "upper_ms": 33.592617
+    },
+    {
+      "key": "s",
+      "speed": -0.842484176158905,
+      "lower_ms": 13.310107,
+      "upper_ms": 31.891739
+    },
+    {
+      "key": "a",
+      "speed": 1.215958595275879,
+      "lower_ms": 22.310294,
+      "upper_ms": 40.806374
+    },
+    {
+      "key": "s",
+      "speed": -0.4585878849029541,
+      "lower_ms": 12.648509,
+      "upper_ms": 31.467698
+    },
+    {
+      "key": "a",
+      "speed": 0.7091373205184937,
+      "lower_ms": 22.049512,
+      "upper_ms": 40.630713
+    }
+  ]
+}
