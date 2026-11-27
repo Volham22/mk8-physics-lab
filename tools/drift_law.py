@@ -25,6 +25,7 @@ listed with it. Entry, charge and release are not defined here: they are what 17
 
 Usage:
   drift_law.py windows RUN LABEL [--tail S]      one JSON row per `h` window
+  drift_law.py hops RUN LABEL...                  one row per hop: take-off, gravity, airtime, apex
   drift_law.py series RUN LABEL T0 T1             per-update rows between two capture seconds
 """
 
@@ -40,7 +41,8 @@ import frames_check as fc  # noqa: E402
 import steering_law as sl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-AIR_HEIGHT, AIR_VY = 0.02, 0.05
+AIR_HEIGHT, AIR_VY = 0.02, 0.05  # flags in quantities(); `windows` uses the slope-relative rule below
+TAKEOFF_VY, LANDING_VY = 0.3, 0.15  # vertical movement above / back near the ground slope, per update
 DELAY_MODEL = ROOT / "models/mk8dx-4.0.0-input-path.v1.json"
 
 
@@ -101,11 +103,18 @@ def cut(run, label, tail=3.0):
         iend = int(np.searchsorted(t, b + delay + tail))
         if i0 < 2 or i1 >= len(t):
             continue  # starts before the first update or ends past the capture: a missing observation
-        ground = float(np.median(u.P[max(0, i0 - 20) : i0, 1]))
-        h = u.P[:, 1] - ground
-        air = (h > AIR_HEIGHT) | (np.abs(u.M[:, 1]) > AIR_VY)
-        takeoff = next((i for i in range(i0, i1 + 1) if air[i]), None)
-        landing = None if takeoff is None else next((i for i in range(takeoff, len(t)) if not air[i]), None)
+        # Ground slope: the vertical movement before the press. A hop is a jump of the vertical
+        # movement above it (take-off) and a return to it (landing), so a slope or a sagging road is
+        # not a flight. Height is measured above the ground line extrapolated at that slope.
+        vy0 = float(np.median(u.M[max(0, i0 - 8) : i0, 1]))
+        h = u.P[:, 1] - (u.P[i0, 1] + vy0 * (np.arange(len(t)) - i0))
+        rel = u.M[:, 1] - vy0
+        takeoff = next((i for i in range(i0, i1 + 1) if rel[i] > TAKEOFF_VY), None)
+        landing = None
+        if takeoff is not None:
+            landing = next(
+                (i for i in range(takeoff + 3, len(t)) if abs(rel[i]) < LANDING_VY and rel[i - 1] < -TAKEOFF_VY / 2), None
+            )
         steer = active([k for k in keys if k[0] in ("Left", "Right")], t[i0] - delay, t[min(i1, len(t) - 1)] - delay)
         rows.append(
             {
@@ -131,6 +140,42 @@ def cut(run, label, tail=3.0):
             }
         )
     return rows
+
+
+def hops(run, label, gravity=None):
+    """One row per hop with a detected take-off and landing: take-off vertical movement above the
+    ground slope, the gravity fitted inside the flight (second difference of the vertical
+    movement), the airtime, the apex above the slope line and the frozen prediction |g| T^2 / 8
+    (`experiments/mk8dx-4.0.0-drift-predictions.v1.json`), and the horizontal speed change."""
+    if gravity is None:
+        gravity = abs(json.loads((ROOT / "models/mk8dx-4.0.0-gravity.v1.json").read_text())["parameters"]["gravity_per_update"])
+    u = fc.load(run, label)
+    out = []
+    for w in cut(run, label, tail=0.5):
+        a, b = w["i_takeoff"], w["i_landing"]
+        if a is None or b is None:
+            continue
+        i0 = w["i_press"]
+        vy0 = float(np.median(u.M[max(0, i0 - 8) : i0, 1]))
+        rel = u.M[:, 1] - vy0
+        flight = rel[a + 1 : b - 1]
+        g = float(np.mean(np.diff(flight))) if len(flight) > 2 else None
+        t_air = b - a
+        out.append(
+            {
+                "label": label,
+                "i_press": i0,
+                "hold_updates": w["hold_updates"],
+                "speed_at_press": round(w["speed_at_press"], 3),
+                "takeoff_vy": round(float(rel[a]), 3),
+                "gravity_in_flight": None if g is None else round(g, 4),
+                "airtime_updates": t_air,
+                "apex": round(w["peak_height"], 3),
+                "apex_predicted": round(gravity * t_air * t_air / 8, 3),
+                "speed_change_over_hop": round(float(u.V[b] - u.V[a - 1]), 4),
+            }
+        )
+    return out
 
 
 def _mean(x):
@@ -159,6 +204,9 @@ def main():
     w.add_argument("run")
     w.add_argument("label")
     w.add_argument("--tail", type=float, default=3.0)
+    h = sub.add_parser("hops")
+    h.add_argument("run")
+    h.add_argument("labels", nargs="+")
     s = sub.add_parser("series")
     s.add_argument("run")
     s.add_argument("label")
@@ -168,6 +216,10 @@ def main():
     if args.cmd == "windows":
         for row in cut(args.run, args.label, args.tail):
             print(json.dumps(row))
+    elif args.cmd == "hops":
+        for label in args.labels:
+            for row in hops(args.run, label):
+                print(json.dumps(row))
     else:
         series(args.run, args.label, args.t0, args.t1)
 

@@ -1004,3 +1004,36 @@ Session `captures/suyu-discovery-fw225-drift-v1/` (Git ignores it): MK8DX 4.0.0,
 **First drift (`sL`, observation, one run).** At speed 6.86 a Left tap of 0.3 s, then `h` and Left held. After the hop (14 updates) the chassis kept turning while the path turned more slowly: the slip angle (heading minus path) rose to a steady 50.7 degrees within about 70 updates, the yaw rate settled at 1.361 degrees per update (full Left alone gives 0.65 at that speed) and the path rate converged to 1.351. The speed fell from 6.86 to a steady 4.27, so the drift costs speed. The steady radius is 4.27 / (1.351 degrees in radians) = 181 units, far below the 450 guessed in the TODO and well inside the 300-unit road, but the kart still reached the left edge (x about 14) after 95 updates and hit the wall (speed -1.04 at 21.89 s); the rest of the capture is wall contact and must be cut. No spark colour was recorded (no video) and no mini-turbo release happened.
 
 **Not known yet.** Whether the stick tap before `h` matters for the entry (17.4), the build-up law of the slip, the yaw rate and speed at other stick values, and the charge stages (17.6). The drift direction followed the stick (Left); the hop alone adds a yaw burst (2.9 degrees per update at take-off, against 0.66 before).
+
+## Hops and a drift scout (item 17.3, 2026-11-27)
+
+Same session and setup as the section above (`captures/suyu-discovery-fw225-drift-v1/`, Git ignores it). Plans `hA` to `hF`, `sL`, `sM` and `sN` of `tools/plans/drift-v1.json`; `kA` is included in the hop table. `tools/drift_law.py hops` lists them; `tools/screen_video.py` recorded the kart (480x300 crop of the window, about 30 frames per second, host clock) for `sM` and `sN`. Chaining plans without a restart left the kart at a heading of 165 degrees, so `hC` after 19.5 s ran off the straight (x = 615, z = 1100, a boost pad or ramp: speed 9.39, height 36). That window is excluded; later plans restarted the race first.
+
+**The hop (observation, 14 clean hops).** At every speed from 0 to 7.4, with and without throttle, with `h` held for 0.1, 0.3, 0.5 s (`hA`) or 1 s (`hF`):
+
+| | value |
+|---|---|
+| vertical movement at the first airborne update, above the ground slope | 0.938 to 0.995, mostly 0.947 to 0.95 |
+| gravity inside the flight (mean second difference) | -0.1502 per update (-0.1500 to -0.1516 in 12 hops; -0.159 and -0.1176 in the two hops of `hC` at speed 1.7 and `sL`, whose flights touch other effects) |
+| airtime | 14 updates (13 in 4 of 14 hops) |
+| apex above the slope line | 3.35 to 3.59 (3.49 to 3.52 in 12 of 14) |
+| speed change over the hop | the throttle law exactly (`hF`: increments match the longitudinal model to the fourth decimal before, during and after the hop) |
+
+A hop adds a vertical movement of 0.95 and nothing else; the horizontal speed follows the ground throttle law in the air and after landing, as the air law says. The discrete sum 0.947 + 0.797 + ... reproduces the apex. Holding `h` does not lengthen the hop: `hF` held 54 updates and made one hop of 14 updates and apex 3.41, and `hA` taps of 6, 16 and 27 updates hopped the same way. The slope is real on the straight (vertical movement of -0.02 to -0.08 while rolling), so take-off and landing are read relative to it (`TAKEOFF_VY` 0.3, `LANDING_VY` 0.15 in `drift_law.py`).
+
+**Frozen predictions (scored without edits).** `experiments/mk8dx-4.0.0-drift-predictions.v1.json`, hop section: apex = |g| T^2 / 8 with g = -0.1441. For the 10 hops with T = 14 it holds within 3% (3.35 to 3.59 against 3.53). For the 4 hops with T = 13 the prediction is 3.04 and the measurements are 3.23 to 3.52 (up to 15% above), so the stated rejection criterion (10% on any hop) is met: the relation is wrong at integer airtimes because it ignores the discretisation. The gravity inside a hop is -0.1502, 4% stronger than -0.1441, which was a mean over long flights; the hypothesis in the air section (gravity -0.15 on the total vertical movement with the remainder damping) is consistent with this, but not tested here. **Next prediction should use the discrete form:** vertical movement 0.95 at take-off, minus 0.15 per update.
+
+**The take-off state is unchanged.** The yaw rate gains a burst at take-off (2.9 degrees per update against 0.66 before, `sL`), as the air law's path rotation rules describe, and the path direction is held in flight.
+
+**Drift scout (observation, one run each, wall limited).** All three started at about x = 180, speed 6.9, with the stick pressed 0.3 s before `h`.
+
+| run | stick during the drift | yaw rate | path rate | slip | speed | radius |
+|---|---|---|---|---|---|---|
+| `sL`, `sM` (inward) | Left | 1.33 to 1.36 | 1.23 to 1.30 (1.35 at the end of `sL`) | 50 degrees | 4.30 to 4.35 | 190 to 202 (181 from the final values of `sL`) |
+| `sN` (outward) | Right, after 0.5 s of Left | 0.32 | 0.29 | 45 degrees | 4.98 | about 980 |
+
+The radius is `speed / path rate in radians`. The stick therefore moves the radius from about 190 (inward) to about 980 (outward) while the slip stays near 45 to 50 degrees. Inward, the kart reaches the left wall (x about 0) after 95 updates; `sM` ended the drift at 71 updates (x = 42) and `sN` stayed on the road for the 3 s of the plan (one brush with the left wall near 22.8 s). The straight has room for about 1.3 s of an inward drift from its centre. A full third-stage charge may need a wider place (battle arena) or the outward stick.
+
+**Sparks and the release (observation).** The video of `sM` shows smoke at the wheels in the hop, blue sparks from about 21.2 s (press at 20.30 s, so about 0.9 s or 55 updates after the press, including the hop's 14 updates), and an orange flame after the release at 21.6 s. At the release the speed rose from 4.27 to 4.78 in four updates before the kart hit the wall, so the mini-turbo acts from about the release update (the boost profile needs a run with room). `sN` showed blue sparks from 21.2 s to 22.7 s and no orange spark before the wall brush. Orange and purple sparks have not been seen in a drift. `tools/spark_reference.py` is calibrated for blue (hue 180 to 215) and the orange flame (hue 10 to 35); the purple range is a guess, and its detections near the end of `sM` and `sN` are the end-of-run scene (to be checked). The video receive latency is not measured.
+
+**Remaining discrepancies and assumptions.** The hop law above is one kart (Mario, standard equipment), one course, 14 hops (12 clean of the contamination noted). The drift numbers are single runs that the wall cut. The stick tap before `h` was kept in all three drifts, so the entry rule is still open (17.4).

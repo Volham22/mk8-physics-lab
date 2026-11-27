@@ -12,15 +12,15 @@ it for this video path), which is carried as a constant offset, `--latency-ms`, 
 to be calibrated before a stage time is read at update precision.
 
 Colour classes are hue ranges of bright, saturated pixels inside a region of interest. The ranges
-below are a first guess from how the game looks (blue, then orange, then purple) and are NOT
-measured. `hist` prints the hue histogram of bright pixels so the ranges and the region can be
+below were calibrated for blue and orange on the 17.3 videos (see the constants); purple is a
+guess. `hist` prints the hue histogram of bright pixels so the ranges and the region can be
 set from the first real drift video; set them with `--roi x,y,w,h` and `--ranges`.
 
 Usage:
   spark_reference.py hist RUN LABEL --frames A:B --roi x,y,w,h
   spark_reference.py colours RUN LABEL --roi x,y,w,h [--ranges blue=190:250,orange=15:45,purple=265:330]
                      [--steer-label L] [--latency-ms 0]    write LABEL.sparks.v1.ndjson
-  spark_reference.py stages RUN LABEL            list the colour runs of the written file
+  spark_reference.py stages RUN LABEL [--gap 5]   list the colour runs of the written file
 """
 
 import argparse
@@ -32,9 +32,14 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-RANGES = {"blue": (190.0, 250.0), "orange": (15.0, 45.0), "purple": (265.0, 330.0)}  # degrees, guesses
-MIN_VALUE, MIN_SATURATION = 0.75, 0.5  # bright and saturated: a spark, not the road or the kart paint
-MIN_PIXELS = 12  # fewer pixels than this in the best class is "none"
+# Calibrated on the live videos `sM` and `sN` (item 17.3, 480x300 crop around the kart, bright
+# saturated pixels only): the blue spark is hue 180-215 (about 380 pixels per frame, none before the
+# drift) and the orange flame after a release is hue 10-35 (about 4,600 pixels; the kart's own gold
+# wheels and red paint give about 350 at most). The orange spark of stage 2 and the purple of stage 3
+# have not been seen yet: their ranges and counts are guesses.
+RANGES = {"blue": (180.0, 215.0), "orange": (10.0, 35.0), "purple": (265.0, 330.0)}  # degrees
+MIN_VALUE, MIN_SATURATION = 0.9, 0.4  # bright and saturated: a spark, not the road or the kart paint
+MIN_PIXELS = {"blue": 80, "orange": 1000, "purple": 80}  # pixels per frame; fewer than this is "none"
 
 
 def hue_sat_val(rgb):
@@ -60,8 +65,8 @@ def classify(roi_rgb, ranges=None):
     ranges = ranges or RANGES
     h, ok = bright(roi_rgb)
     counts = {name: int((ok & (h >= lo) & (h < hi)).sum()) for name, (lo, hi) in ranges.items()}
-    best = max(counts, key=counts.get)
-    return (best if counts[best] >= MIN_PIXELS else None), counts
+    found = {name: n / MIN_PIXELS[name] for name, n in counts.items() if n >= MIN_PIXELS[name]}
+    return (max(found, key=found.get) if found else None), counts
 
 
 def load_video(run, label):
@@ -129,7 +134,7 @@ def cmd_colours(args):
                     "min_saturation": MIN_SATURATION,
                     "min_pixels": MIN_PIXELS,
                     "latency_ms": args.latency_ms,
-                    "note": "hue ranges are guesses until calibrated on a real drift video",
+                    "note": "blue and orange calibrated on one session (sM, sN); purple is a guess",
                 }
             )
             + "\n"
@@ -152,10 +157,28 @@ def cmd_colours(args):
     print(out)
 
 
-def runs(rows):
+def fill_gaps(rows, gap):
+    """Sparks flicker: a run of at most `gap` frames without a colour between two frames of the
+    same colour takes that colour."""
+    colours = [r["colour"] for r in rows]
+    i = 0
+    while i < len(colours):
+        if colours[i] is None:
+            j = i
+            while j < len(colours) and colours[j] is None:
+                j += 1
+            if 0 < i and j < len(colours) and j - i <= gap and colours[i - 1] == colours[j]:
+                colours[i:j] = [colours[j]] * (j - i)
+            i = j
+        else:
+            i += 1
+    return [{**r, "colour": c} for r, c in zip(rows, colours, strict=True)]
+
+
+def runs(rows, gap=0):
     """Consecutive frames of one colour as (colour, first_frame, last_frame, t0_s, t1_s, first_update)."""
     out = []
-    for r in rows:
+    for r in fill_gaps(rows, gap) if gap else rows:
         if out and out[-1][0] == r["colour"]:
             out[-1][2], out[-1][4] = r["frame"], r["t_s"]
         else:
@@ -165,7 +188,9 @@ def runs(rows):
 
 def cmd_stages(args):
     rows = [json.loads(line) for line in open(Path(args.run) / f"{args.label}.sparks.v1.ndjson")][1:]
-    for colour, f0, f1, t0, t1, u0 in runs(rows):
+    for colour, f0, f1, t0, t1, u0 in runs(rows, args.gap):
+        if colour is None and args.skip_none:
+            continue
         print(f"{colour or 'none':7s} frames {f0}-{f1}  t {t0:.3f}-{t1:.3f} s  first update {u0}")
 
 
@@ -180,6 +205,9 @@ def main():
             p.add_argument("--roi", required=True)
         if name == "hist":
             p.add_argument("--frames", required=True)
+        if name == "stages":
+            p.add_argument("--gap", type=int, default=5, help="frames without a colour bridged inside one colour")
+            p.add_argument("--skip-none", action="store_true")
         if name == "colours":
             p.add_argument("--ranges")
             p.add_argument("--steer-label")

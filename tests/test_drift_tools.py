@@ -78,16 +78,24 @@ class DriftLawTests(unittest.TestCase):
 class SparkTests(unittest.TestCase):
     def test_classification_by_hue(self):
         spark = load_tool("spark_reference")
-        for colour, rgb in (("blue", (40, 120, 255)), ("orange", (255, 140, 20)), ("purple", (200, 60, 255))):
-            roi = np.zeros((10, 10, 3), np.uint8)
+        for colour, rgb in (("blue", (40, 200, 255)), ("orange", (255, 140, 20)), ("purple", (200, 60, 255))):
+            roi = np.zeros((40, 40, 3), np.uint8)
             roi[:] = rgb
             self.assertEqual(spark.classify(roi)[0], colour)
-        self.assertIsNone(spark.classify(np.full((10, 10, 3), 90, np.uint8))[0])
+        self.assertIsNone(spark.classify(np.full((40, 40, 3), 90, np.uint8))[0])
 
     def test_runs_merge_consecutive_frames(self):
         spark = load_tool("spark_reference")
         rows = [{"colour": c, "frame": i, "t_s": i / 60, "update": i} for i, c in enumerate([None, "blue", "blue", "orange"])]
         self.assertEqual([r[0] for r in spark.runs(rows)], [None, "blue", "orange"])
+
+
+    def test_flicker_gaps_are_bridged(self):
+        spark = load_tool("spark_reference")
+        cols = [None, "blue", None, None, "blue", None, None, None, None, None, None, None, "blue"]
+        rows = [{"colour": c, "frame": i, "t_s": i / 60, "update": i} for i, c in enumerate(cols)]
+        self.assertEqual([r[0] for r in spark.runs(rows, gap=2)], [None, "blue", None, "blue"])
+        self.assertEqual([r[0] for r in spark.runs(rows, gap=8)], [None, "blue"])
 
 
 class PredictionTests(unittest.TestCase):

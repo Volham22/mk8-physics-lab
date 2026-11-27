@@ -15,8 +15,11 @@ hops (17.3, no steering)
   hC  speed about 4: taps 0.1 and 0.5 s, then `h` held for 1.0 s
   hD  speed about 6.5: tap 0.2 s
   hE  at the limit: taps 0.1 and 0.5 s
+  hF  speed about 4: `h` held for 1.0 s (the hold of `hC` ran off the road in the live session)
 scouting (17.3, entry unknown, so a guess to be replaced after 17.4)
   sL, sR  at the limit: a tap of `h` with the stick already held, then both held for 3 s
+  sM      as sL but released after 1.3 s (before the wall of sL), to see the release and the sparks
+  sN      as sL for 0.5 s, then the stick flipped outward (Right) for 2.5 s: does a counter-steer keep the kart on the road?
 """
 
 import json
@@ -93,6 +96,8 @@ plans["hE"] = (
     + [ph("end", ["s"], 2.5)]
 )
 
+plans["hF"] = runup() + to_speed(1.0) + [ph("hold", ["a", "h"], 1.0), ph("after_hold", ["a"], 1.0), ph("end", ["s"], 1.5)]
+
 # --- 17.3 scouting ---------------------------------------------------------------------------
 for side in ("Left", "Right"):
     plans[f"s{side[0]}"] = (
@@ -100,6 +105,23 @@ for side in ("Left", "Right"):
         + to_speed(4.4)
         + [ph("stick", ["a", side], 0.3), ph("drift", ["a", side, "h"], 3.0), ph("release", ["a", side], 1.0), ph("end", ["s"], 2.0)]
     )
+
+plans["sM"] = (
+    runup()
+    + to_speed(4.4)
+    + [ph("stick", ["a", "Left"], 0.3), ph("drift", ["a", "Left", "h"], 1.3), ph("release", ["a", "Left"], 1.5), ph("end", ["s"], 2.0)]
+)
+plans["sN"] = (
+    runup()
+    + to_speed(4.4)
+    + [
+        ph("stick", ["a", "Left"], 0.3),
+        ph("drift_in", ["a", "Left", "h"], 0.5),
+        ph("drift_out", ["a", "Right", "h"], 2.5),
+        ph("release", ["a", "Right"], 1.0),
+        ph("end", ["s"], 2.0),
+    ]
+)
 
 for name, phases in plans.items():
     steering_plan.validate(phases)
