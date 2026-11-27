@@ -14,7 +14,6 @@ Without --press and --release the first `h` window of the key log is used (tools
 
 import argparse
 import json
-import struct
 import sys
 from pathlib import Path
 
