@@ -21,7 +21,7 @@
 //! then held (steering turns the chassis only). The take-off rule (`TAKEOFF_GAP`) is an
 //! **unmeasured choice**; it takes off about 4 updates before the game's gravity onset on every
 //! ramp of Excitebike's start lane (probably the crawled mesh). Measured on Mario, standard
-//! equipment and that one lane only. Collisions with walls and drift are not modelled here.
+//! equipment and that one lane only. Collisions with walls are not modelled here. The drift (hop, steady drift, charge, release and mini-turbo of `kart-dynamics`, items 17, 23 and 24) runs through the same step as on flat ground.
 //!
 //! The engine runs headless through the `rapier` crate that `bevy_rapier3d` re-exports. No Bevy
 //! app, window or renderer is created.

@@ -5,8 +5,10 @@
 //! the `main` build ID and the captures that support them. Nothing here reads the emulator.
 //!
 //! Scope of the measurements: 150cc Solo Time Trial, Mario or Baby Mario with default equipment,
-//! flat road, keyboard (full-deflection digital) input. Not modelled: boosts, drift, collisions,
-//! off-road surfaces, slopes, other racers and equipment, partial stick. See the model files'
+//! flat road, keyboard (full-deflection digital) input (and, for the drift laws, the `d` half stick). The
+//! Mushroom boost, the gravity and air laws and the drift ([`drift`]: hop, steady drift, charge, release and the stage 1
+//! mini-turbo) are modelled. Not modelled: collisions, off-road surfaces, drift stages 2 and 3 beyond table values, slopes in
+//! a drift, other racers and equipment, other partial stick values. See the model files'
 //! `not_covered` lists.
 
 use serde::Deserialize;

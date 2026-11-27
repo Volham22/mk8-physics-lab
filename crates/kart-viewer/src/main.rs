@@ -23,7 +23,10 @@
 //! during the hop. Sparks at the rear wheels appear once the charge counter passes a stage
 //! threshold (blue, orange, purple: only the first stage was seen in the game, the other two
 //! colours are a choice), grey smoke puffs leave the rear wheels during the steady drift (a choice,
-//! not measured), and a flame shows behind the kart while a release boost runs.
+//! not measured), and a flame shows behind the kart while a release boost runs. The motion itself is the drift
+//! model of `kart-dynamics` as of items 23 and 24: the stick response inside a drift (yaw jump, slip target by
+//! stick), the chassis swing back and the slow straightening after a release, and a new hop pressed during a release.
+//! Not drawn or not modelled: stage 2 and 3 boosts (table values only), the hop's path rotation, walls and grass.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::PrimitiveTopology;

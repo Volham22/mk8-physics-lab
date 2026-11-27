@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Fit the drift laws of `models/mk8dx-4.0.0-drift.v1.json` on the FIT set only (TODO 17.8).
 
+SUPERSEDED for the path, yaw and release laws by items 23 and 24 (`tools/drift_fit_23_24.py`, report section "Drift stick
+response and release"): `--out` would write the old schema (one slip offset, no jump, no release template) that the
+Rust model no longer reads, so it is refused. The printed fit values remain the 17.8 results.
+
 The fit set is the Left drifts `uA`..`uH` of the 17.5 plans (the split file `tools/plans/drift-steady-v1.split.json`),
 cut from the press to the release. Quantities are per update in the Left frame (Right drifts are mirrored by
 the sign), from `tools/drift_law.py`. Laws fitted by least squares:
@@ -118,6 +122,8 @@ def main():
     }
     print(json.dumps(result, indent=1))
     if args.out:
+        raise SystemExit("--out refused: the checked-in model has the item 23/24 schema; see tools/drift_fit_23_24.py")
+    if False:
         model = {
             "id": "mk8dx-4.0.0-drift-v1",
             "version": 1,
