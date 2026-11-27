@@ -1,0 +1,61 @@
+{
+ "fit": {
+  "uA": [
+   "L"
+  ],
+  "uB": [
+   "L"
+  ],
+  "uC": [
+   "L"
+  ],
+  "uD": [
+   "L"
+  ],
+  "uE": [
+   "L"
+  ],
+  "uF": [
+   "L"
+  ],
+  "uG": [
+   "L"
+  ],
+  "uH": [
+   "L"
+  ],
+  "uI": [
+   "L"
+  ]
+ },
+ "heldout": {
+  "uA": [
+   "R"
+  ],
+  "uB": [
+   "R"
+  ],
+  "uC": [
+   "R"
+  ],
+  "uD": [
+   "R"
+  ],
+  "uE": [
+   "R"
+  ],
+  "uF": [
+   "R"
+  ],
+  "uG": [
+   "R"
+  ],
+  "uH": [
+   "R"
+  ],
+  "uI": [
+   "R"
+  ]
+ },
+ "note": "fit = the first (Left) condition of every plan, held_out = the second (Right). Frozen before recording."
+}

@@ -42,6 +42,22 @@ class PlanTests(unittest.TestCase):
             self.assertTrue(any("h" in p.get("keys", []) for p in phases))
 
 
+class SteadyPlanTests(unittest.TestCase):
+    def test_steady_plans_and_split_are_current(self):
+        plan = load_tool("steering_plan")
+        plans = json.loads((ROOT / "tools/plans/drift-steady-v1.json").read_text())
+        split = json.loads((ROOT / "tools/plans/drift-steady-v1.split.json").read_text())
+        self.assertEqual(set(split["fit"]), set(plans))
+        for name, phases in plans.items():
+            plan.validate(phases)
+            self.assertTrue(any("h" in p.get("keys", []) for p in phases))
+        # the two conditions of a run are mirrored: the first drifts Left, the second Right
+        first = next(p for p in plans["uC"] if p["phase"] == "L_out")
+        second = next(p for p in plans["uC"] if p["phase"] == "R_out")
+        self.assertIn("Right", first["keys"])
+        self.assertIn("Left", second["keys"])
+
+
 @unittest.skipIf(np is None, "numpy is not installed")
 class ExporterTests(unittest.TestCase):
     def test_drift_input_follows_the_delay_and_only_when_used(self):
