@@ -7,7 +7,7 @@ driver and logs every event with the monotonic host time. The phase log is writt
 key log so the intended schedule and the actual events can be compared.
 
 An alignment phase, {"phase": name, "align": {"base": [...], "direction": "forward"|"reverse",
-"tolerance_deg": d, "max_seconds": s}}, holds the base keys and steers back toward the start
+"tolerance_deg": d, "max_seconds": s, "offset_deg": o}}, holds the base keys and steers back toward the start
 heading (the road axis) using a read-only heading callable until the heading error is within the
 tolerance or the time runs out. The steering keys it chooses are logged like any other event.
 Which key turns which way is taken from the measured sign: Left raises the heading when moving
@@ -119,8 +119,9 @@ def run(output, label, phases, press, heading=None):
                 base = set(align["base"])
                 lefts_up = align["direction"] == "forward"
                 end = time.monotonic() + align["max_seconds"]
+                offset = align.get("offset_deg", 0.0)  # steer to this heading error instead of the road axis
                 while time.monotonic() < end:
-                    error = heading()
+                    error = heading() - offset
                     if abs(error) <= align["tolerance_deg"]:
                         switch(base)
                         break

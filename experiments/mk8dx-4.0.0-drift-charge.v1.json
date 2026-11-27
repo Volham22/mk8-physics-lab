@@ -1,0 +1,277 @@
+{
+ "note": "charge counter (float at physics-object block offset 1776) per run, from tools/charge_report.py; thresholds 244/518/792 are the floats stored at offsets 1780/1784/1788",
+ "runs": {
+  "rA": {
+   "first": [
+    21.3047570295,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 1,
+    "5.0": 62
+   },
+   "max": 317.0,
+   "cross_244": {
+    "t": 22.1017,
+    "updates_after_press": 64.0
+   },
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "rB": {
+   "first": [
+    21.256623101,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 82,
+    "5.0": 5
+   },
+   "max": 194.0,
+   "cross_244": null,
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "rC": {
+   "first": [
+    21.2928300735,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 82,
+    "5.0": 5
+   },
+   "max": 194.0,
+   "cross_244": null,
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "rD": {
+   "first": [
+    21.3262412095,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 79,
+    "5.0": 5
+   },
+   "max": 188.0,
+   "cross_244": null,
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "rE": {
+   "first": [
+    21.243843169,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 82,
+    "5.0": 5
+   },
+   "max": 194.0,
+   "cross_244": null,
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "cR1": {
+   "first": [
+    19.345855071,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 2,
+    "5.0": 128
+   },
+   "max": 649.0,
+   "cross_244": {
+    "t": 20.1469,
+    "updates_after_press": 64.7
+   },
+   "cross_518": {
+    "t": 21.0619,
+    "updates_after_press": 119.6
+   },
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "cL1": {
+   "first": [
+    19.3914968525,
+    5.0
+   ],
+   "rate_steps": {
+    "5.0": 84
+   },
+   "max": 425.0,
+   "cross_244": {
+    "t": 20.1887,
+    "updates_after_press": 64.8
+   },
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "rF": {
+   "first": [
+    18.506005726,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 1,
+    "5.0": 62
+   },
+   "max": 317.0,
+   "cross_244": {
+    "t": 19.3034,
+    "updates_after_press": 63.7
+   },
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "rG": {
+   "first": [
+    18.47182024,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 82,
+    "5.0": 5
+   },
+   "max": 194.0,
+   "cross_244": null,
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "rH": {
+   "first": [
+    18.4564452605,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 82,
+    "5.0": 5
+   },
+   "max": 194.0,
+   "cross_244": null,
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "cL3": {
+   "first": [
+    18.889281617,
+    5.0
+   ],
+   "rate_steps": {
+    "5.0": 72
+   },
+   "max": 365.0,
+   "cross_244": {
+    "t": 19.6905,
+    "updates_after_press": 64.0
+   },
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "mR1": {
+   "first": [
+    19.415794827,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 1,
+    "5.0": 79
+   },
+   "max": 402.0,
+   "cross_244": {
+    "t": 20.2169,
+    "updates_after_press": 65.2
+   },
+   "cross_518": null,
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "mR2": {
+   "first": [
+    19.427627469,
+    5.0
+   ],
+   "rate_steps": {
+    "2.0": 1,
+    "5.0": 118
+   },
+   "max": 597.0,
+   "cross_244": {
+    "t": 20.2247,
+    "updates_after_press": 63.5
+   },
+   "cross_518": {
+    "t": 21.1433,
+    "updates_after_press": 118.6
+   },
+   "cross_792": null,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  }
+ }
+}
