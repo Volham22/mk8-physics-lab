@@ -1,0 +1,105 @@
+"""Drift preparation tools (TODO 17.1) on synthetic data only."""
+
+import importlib.util
+import json
+import sys
+import unittest
+from pathlib import Path
+
+try:
+    import numpy as np
+except ImportError:
+    np = None
+
+ROOT = Path(__file__).resolve().parent.parent
+TOOLS = ROOT / "tools"
+
+
+def load_tool(name, folder=TOOLS):
+    sys.path.insert(0, str(TOOLS))
+    spec = importlib.util.spec_from_file_location(name, folder / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class PlanTests(unittest.TestCase):
+    def test_validate_accepts_hop_and_modifier_and_rejects_bad_keys(self):
+        plan = load_tool("steering_plan")
+        plan.validate([{"phase": "ok", "keys": ["a", "Left", "d", "h"], "seconds": 0.5}])
+        with self.assertRaises(ValueError):
+            plan.validate([{"phase": "bad", "keys": ["z"], "seconds": 1}])
+        with self.assertRaises(ValueError):
+            plan.validate([{"phase": "mod", "keys": ["a", "d"], "seconds": 1}])
+
+    def test_generated_drift_plans_are_current_and_valid(self):
+        plan = load_tool("steering_plan")
+        plans = json.loads((ROOT / "tools/plans/drift-v1.json").read_text())
+        self.assertIn("kA", plans)
+        for phases in plans.values():
+            plan.validate(phases)
+            self.assertTrue(any("h" in p.get("keys", []) for p in phases))
+
+
+@unittest.skipIf(np is None, "numpy is not installed")
+class ExporterTests(unittest.TestCase):
+    def test_drift_input_follows_the_delay_and_only_when_used(self):
+        tool = load_tool("heldout_scenarios")
+        t = np.arange(0, 1, 1 / 60)
+        rows = [{"throttle": True, "brake": False, "steer": 1} for _ in t]
+        tool.add_drift_inputs(rows, {"h": [(0.2, 0.5)], "d": [(0.0, 1.0)]}, t, 0.0225)
+        held = [k for k, r in enumerate(rows) if r["drift"]]
+        self.assertEqual(held[0], int(np.ceil((0.2 + 0.0225) * 60 - 1e-9)))
+        self.assertTrue(all(r["stick_scale"] == 0.5 for r in rows[2:]))
+        plain = [{"throttle": True, "brake": False, "steer": 1} for _ in t]
+        tool.add_drift_inputs(plain, {"a": [(0.0, 1.0)]}, t, 0.0225)
+        self.assertTrue(all(set(r) == {"throttle", "brake", "steer"} for r in plain))
+
+
+@unittest.skipIf(np is None, "numpy is not installed")
+class DriftLawTests(unittest.TestCase):
+    def test_slip_is_heading_minus_path(self):
+        law = load_tool("drift_law")
+        fc = sys.modules["frames_check"]
+        n = 5
+        yaw = np.radians(10.0)
+        basis = np.tile(np.eye(3), (n, 1, 1))
+        basis[:, 2] = [np.sin(yaw), 0.0, np.cos(yaw)]
+        path = np.radians(4.0)
+        move = np.tile([np.sin(path), 0.0, np.cos(path)], (n, 1))
+        u = fc.Updates(np.arange(n) / 60, basis, np.zeros((n, 3)), move, np.ones(n))
+        q = law.quantities(u)
+        self.assertTrue(np.allclose(q["slip"], 6.0))
+        self.assertFalse(q["air"].any())
+
+
+@unittest.skipIf(np is None, "numpy is not installed")
+class SparkTests(unittest.TestCase):
+    def test_classification_by_hue(self):
+        spark = load_tool("spark_reference")
+        for colour, rgb in (("blue", (40, 120, 255)), ("orange", (255, 140, 20)), ("purple", (200, 60, 255))):
+            roi = np.zeros((10, 10, 3), np.uint8)
+            roi[:] = rgb
+            self.assertEqual(spark.classify(roi)[0], colour)
+        self.assertIsNone(spark.classify(np.full((10, 10, 3), 90, np.uint8))[0])
+
+    def test_runs_merge_consecutive_frames(self):
+        spark = load_tool("spark_reference")
+        rows = [{"colour": c, "frame": i, "t_s": i / 60, "update": i} for i, c in enumerate([None, "blue", "blue", "orange"])]
+        self.assertEqual([r[0] for r in spark.runs(rows)], [None, "blue", "orange"])
+
+
+class PredictionTests(unittest.TestCase):
+    def test_committed_predictions_are_rate_free_and_consistent(self):
+        data = json.loads((ROOT / "experiments/mk8dx-4.0.0-drift-predictions.v1.json").read_text())
+        self.assertIn("before any drift recording", data["status"])
+        free = data["stages"]["rate_free"]
+        t = data["stages"]["thresholds"]
+        self.assertAlmostEqual(free["t2_over_t1"], t[1] / t[0], places=3)
+        row = data["hop"]["table"][0]
+        self.assertAlmostEqual(row["apex_height"], abs(data["hop"]["gravity_per_update"]) * row["airtime_updates"] ** 2 / 8, places=3)
+
+
+if __name__ == "__main__":
+    unittest.main()

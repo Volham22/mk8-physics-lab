@@ -1,0 +1,224 @@
+{
+ "id": "mk8dx-4.0.0-drift-predictions-v1",
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "status": "predictions written before any drift recording; not results",
+ "setup": "Mario, standard kart, tires and glider, 150cc, zero coins",
+ "mini_turbo_points": 13,
+ "level_rule": "level = points -1; the column name 'mini_turbo?' and the rule are unconfirmed (item 14)",
+ "prmt_level": 12,
+ "hop": {
+  "hypothesis": "the hop is a ballistic flight (the measured gravity, no path rotation in the air); its take-off vertical movement is not predicted",
+  "relation": "apex_height = |g| * T^2 / 8 and T = 2 * vy0 / |g|, with T the airtime in updates (continuous form, about one update of error)",
+  "gravity_per_update": -0.1440741426201277,
+  "table": [
+   {
+    "airtime_updates": 10,
+    "airtime_s": 0.167,
+    "apex_height": 1.801,
+    "take_off_vy": 0.72
+   },
+   {
+    "airtime_updates": 15,
+    "airtime_s": 0.25,
+    "apex_height": 4.052,
+    "take_off_vy": 1.081
+   },
+   {
+    "airtime_updates": 20,
+    "airtime_s": 0.333,
+    "apex_height": 7.204,
+    "take_off_vy": 1.441
+   },
+   {
+    "airtime_updates": 25,
+    "airtime_s": 0.417,
+    "apex_height": 11.256,
+    "take_off_vy": 1.801
+   },
+   {
+    "airtime_updates": 30,
+    "airtime_s": 0.5,
+    "apex_height": 16.208,
+    "take_off_vy": 2.161
+   }
+  ],
+  "rejects_if": "apex and airtime of the measured hops differ from the relation by more than 10 percent, or the gravity in the hop is not -0.1441 (item 17.3)"
+ },
+ "stages": {
+  "hypothesis": "the PRMT thresholds are the charge needed for the three spark stages, and the charge grows by a constant rate per update while the drift is held",
+  "thresholds": [
+   244.0,
+   518.0,
+   792.0
+  ],
+  "rate_free": {
+   "t2_over_t1": 2.123,
+   "t3_over_t1": 3.2459,
+   "gap_2_over_gap_1": 1.0,
+   "statement": "whatever the rate, the colour changes happen at times in the ratio 244 : 518 : 792 (level 12), counted from the start of charging; the gap between stage 2 and 3 equals the gap between 1 and 2 (274 units of charge)"
+  },
+  "candidates": [
+   {
+    "rate_per_update": 0.5,
+    "stage_updates": [
+     488.0,
+     1036.0,
+     1584.0
+    ],
+    "stage_seconds": [
+     8.13,
+     17.27,
+     26.4
+    ]
+   },
+   {
+    "rate_per_update": 1,
+    "stage_updates": [
+     244.0,
+     518.0,
+     792.0
+    ],
+    "stage_seconds": [
+     4.07,
+     8.63,
+     13.2
+    ]
+   },
+   {
+    "rate_per_update": 2,
+    "stage_updates": [
+     122.0,
+     259.0,
+     396.0
+    ],
+    "stage_seconds": [
+     2.03,
+     4.32,
+     6.6
+    ]
+   },
+   {
+    "rate_per_update": 3,
+    "stage_updates": [
+     81.3,
+     172.7,
+     264.0
+    ],
+    "stage_seconds": [
+     1.36,
+     2.88,
+     4.4
+    ]
+   },
+   {
+    "rate_per_update": 4,
+    "stage_updates": [
+     61.0,
+     129.5,
+     198.0
+    ],
+    "stage_seconds": [
+     1.02,
+     2.16,
+     3.3
+    ]
+   },
+   {
+    "rate_per_update": 5,
+    "stage_updates": [
+     48.8,
+     103.6,
+     158.4
+    ],
+    "stage_seconds": [
+     0.81,
+     1.73,
+     2.64
+    ]
+   },
+   {
+    "rate_per_update": 6,
+    "stage_updates": [
+     40.7,
+     86.3,
+     132.0
+    ],
+    "stage_seconds": [
+     0.68,
+     1.44,
+     2.2
+    ]
+   },
+   {
+    "rate_per_update": 8,
+    "stage_updates": [
+     30.5,
+     64.8,
+     99.0
+    ],
+    "stage_seconds": [
+     0.51,
+     1.08,
+     1.65
+    ]
+   },
+   {
+    "rate_per_update": 10,
+    "stage_updates": [
+     24.4,
+     51.8,
+     79.2
+    ],
+    "stage_seconds": [
+     0.41,
+     0.86,
+     1.32
+    ]
+   }
+  ],
+  "rejects_if": "the stage times are not in the ratio 244 : 518 : 792 within 5 percent (item 17.6), or no value rises, resets and crosses the thresholds at the colour changes",
+  "not_predicted": "the rate itself, its dependence on the stick, and the offset between the start of the drift and the start of charging"
+ },
+ "boost": {
+  "hypothesis": "a mini-turbo follows the Mushroom law of models/mk8dx-4.0.0-boost.v1.json (rise by the throttle step plus an extra, cap, fixed duration, fall) with the duration and cap of one PRMT group (int = duration in updates, multiplier = cap in units of the speed limit)",
+  "limit": 7.825,
+  "mushroom_template": {
+   "accel_extra": 0.3503845241469197,
+   "cap_scale": 1.1998786849628686,
+   "duration_updates": 90,
+   "decay_per_update": 0.19995925471912657
+  },
+  "groups": [
+   {
+    "group": 0,
+    "duration_updates": 33,
+    "duration_s": 0.55,
+    "cap_scale": 1.115,
+    "cap_speed": 8.725,
+    "factor": 0.1335
+   },
+   {
+    "group": 1,
+    "duration_updates": 96,
+    "duration_s": 1.6,
+    "cap_scale": 1.115,
+    "cap_speed": 8.725,
+    "factor": 0.1235
+   },
+   {
+    "group": 2,
+    "duration_updates": 28,
+    "duration_s": 0.467,
+    "cap_scale": 1.365,
+    "cap_speed": 10.681,
+    "factor": 0.207
+   }
+  ],
+  "known_weakness": "the same reading applied to the default row (row 20: 1.1 / 1.1 / 1.35) gives a Mushroom cap of 1.1 or 1.35 times the limit, and the measured Mushroom cap is 1.19988; only the 90 of its second integer matches (the measured duration). The reading of the multipliers is therefore doubtful, and the group to stage mapping is not known",
+  "rejects_if": "no mini-turbo has a duration equal to one of the integers or a cap equal to one of the multipliers within 2 updates and 0.02 respectively (item 17.7)",
+  "not_predicted": "which group belongs to which spark stage, the rise (the Mushroom extra of 0.3504 is only a template), the delay between the release and the start of the boost"
+ }
+}

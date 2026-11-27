@@ -18,6 +18,42 @@ import json
 import time
 from pathlib import Path
 
+# Keys the plans may use, as X keysym names (the driver passes them to XStringToKeysym). The map is
+# read from the Suyu source (`suyu_cmd/sdl_config.cpp`), not tested in a race, except where noted.
+# `h` (R, hop and drift) and `d` (stick modifier, scale 0.5) are the item 17 additions.
+KEYS = {
+    "a": "A: throttle",
+    "s": "B: brake and reverse",
+    "q": "ZL: Mushroom (works)",
+    "f": "L (works in the menu with h)",
+    "h": "R: hop and drift (to be confirmed in a race, item 17.2)",
+    "w": "ZR (to be confirmed)",
+    "d": "stick modifier, scales the arrow keys by 0.5 (to be confirmed, item 17.2)",
+    "Left": "stick left",
+    "Right": "stick right",
+    "Up": "stick up",
+    "Down": "stick down",
+}
+
+
+def validate(phases):
+    """Raise ValueError for an unknown key, a bad duration, or a modifier with no stick key."""
+    for item in phases:
+        name = item.get("phase", "?")
+        if "align" in item:
+            keys, seconds = item["align"]["base"], item["align"]["max_seconds"]
+            if set(keys) & {"Left", "Right"}:
+                raise ValueError(f"{name}: alignment base keys must not steer")
+        else:
+            keys, seconds = item["keys"], item["seconds"]
+        unknown = set(keys) - set(KEYS)
+        if unknown:
+            raise ValueError(f"{name}: unknown keys {sorted(unknown)}")
+        if not seconds > 0 and "align" not in item:
+            raise ValueError(f"{name}: duration must be positive")
+        if "d" in keys and not set(keys) & {"Left", "Right", "Up", "Down"}:
+            raise ValueError(f"{name}: modifier d held without a stick key")
+
 
 def read_heading_factory(output, orientation=0x2163726BA0):
     """Open a read-only bridge client and return a function giving the heading error in degrees.
@@ -43,6 +79,7 @@ def read_heading_factory(output, orientation=0x2163726BA0):
 
 def run(output, label, phases, press, heading=None):
     """`heading()` returns the signed heading error in degrees relative to the start heading."""
+    validate(phases)
     held = set()
     if heading is None and any("align" in item for item in phases):
         heading = read_heading_factory(output)

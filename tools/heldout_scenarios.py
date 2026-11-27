@@ -49,6 +49,7 @@ SURFACE_LABELS = False
 SPLIT = False
 TAP_PRE, TAP_POST = 4, 45
 MIN_UPDATES = 20
+DRIFT_BUSY = 150  # updates after an R press that cannot seed a window (a placeholder until 17.7 measures the boost)
 STEER = {"Left": 1, "Right": -1}
 
 
@@ -100,6 +101,25 @@ def inputs_for(windows, t, delay_s, steer_delay_s=None, steer_release_delay_s=No
         {"throttle": bool(thr[k]), "brake": bool(brk[k]), "steer": int(steer[k])}
         for k in range(len(t))
     ]
+
+
+def add_drift_inputs(rows, windows, t, delay_s):
+    """Add `drift` (R held, as it reaches the game) and `stick_scale` (0.5 while the stick modifier
+    `d` is held with a steering key) to the rows. Nothing is added to a capture that uses neither
+    key, so the existing scenario files are unchanged. The scale is a hypothesis until TODO item
+    17.2 confirms that the game receives half deflection. Both keys reach the game after the
+    same input-path delay as the other keys (the delay of `item`). The Rust scorer ignores both
+    fields until a drift model exists."""
+    times = t - delay_s
+    held = lambda key: np.logical_or.reduce([(times >= a) & (times < b) for a, b in windows.get(key, [])] or [np.zeros(len(t), bool)])
+    drift, half = held("h"), held("d")
+    if drift.any():
+        for k, row in enumerate(rows):
+            row["drift"] = bool(drift[k])
+    if half.any():
+        for k, row in enumerate(rows):
+            if half[k] and row["steer"]:
+                row["stick_scale"] = 0.5
 
 
 def surface_labels(spec):
@@ -185,6 +205,7 @@ def build_taps(delay_ms):
         for key, a, b in sl.key_windows(RUN, label, data["origin_ns"]):
             windows.setdefault(key, []).append((a, b))
         rows = inputs_for(windows, u["t"], delay_ms / 1000.0, None, STEER_RELEASE_MS and STEER_RELEASE_MS / 1000.0)
+        add_drift_inputs(rows, windows, u["t"], delay_ms / 1000.0)
         planned = []
         for line in open(RUN / f"{label}.controls.ndjson"):
             ph = json.loads(line)
@@ -218,6 +239,7 @@ def build(delay_ms, tag, kinds):
         for key, a, b in sl.key_windows(RUN, label, data["origin_ns"]):
             windows.setdefault(key, []).append((a, b))
         rows = inputs_for(windows, u["t"], delay_ms / 1000.0, STEER_DELAY_MS and STEER_DELAY_MS / 1000.0, STEER_RELEASE_MS and STEER_RELEASE_MS / 1000.0)
+        add_drift_inputs(rows, windows, u["t"], delay_ms / 1000.0)
         suffix = tag
         for a_q, _ in windows.get("q", []):  # the Mushroom key: one use event at the row where it reaches the game
             k_q = int(np.searchsorted(u["t"], a_q + delay_ms / 1000.0))
@@ -245,6 +267,10 @@ def build(delay_ms, tag, kinds):
             busy = np.zeros(len(rows), bool)
             for k_item in [k for k, r in enumerate(rows) if r.get("item")]:
                 busy[k_item : k_item + 110] = True
+            # The same for R: a window cannot be seeded while a hop, drift or mini-turbo may be running
+            # (the drift state is not in the seed). Held for DRIFT_BUSY updates after its release.
+            for k_h in [k for k, r in enumerate(rows) if r.get("drift")]:
+                busy[k_h : k_h + DRIFT_BUSY] = True
             for s in range(max(first - 1, 1), end - MIN_UPDATES, WINDOW):
                 e = min(s + WINDOW + 1, end)
                 if busy[s]:
