@@ -11,3 +11,4 @@ workspace = true
 [dependencies]
 bevy = { workspace = true, features = ["3d", "ui"] }
 kart-rapier.workspace = true
+serde_json.workspace = true

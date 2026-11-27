@@ -58,6 +58,79 @@ fn test_ramps() -> Vec<Ramp> {
     ]
 }
 
+/// A recorded drive to replay: the model is driven by the recorded key inputs from the recorded seed state, and a ghost
+/// follows the recorded heading and position, so the two can be compared by eye (TODO item 17.10).
+struct ReplayData {
+    id: String,
+    seed: (f64, f64, f64, [f64; 3]),
+    inputs: Vec<kd::Input>,
+    /// Recorded position (relative to the seed) and heading, one per update after the seed.
+    ghost: Vec<([f64; 2], f64)>,
+}
+
+impl ReplayData {
+    /// Reads scenario `id` from a scenario file written by `tools/drift_scenarios.py` or the other scenario exporters.
+    fn load(path: &str, id: &str) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        for line in text.lines().skip(1) {
+            let v: serde_json::Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
+            if v["id"].as_str() != Some(id) {
+                continue;
+            }
+            let num = |x: &serde_json::Value| x.as_f64().unwrap_or(0.0);
+            let m = &v["seed"]["movement"];
+            let seed = (
+                num(&v["seed"]["speed"]),
+                num(&v["seed"]["yaw_rate"]),
+                num(&v["seed"]["heading_deg"]),
+                [num(&m[0]), num(&m[1]), num(&m[2])],
+            );
+            let inputs = v["inputs"]
+                .as_array()
+                .ok_or("no inputs")?
+                .iter()
+                .map(|r| kd::Input {
+                    throttle: r["throttle"].as_bool().unwrap_or(false),
+                    brake: r["brake"].as_bool().unwrap_or(false),
+                    steer: r["steer"].as_i64().unwrap_or(0) as i8,
+                    drift: r["drift"].as_bool().unwrap_or(false),
+                    half_stick: r["stick_scale"].as_f64().is_some_and(|s| s < 0.75),
+                    item: r["item"].as_bool().unwrap_or(false),
+                    ..kd::Input::default()
+                })
+                .collect();
+            let ghost = v["reference"]
+                .as_array()
+                .ok_or("no reference")?
+                .iter()
+                .map(|r| {
+                    let x = &r["values"];
+                    (
+                        [num(&x["position_x"]), num(&x["position_z"])],
+                        num(&x["heading_deg"]),
+                    )
+                })
+                .collect();
+            return Ok(Self {
+                id: id.to_string(),
+                seed,
+                inputs,
+                ghost,
+            });
+        }
+        Err(format!("scenario {id} not found in {path}"))
+    }
+}
+
+#[derive(Resource)]
+struct Replay {
+    data: ReplayData,
+    step: usize,
+}
+
+#[derive(Component)]
+struct GhostVisual;
+
 #[derive(Resource)]
 struct Sim {
     kart: RapierKart,
@@ -82,6 +155,29 @@ impl Sim {
             start,
             excitebike,
         }
+    }
+
+    /// A flat plane with the model kart at the recorded seed state, no gravity.
+    fn new_replay(data: &ReplayData) -> Self {
+        let ground = Ground::with_ramps(&[]);
+        let start = TEST_START;
+        let mut sim = Self {
+            kart: Self::build(&ground, false, start),
+            ground,
+            gravity_on: false,
+            start,
+            excitebike: false,
+        };
+        sim.restart_replay(data);
+        sim
+    }
+
+    fn restart_replay(&mut self, data: &ReplayData) {
+        let params = kd::Params::checked_in(kd::Racer::Mario, 0, kd::SteeringFit::Refit)
+            .expect("checked-in model files");
+        let (speed, yaw_rate, heading, movement) = data.seed;
+        let state = params.seeded(speed, yaw_rate, heading, movement, self.start.0);
+        self.kart = RapierKart::with_ground(params, state, &self.ground);
     }
 
     fn build(ground: &Ground, gravity_on: bool, start: ([f64; 3], f64)) -> RapierKart {
@@ -125,27 +221,48 @@ struct KartVisual;
 #[derive(Component)]
 struct Hud;
 
+fn replay_args() -> Option<ReplayData> {
+    let args: Vec<String> = std::env::args().collect();
+    let i = args.iter().position(|a| a == "--replay")?;
+    let (Some(path), Some(id)) = (args.get(i + 1), args.get(i + 2)) else {
+        eprintln!("usage: kart-viewer --replay SCENARIOS.ndjson ID");
+        std::process::exit(2);
+    };
+    match ReplayData::load(path, id) {
+        Ok(data) => Some(data),
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(2);
+        }
+    }
+}
+
 fn main() {
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "MK8 physics lab - kart viewer".into(),
-                ..default()
-            }),
+    let replay = replay_args();
+    let mut app = App::new();
+    app.add_plugins(DefaultPlugins.set(WindowPlugin {
+        primary_window: Some(Window {
+            title: "MK8 physics lab - kart viewer".into(),
             ..default()
-        }))
-        .insert_resource(Time::<Fixed>::from_hz(1.0 / kd::STEP_SECONDS))
-        .insert_resource(Sim::new(
-            true,
-            std::env::args().any(|arg| arg == "--excitebike"),
-        ))
-        .init_resource::<Keys>()
-        .insert_resource(Tilt(Quat::IDENTITY))
-        .insert_resource(ClearColor(Color::srgb(0.55, 0.72, 0.92)))
-        .add_systems(Startup, setup)
-        .add_systems(Update, (read_keys, place_kart, chase_camera, hud).chain())
-        .add_systems(FixedUpdate, step_sim)
-        .run();
+        }),
+        ..default()
+    }))
+    .insert_resource(Time::<Fixed>::from_hz(1.0 / kd::STEP_SECONDS))
+    .insert_resource(match &replay {
+        Some(data) => Sim::new_replay(data),
+        None => Sim::new(true, std::env::args().any(|arg| arg == "--excitebike")),
+    })
+    .init_resource::<Keys>()
+    .insert_resource(Tilt(Quat::IDENTITY))
+    .insert_resource(ClearColor(Color::srgb(0.55, 0.72, 0.92)))
+    .add_systems(Startup, setup)
+    .add_systems(Update, (read_keys, place_kart, chase_camera, hud).chain())
+    .add_systems(FixedUpdate, step_sim);
+    if let Some(data) = replay {
+        app.insert_resource(Replay { data, step: 0 })
+            .add_systems(Update, place_ghost);
+    }
+    app.run();
 }
 
 fn ground_mesh(ground: &Ground, plane_tiles: usize) -> Mesh {
@@ -204,9 +321,47 @@ fn ground_mesh(ground: &Ground, plane_tiles: usize) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
 }
 
+/// A kart: a body, a nose block that shows the front, and four wheels.
+fn spawn_kart(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    body: Color,
+    nose: Color,
+) -> Entity {
+    let body_material = materials.add(body);
+    let nose_material = materials.add(nose);
+    let wheel_material = materials.add(Color::srgb(0.08, 0.08, 0.08));
+    let wheel = meshes.add(Cylinder::new(WHEEL_RADIUS, 0.8));
+    commands
+        .spawn((Transform::default(), Visibility::default()))
+        .with_children(|parent| {
+            parent.spawn((
+                Mesh3d(meshes.add(Cuboid::new(BODY.x, BODY.y, BODY.z))),
+                MeshMaterial3d(body_material),
+                Transform::from_xyz(0.0, BELLY + BODY.y * 0.5, 0.0),
+            ));
+            parent.spawn((
+                Mesh3d(meshes.add(Cuboid::new(BODY.x * 0.6, BODY.y * 0.8, 1.6))),
+                MeshMaterial3d(nose_material),
+                Transform::from_xyz(0.0, BELLY + BODY.y * 0.5, -BODY.z * 0.5 + 0.2),
+            ));
+            for (x, z) in [(1.7, -1.9), (-1.7, -1.9), (1.7, 1.9), (-1.7, 1.9)] {
+                parent.spawn((
+                    Mesh3d(wheel.clone()),
+                    MeshMaterial3d(wheel_material.clone()),
+                    Transform::from_xyz(x, WHEEL_RADIUS * 0.5 + 0.1, z)
+                        .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
+                ));
+            }
+        })
+        .id()
+}
+
 fn setup(
     mut commands: Commands,
     sim: Res<Sim>,
+    replay: Option<Res<Replay>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -247,33 +402,25 @@ fn setup(
         }
     }
 
-    // The kart: a body, a nose block that shows the front, and four wheels.
-    let body_material = materials.add(Color::srgb(0.85, 0.12, 0.12));
-    let nose_material = materials.add(Color::srgb(0.95, 0.85, 0.15));
-    let wheel_material = materials.add(Color::srgb(0.08, 0.08, 0.08));
-    let wheel = meshes.add(Cylinder::new(WHEEL_RADIUS, 0.8));
-    commands
-        .spawn((Transform::default(), Visibility::default(), KartVisual))
-        .with_children(|parent| {
-            parent.spawn((
-                Mesh3d(meshes.add(Cuboid::new(BODY.x, BODY.y, BODY.z))),
-                MeshMaterial3d(body_material),
-                Transform::from_xyz(0.0, BELLY + BODY.y * 0.5, 0.0),
-            ));
-            parent.spawn((
-                Mesh3d(meshes.add(Cuboid::new(BODY.x * 0.6, BODY.y * 0.8, 1.6))),
-                MeshMaterial3d(nose_material),
-                Transform::from_xyz(0.0, BELLY + BODY.y * 0.5, -BODY.z * 0.5 + 0.2),
-            ));
-            for (x, z) in [(1.7, -1.9), (-1.7, -1.9), (1.7, 1.9), (-1.7, 1.9)] {
-                parent.spawn((
-                    Mesh3d(wheel.clone()),
-                    MeshMaterial3d(wheel_material.clone()),
-                    Transform::from_xyz(x, WHEEL_RADIUS * 0.5 + 0.1, z)
-                        .with_rotation(Quat::from_rotation_z(std::f32::consts::FRAC_PI_2)),
-                ));
-            }
-        });
+    let kart = spawn_kart(
+        &mut commands,
+        &mut meshes,
+        &mut materials,
+        Color::srgb(0.85, 0.12, 0.12),
+        Color::srgb(0.95, 0.85, 0.15),
+    );
+    commands.entity(kart).insert(KartVisual);
+    if replay.is_some() {
+        // The recorded run: a blue kart with a white nose.
+        let ghost = spawn_kart(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            Color::srgb(0.15, 0.35, 0.9),
+            Color::WHITE,
+        );
+        commands.entity(ghost).insert(GhostVisual);
+    }
 
     commands.spawn((
         DirectionalLight {
@@ -303,6 +450,7 @@ fn read_keys(
     mut keys: ResMut<Keys>,
     mut sim: ResMut<Sim>,
     mut tilt: ResMut<Tilt>,
+    mut replay: Option<ResMut<Replay>>,
 ) {
     keys.throttle = input.pressed(KeyCode::KeyA);
     keys.brake = input.pressed(KeyCode::KeyS);
@@ -317,13 +465,26 @@ fn read_keys(
         sim.kart.set_gravity(gravity);
     }
     if input.just_pressed(KeyCode::KeyR) {
+        if let Some(replay) = replay.as_mut() {
+            replay.step = 0;
+            sim.restart_replay(&replay.data);
+            return;
+        }
         sim.reset();
         tilt.0 = Quat::IDENTITY;
         keys.item = false;
     }
 }
 
-fn step_sim(mut sim: ResMut<Sim>, mut keys: ResMut<Keys>) {
+fn step_sim(mut sim: ResMut<Sim>, mut keys: ResMut<Keys>, replay: Option<ResMut<Replay>>) {
+    if let Some(mut replay) = replay {
+        // Replay: the recorded inputs drive the model; at the end the model holds its last input.
+        if let Some(input) = replay.data.inputs.get(replay.step).copied() {
+            sim.kart.step(input);
+            replay.step += 1;
+        }
+        return;
+    }
     let input = kd::Input {
         throttle: keys.throttle,
         brake: keys.brake,
@@ -337,6 +498,28 @@ fn step_sim(mut sim: ResMut<Sim>, mut keys: ResMut<Keys>) {
         half_stick: keys.half,
     };
     sim.kart.step(input);
+}
+
+/// The recorded run, drawn at its recorded position and heading for the current replay step.
+fn place_ghost(
+    sim: Res<Sim>,
+    replay: Res<Replay>,
+    mut ghost: Query<&mut Transform, With<GhostVisual>>,
+) {
+    let Ok(mut transform) = ghost.single_mut() else {
+        return;
+    };
+    let i = replay.step.min(replay.data.ghost.len()).saturating_sub(1);
+    let Some((rel, heading)) = replay.data.ghost.get(i) else {
+        return;
+    };
+    let seed = sim.start.0;
+    transform.translation = Vec3::new(
+        (seed[0] + rel[0]) as f32,
+        sim.kart.body_position()[1] as f32,
+        (seed[2] + rel[1]) as f32,
+    );
+    transform.rotation = yaw(*heading);
 }
 
 fn yaw(heading_deg: f64) -> Quat {
@@ -386,12 +569,41 @@ fn chase_camera(
     camera.look_at(kart.translation + Vec3::Y * 2.0 + dir * 8.0, Vec3::Y);
 }
 
-fn hud(sim: Res<Sim>, mut text: Query<&mut Text, With<Hud>>) {
+fn hud(sim: Res<Sim>, replay: Option<Res<Replay>>, mut text: Query<&mut Text, With<Hud>>) {
     let Ok(mut text) = text.single_mut() else {
         return;
     };
     let state = sim.kart.state();
     let p = sim.kart.body_position();
+    if let Some(replay) = replay {
+        // Model (red) against the recording (blue): the error a player would see between the two karts.
+        let i = replay.step.min(replay.data.ghost.len()).saturating_sub(1);
+        let (rel, heading) = replay.data.ghost.get(i).copied().unwrap_or(([0.0; 2], 0.0));
+        let seed = sim.start.0;
+        let dx = p[0] - (seed[0] + rel[0]);
+        let dz = p[2] - (seed[2] + rel[1]);
+        let dh = (state.heading_deg - heading + 180.0).rem_euclid(360.0) - 180.0;
+        let phase = state.drift.map_or("no drift".to_string(), |d| {
+            format!("{:?}, charge {:.0}", d.phase, d.charge)
+        });
+        text.0 = format!(
+            "REPLAY {}  update {}/{}   R restarts\n\
+             model (red) speed {:+.3}  heading {:.1}   {}\n\
+             model minus recording (blue): position {:.1} units ({:+.1}, {:+.1})   heading {:+.1} deg\n\
+             The model is driven by the recorded key inputs from the recorded seed state.",
+            replay.data.id,
+            replay.step,
+            replay.data.inputs.len(),
+            state.speed,
+            state.heading_deg.rem_euclid(360.0),
+            phase,
+            dx.hypot(dz),
+            dx,
+            dz,
+            dh,
+        );
+        return;
+    }
     let gravity = match sim.kart.gravity() {
         Some(g) => format!(
             "ON, {:.1} units/s^2 (Excitebike fit; held on fresh flights)",

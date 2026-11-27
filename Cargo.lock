@@ -3458,6 +3458,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "kart-rapier",
+ "serde_json",
 ]
 
 [[package]]
