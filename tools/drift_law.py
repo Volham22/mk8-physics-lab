@@ -135,6 +135,9 @@ def cut(run, label, tail=3.0):
                 "stick": steer,
                 "modifier_d": bool(active([k for k in keys if k[0] == "d"], t[i0] - delay, t[i1] - delay)),
                 "throttle": bool(active([k for k in keys if k[0] == "a"], t[i0] - delay, t[i1] - delay)),
+                "slip_after_press": _after_press(q["slip"], i0, i1),
+                "yaw_after_press": _after_press(q["yaw_rate"], i0, i1),
+                "speed_after_press": _after_press(q["speed"], i0, i1),
                 "slip_after_landing": _slip_after(q["slip"], landing, i1),
                 "yaw_rate_after_landing": _slip_after(q["yaw_rate"], landing, i1),
                 "slip_max_held": None if not np.isfinite(q["slip"][i0 : i1 + 1]).any() else float(np.nanmax(np.abs(q["slip"][i0 : i1 + 1]))),
@@ -187,6 +190,12 @@ def _slip_after(series, landing, release, offsets=(10, 20, 30, 45, 60)):
     if landing is None:
         return None
     return {k: (round(float(series[landing + k]), 3) if landing + k <= release and landing + k < len(series) and np.isfinite(series[landing + k]) else None) for k in offsets}
+
+
+def _after_press(series, press, release, offsets=(15, 30, 45, 60, 75, 90)):
+    """The series at fixed numbers of updates after the `h` press (None past the release or the end).
+    Unlike the landing-based numbers it does not need a detected landing, which fails on sloped ground."""
+    return {k: (round(float(series[press + k]), 3) if press + k <= release and press + k < len(series) and np.isfinite(series[press + k]) else None) for k in offsets}
 
 
 def _mean(x):
