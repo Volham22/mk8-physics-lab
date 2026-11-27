@@ -59,9 +59,13 @@ struct Charge {
 
 #[derive(Debug, Clone, Deserialize)]
 struct Release {
-    slip_decay_per_update: f64,
+    /// Yaw rate in the drift frame by update after the release (the chassis swings back toward the path), the same
+    /// for every stick and charge seen (item 24); after the table, or with the stick deflected, the ground step.
+    yaw_template: Vec<f64>,
+    /// Persistence of the movement part across the chassis axis per update (0.745 on the ground, item 24).
+    lateral_keep: f64,
     end_slip_deg: f64,
-    /// Path speed change per update beyond the throttle law after a release without a boost.
+    /// Forward speed change per update beyond the throttle law after a release without a boost.
     friction: f64,
 }
 
@@ -126,7 +130,10 @@ impl DriftLaw {
                 .map(|(k, v)| k.parse::<f64>().map(|k| (k, *v)).map_err(|e| e.to_string()))
                 .collect::<Result<_, _>>()?;
             pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
-            Ok((pairs.iter().map(|x| x.0).collect(), pairs.iter().map(|x| x.1).collect()))
+            Ok((
+                pairs.iter().map(|x| x.0).collect(),
+                pairs.iter().map(|x| x.1).collect(),
+            ))
         };
         let (yaw_knots, yaw_values) = table(&p.yaw.target_by_stick)?;
         let (slip_knots, slip_values) = table(&p.path.slip_target_by_stick)?;
@@ -199,6 +206,8 @@ pub struct DriftState {
     pub path_deg: f64,
     /// Path rate in the drift frame (degrees per update, positive when the path follows the drift direction).
     pub path_rate: f64,
+    /// Forward speed (the movement along the chassis axis) after the release.
+    pub fwd_speed: f64,
     /// The stick toward the drift at the previous update (for the yaw jump on a stick change).
     pub prev_x: f64,
     /// The boost running after a release: stage and updates left.
@@ -252,6 +261,7 @@ impl DriftLaw {
             path_deg: path_of(movement, heading_deg),
             path_rate: 0.0,
             prev_x: 0.0,
+            fwd_speed: 0.0,
             boost: None,
         })
     }
@@ -333,7 +343,9 @@ impl DriftLaw {
                         .stage(d.charge)
                         .map(|s| (s, self.boost_stage(s).duration_updates));
                     d.k = 0;
-                    return self.released(d, ground, input);
+                    d.fwd_speed =
+                        d.path_speed * wrap(prev.heading_deg - d.path_deg).to_radians().cos();
+                    return self.released(d, prev, ground, input);
                 }
                 let y = &p.yaw;
                 let target = interp(&self.yaw_knots, &self.yaw_values, x);
@@ -373,39 +385,60 @@ impl DriftLaw {
                     next: Some(d),
                 }
             }
-            Phase::Released => self.released(d, ground, input),
+            Phase::Released => self.released(d, prev, ground, input),
         }
     }
 
-    fn released(&self, mut d: DriftState, ground: &Frame, input: DriftInput<'_>) -> DriftOut {
+    fn released(
+        &self,
+        mut d: DriftState,
+        prev: &Frame,
+        ground: &Frame,
+        input: DriftInput<'_>,
+    ) -> DriftOut {
         let p = &self.p;
-        // The path rotates toward the heading slowly (about 4% of the slip per update).
-        let slip = wrap(ground.heading_deg - d.path_deg);
-        d.path_deg = wrap(d.path_deg + p.release.slip_decay_per_update * slip);
-        let mut w = d.path_speed + (input.drive)(d.path_speed);
+        // The chassis swings back toward the path with a yaw rate that does not depend on the stick or the charge.
+        let (heading, yaw_rate) = match p.release.yaw_template.get(d.k as usize) {
+            Some(t) if input.steer == 0 => (prev.heading_deg + d.dir * t, d.dir * t),
+            _ => (ground.heading_deg, ground.yaw_rate),
+        };
+        d.k += 1;
+        // Forward speed: the throttle law, plus the boost or the friction.
+        let mut v = d.fwd_speed + (input.drive)(d.fwd_speed);
         if let Some((stage, left)) = d.boost {
             let b = self.boost_stage(stage);
-            let j = f64::from(self.boost_stage(stage).duration_updates - left);
+            let j = f64::from(b.duration_updates - left);
             let extra = (p.boost.ramp_start + p.boost.ramp_per_update * j).min(b.accel_extra);
-            w = (w + extra).min(b.cap_scale * input.limit);
+            v = (v + extra).min(b.cap_scale * input.limit);
             d.boost = if left > 1 {
                 Some((stage, left - 1))
             } else {
                 None
             };
         } else {
-            w += p.release.friction;
+            v += p.release.friction;
         }
-        d.path_speed = w.max(0.0);
+        v = v.max(0.0);
+        // Ground frame law with the release persistence: the part across the axis decays slowly.
+        let h = heading.to_radians();
+        let fwd = [h.sin(), h.cos()];
         let theta = d.path_deg.to_radians();
-        let movement = [d.path_speed * theta.sin(), 0.0, d.path_speed * theta.cos()];
-        let v = d.path_speed * wrap(ground.heading_deg - d.path_deg).to_radians().cos();
-        let done = wrap(ground.heading_deg - d.path_deg).abs() < p.release.end_slip_deg
-            && d.boost.is_none();
+        let m = [d.path_speed * theta.sin(), d.path_speed * theta.cos()];
+        let along = m[0] * fwd[0] + m[1] * fwd[1];
+        let k = p.release.lateral_keep;
+        let movement = [
+            v * fwd[0] + k * (m[0] - along * fwd[0]),
+            0.0,
+            v * fwd[1] + k * (m[1] - along * fwd[1]),
+        ];
+        d.path_speed = movement[0].hypot(movement[2]);
+        d.path_deg = path_of(movement, heading);
+        d.fwd_speed = v;
+        let done = wrap(heading - d.path_deg).abs() < p.release.end_slip_deg && d.boost.is_none();
         DriftOut {
             speed: v,
-            yaw_rate: ground.yaw_rate,
-            heading_deg: ground.heading_deg,
+            yaw_rate,
+            heading_deg: heading,
             movement,
             next: if done { None } else { Some(d) },
         }

@@ -554,13 +554,18 @@ impl Params {
     pub fn step(&self, state: &State, input: Input) -> State {
         let mut next = self.step_ground(state, input);
         next.drift_held = input.drift;
-        let drifting = if let Some(d) = state.drift {
-            Some(d)
-        } else if input.drift && !state.drift_held && !input.airborne {
-            self.drift
+        let pressed = input.drift && !state.drift_held && !input.airborne;
+        // A new press during the release (and its boost) starts a new hop from the current state.
+        let drifting = match state.drift {
+            Some(d) if d.phase == drift::Phase::Released && pressed => self
+                .drift
                 .press(state.speed, state.heading_deg, state.movement)
-        } else {
-            None
+                .or(Some(d)),
+            Some(d) => Some(d),
+            None if pressed => self
+                .drift
+                .press(state.speed, state.heading_deg, state.movement),
+            None => None,
         };
         let Some(d) = drifting else {
             return next;
@@ -1233,6 +1238,61 @@ mod tests {
             after_boost > before_b,
             "stage 1 boost: the path speed rises"
         );
+    }
+
+    #[test]
+    fn a_stick_change_in_a_drift_jumps_the_yaw_rate_before_it_relaxes() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        for _ in 0..40 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        let before = s.yaw_rate;
+        s = p.step(&s, drift_input(-1, true));
+        // 0.65 per unit of stick change, and the relaxation toward the new target on top
+        assert!(
+            before - s.yaw_rate > 1.0,
+            "yaw rate {before} -> {}",
+            s.yaw_rate
+        );
+    }
+
+    #[test]
+    fn after_a_release_the_chassis_swings_back_and_the_lateral_part_persists() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        for _ in 0..60 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        let slip = |s: &State| {
+            let d = s.drift.unwrap();
+            (s.heading_deg - d.path_deg).abs()
+        };
+        let at_release = slip(&s);
+        for _ in 0..10 {
+            s = p.step(&s, drift_input(0, false));
+        }
+        let later = slip(&s);
+        // slow straightening (about 1 degree per update), not the ground law's collapse in a few updates
+        assert!(
+            later < at_release && later > at_release - 20.0,
+            "{at_release} -> {later}"
+        );
+    }
+
+    #[test]
+    fn a_press_during_the_release_starts_a_new_hop() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        for _ in 0..60 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        for _ in 0..5 {
+            s = p.step(&s, drift_input(0, false));
+        }
+        assert_eq!(s.drift.unwrap().phase, drift::Phase::Released);
+        s = p.step(&s, drift_input(1, true));
+        assert_eq!(s.drift.unwrap().phase, drift::Phase::Hop);
     }
 
     #[test]

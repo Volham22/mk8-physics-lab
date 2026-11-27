@@ -134,7 +134,7 @@ def main():
                 "path": result["path"],
                 "speed": result["speed"],
                 "charge": {"initial_updates": 6, "initial_step": 5.0, "step_full_stick_in": 5.0, "step_other": 2.0, "thresholds": [244.0, 518.0, 792.0]},
-                "release": {"slip_decay_per_update": 0.037, "end_slip_deg": 2.0, "friction": -0.045, "note": "from mR0 and mR1 (17.7), not in the fit set; friction is the path speed loss per update beyond the throttle law after a release (mR0 mean -0.045)"},
+                "release": {"yaw_template": [], "lateral_keep": 0.973, "end_slip_deg": 2.0, "friction": 0.0, "note": "from mR0 and mR1 (17.7), not in the fit set; friction is the path speed loss per update beyond the throttle law after a release (mR0 mean -0.045)"},
                 "boost": {
                     "tested": [True, False, False],
                     "ramp_start": 0.056, "ramp_per_update": 0.0072,
