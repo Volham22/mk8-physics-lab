@@ -88,7 +88,7 @@ def main():
             scenarios += build(ROOT / run, label, "drift_other", args.tail, not args.no_drift)
     header = {
         "record": "header", "version": 1, "synthetic": False, "game": "Mario Kart 8 Deluxe", "game_version": "4.0.0",
-        "main_build_id": MAIN_BUILD_ID, "derived_from": [f"{r} ({', '.join(l)})" for r, ls in SETS.items() for l in [ls]] if False else ["drift captures"],
+        "main_build_id": MAIN_BUILD_ID, "derived_from": ["drift captures (see the report sections of items 17.5 to 17.9)"],
         "key_input": "key delay from models/mk8dx-4.0.0-input-path.v1.json",
         "note": "Drift windows seeded 6 updates before the h press. Left drifts u* are the fit set (in sample), Right drifts v* the held-out set. " + ("Drift flags removed (ground model only)." if args.no_drift else ""),
         "scenarios": len(scenarios),

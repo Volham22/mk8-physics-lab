@@ -33,7 +33,6 @@ def dump(scen, sid):
 
 def radius(mx, mz, a, b):
     ang = np.degrees(np.arctan2(mx, mz))
-    rate = np.radians(np.diff(np.unwrap(np.radians(ang))) * 0 + np.degrees(np.diff(np.unwrap(np.radians(ang)))))
     seg = slice(a, b)
     w = np.hypot(mx, mz)[seg].mean()
     r = np.abs(np.radians(np.degrees(np.diff(np.unwrap(np.radians(ang)))))[seg]).mean()
@@ -103,7 +102,6 @@ def main():
         if timing is not None:
             checks.append(abs(timing) <= args.timing_updates)
         row["pass"] = bool(all(checks))
-        row["failed"] = [n for n, ok in zip(["heading", "position", "radius", "timing"][: len(checks)], checks) if not ok] if False else None
         rows.append(row)
     for r in rows:
         print(f"{r['id']:9s} hold {r['hold_updates']:3d}  heading max {r['heading_err_max']:5.1f} (rms {r['heading_err_rms']:4.1f})  position {r['position_err_max']:5.1f}  radius {r['radius_ref'] and round(r['radius_ref'])} / {r['radius_model'] and round(r['radius_model'])} ({r['radius_err_pct'] and round(r['radius_err_pct'], 1)} %)  stage-1 timing {r['stage1_timing_err_updates']}  {'PASS' if r['pass'] else 'FAIL'}")
