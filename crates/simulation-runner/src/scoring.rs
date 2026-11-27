@@ -51,6 +51,12 @@ pub struct InputRow {
     /// The kart is past the apex of its flight (the drag regime of the air law).
     #[serde(default)]
     pub air_drag: bool,
+    /// `h` (hop and drift) is held at this update.
+    #[serde(default)]
+    pub drift: bool,
+    /// The stick scale of the `d` modifier (0.5) when it is held with a steering key; absent otherwise.
+    #[serde(default)]
+    pub stick_scale: Option<f64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -165,6 +171,8 @@ fn input_of(row: &InputRow) -> Input {
         item: row.item,
         airborne: row.airborne,
         path_hold: row.path_hold,
+        drift: row.drift,
+        half_stick: row.stick_scale.is_some_and(|s| s < 0.75),
         air_drag: row.air_drag.then(|| {
             AirLaw::checked_in()
                 .expect("checked-in air law")

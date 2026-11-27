@@ -1,0 +1,126 @@
+{
+ "id": "mk8dx-4.0.0-drift-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, flat road, keyboard (full and, with the d modifier, half stick). Drift: hop, entry, steady drift, charge, release. Left frame: the drift direction is +1 for Left, the stick is signed toward the drift.",
+ "step": {
+  "update_rate_hz": 60
+ },
+ "fit": {
+  "set": "fit",
+  "captures": [
+   "uA",
+   "uB",
+   "uC",
+   "uD",
+   "uE",
+   "uF",
+   "uG",
+   "uH"
+  ],
+  "note": "yaw, path and speed laws fitted on the Left drifts uA..uH only; the Right drifts vA..vH are held out"
+ },
+ "parameters": {
+  "hop": {
+   "updates_to_landing": 15,
+   "direction_window_updates": 17,
+   "min_speed": 1.0,
+   "yaw_kick": [
+    0.1513,
+    0.7593,
+    2.2975,
+    2.7834,
+    2.6441,
+    2.5034,
+    2.3683,
+    2.2416,
+    2.1243,
+    2.0156,
+    1.9147,
+    1.8233,
+    1.746,
+    1.6556,
+    1.5904,
+    1.5528,
+    1.272,
+    0.8385,
+    0.584,
+    0.4834,
+    0.3924,
+    0.3531,
+    0.0589,
+    -0.0931,
+    -0.1332
+   ],
+   "extra": -0.0083
+  },
+  "yaw": {
+   "target_by_stick": {
+    "-1.0": 0.3054,
+    "-0.5": 0.4375,
+    "0.0": 0.8324,
+    "0.5": 0.9688,
+    "1.0": 1.3255
+   },
+   "approach": 0.092395
+  },
+  "path": {
+   "gain": 0.10692090499999998,
+   "slip_offset_deg": 46.765899999999995,
+   "approach": 0.477848345
+  },
+  "speed": {
+   "extra_const": -0.0022,
+   "extra_per_stick": -0.004
+  },
+  "charge": {
+   "initial_updates": 6,
+   "initial_step": 5.0,
+   "step_full_stick_in": 5.0,
+   "step_other": 2.0,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "release": {
+   "slip_decay_per_update": 0.037,
+   "end_slip_deg": 2.0,
+   "friction": -0.045,
+   "note": "from mR0 and mR1 (17.7), not in the fit set; friction is the path speed loss per update beyond the throttle law after a release (mR0 mean -0.045)"
+  },
+  "boost": {
+   "tested": [
+    true,
+    false,
+    false
+   ],
+   "ramp_start": 0.056,
+   "ramp_per_update": 0.0072,
+   "stages": [
+    {
+     "duration_updates": 33,
+     "cap_scale": 1.115,
+     "accel_extra": 0.149,
+     "note": "stage 1: total extra (path speed gain beyond the throttle law plus the release friction) ramps from 0.056 by 0.0072 per update to 0.145 (mR1, 29 updates); duration and cap from PRMT group A, untested"
+    },
+    {
+     "duration_updates": 96,
+     "cap_scale": 1.115,
+     "accel_extra": 0.1235,
+     "note": "PRMT group B, untested"
+    },
+    {
+     "duration_updates": 28,
+     "cap_scale": 1.365,
+     "accel_extra": 0.207,
+     "note": "PRMT group C, untested"
+    }
+   ]
+  }
+ }
+}

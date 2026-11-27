@@ -44,7 +44,54 @@ fn lane_replay() -> Result<(), String> {
     Ok(())
 }
 
+/// `simulation-runner dump SCENARIOS.ndjson ID`: the model against the reference, update by update (a debugging aid).
+fn dump() -> Result<(), String> {
+    let args: Vec<_> = env::args().skip(2).collect();
+    let [path, id] = args.as_slice() else {
+        return Err("usage: simulation-runner dump SCENARIOS.ndjson ID".into());
+    };
+    let text = fs::read_to_string(path).map_err(|err| err.to_string())?;
+    let scenarios = scoring::read_scenarios(&text)?;
+    let scenario = scenarios
+        .iter()
+        .find(|s| &s.id == id)
+        .ok_or("no such scenario")?;
+    let model = scoring::run_candidates(scenario)?
+        .remove("model")
+        .ok_or("no model run")?;
+    println!(
+        "frame  ref_heading model_heading  ref_speed model_speed  ref_mx ref_mz  model_mx model_mz"
+    );
+    for (m, r) in model.iter().zip(&scenario.reference) {
+        let g = |s: &telemetry_schema::Sample, k: &str| {
+            s.values.get(k).copied().flatten().unwrap_or(f64::NAN)
+        };
+        println!(
+            "{:5} {:10.2} {:10.2} {:10.3} {:10.3} {:8.3} {:8.3} {:8.3} {:8.3}",
+            r.frame,
+            r.values["heading_deg"],
+            g(m, "heading_deg"),
+            r.values["speed"],
+            g(m, "speed"),
+            r.values["movement_x"],
+            r.values["movement_z"],
+            g(m, "movement_x"),
+            g(m, "movement_z")
+        );
+    }
+    Ok(())
+}
+
 fn main() -> ExitCode {
+    if env::args().nth(1).as_deref() == Some("dump") {
+        return match dump() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("{err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if env::args().nth(1).as_deref() == Some("lane-replay") {
         return match lane_replay() {
             Ok(()) => ExitCode::SUCCESS,

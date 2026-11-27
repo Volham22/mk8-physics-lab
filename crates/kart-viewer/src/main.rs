@@ -15,7 +15,7 @@
 //! lane's measured height profile (`courses/excitebike-lane-profile.v1.json`), extruded flat
 //! across the lane, which has not been checked. About a quarter of its bins were interpolated.
 //!
-//! Keys: A throttle, S brake, Left/Right steer, E Mushroom, G gravity on/off, R reset.
+//! Keys: A throttle, S brake, Left/Right steer, E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, R reset.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::PrimitiveTopology;
@@ -108,6 +108,10 @@ struct Keys {
     brake: bool,
     steer: i8,
     item: bool,
+    /// H: hop and drift (R in the game).
+    drift: bool,
+    /// D: the half-stick modifier of the drift laws.
+    half: bool,
 }
 
 /// The kart's last tilt on the road, kept while it is in the air (the chassis pitch and roll in
@@ -305,6 +309,8 @@ fn read_keys(
     keys.steer =
         i8::from(input.pressed(KeyCode::ArrowLeft)) - i8::from(input.pressed(KeyCode::ArrowRight));
     keys.item |= input.just_pressed(KeyCode::KeyE);
+    keys.drift = input.pressed(KeyCode::KeyH);
+    keys.half = input.pressed(KeyCode::KeyD);
     if input.just_pressed(KeyCode::KeyG) {
         sim.gravity_on = !sim.gravity_on;
         let gravity = sim.gravity_on.then(RapierKart::measured_gravity);
@@ -327,6 +333,8 @@ fn step_sim(mut sim: ResMut<Sim>, mut keys: ResMut<Keys>) {
         airborne: false,
         path_hold: false,
         air_drag: None,
+        drift: keys.drift,
+        half_stick: keys.half,
     };
     sim.kart.step(input);
 }
