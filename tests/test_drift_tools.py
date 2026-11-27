@@ -113,6 +113,17 @@ class SparkTests(unittest.TestCase):
         self.assertEqual([r[0] for r in spark.runs(rows, gap=8)], [None, "blue"])
 
 
+class EvalPlanTests(unittest.TestCase):
+    def test_eval_plans_are_valid_and_do_not_reuse_the_fit_conditions(self):
+        plan = load_tool("steering_plan")
+        plans = json.loads((ROOT / "tools/plans/drift-eval-v1.json").read_text())
+        fit = json.loads((ROOT / "tools/plans/drift-steady-v1.split.json").read_text())["fit"]
+        self.assertFalse(set(plans) & set(fit))
+        for phases in plans.values():
+            plan.validate(phases)
+            self.assertTrue(any("h" in p.get("keys", []) for p in phases))
+
+
 class PredictionTests(unittest.TestCase):
     def test_committed_predictions_are_rate_free_and_consistent(self):
         data = json.loads((ROOT / "experiments/mk8dx-4.0.0-drift-predictions.v1.json").read_text())
