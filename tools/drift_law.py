@@ -135,6 +135,10 @@ def cut(run, label, tail=3.0):
                 "stick": steer,
                 "modifier_d": bool(active([k for k in keys if k[0] == "d"], t[i0] - delay, t[i1] - delay)),
                 "throttle": bool(active([k for k in keys if k[0] == "a"], t[i0] - delay, t[i1] - delay)),
+                "slip_after_landing": _slip_after(q["slip"], landing, i1),
+                "yaw_rate_after_landing": _slip_after(q["yaw_rate"], landing, i1),
+                "slip_max_held": None if not np.isfinite(q["slip"][i0 : i1 + 1]).any() else float(np.nanmax(np.abs(q["slip"][i0 : i1 + 1]))),
+                "x_at_press": float(u.P[i0, 0]),
                 "mean_yaw_rate_held": _mean(q["yaw_rate"][(landing or i0) + 1 : i1 + 1]),
                 "mean_slip_held": _mean(q["slip"][(landing or i0) + 1 : i1 + 1]),
             }
@@ -176,6 +180,13 @@ def hops(run, label, gravity=None):
             }
         )
     return out
+
+
+def _slip_after(series, landing, release, offsets=(10, 20, 30, 45, 60)):
+    """The series at fixed numbers of updates after the landing (None past the release or the end)."""
+    if landing is None:
+        return None
+    return {k: (round(float(series[landing + k]), 3) if landing + k <= release and landing + k < len(series) and np.isfinite(series[landing + k]) else None) for k in offsets}
 
 
 def _mean(x):

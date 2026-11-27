@@ -1037,3 +1037,34 @@ The radius is `speed / path rate in radians`. The stick therefore moves the radi
 **Sparks and the release (observation).** The video of `sM` shows smoke at the wheels in the hop, blue sparks from about 21.2 s (press at 20.30 s, so about 0.9 s or 55 updates after the press, including the hop's 14 updates), and an orange flame after the release at 21.6 s. At the release the speed rose from 4.27 to 4.78 in four updates before the kart hit the wall, so the mini-turbo acts from about the release update (the boost profile needs a run with room). `sN` showed blue sparks from 21.2 s to 22.7 s and no orange spark before the wall brush. Orange and purple sparks have not been seen in a drift. `tools/spark_reference.py` is calibrated for blue (hue 180 to 215) and the orange flame (hue 10 to 35); the purple range is a guess, and its detections near the end of `sM` and `sN` are the end-of-run scene (to be checked). The video receive latency is not measured.
 
 **Remaining discrepancies and assumptions.** The hop law above is one kart (Mario, standard equipment), one course, 14 hops (12 clean of the contamination noted). The drift numbers are single runs that the wall cut. The stick tap before `h` was kept in all three drifts, so the entry rule is still open (17.4).
+
+## Drift entry (item 17.4, 2026-11-27)
+
+Same session and setup (`captures/suyu-discovery-fw225-drift-v1/`, plans `dA` to `dI` of `tools/plans/drift-v1.json`, from `tools/plans/make_drift_plans.py`; `tools/drift_law.py windows` gives the columns). Each drift is held 0.8 s. The race restarted before each plan. Inputs differ only in when the stick is pressed relative to `h` (paired in the sense that one plan holds one factor at a time; the repeats are not independent runs). Throttle held throughout. Slip is the chassis heading minus the movement direction; `+10, +20, +30` are updates after the landing. A hop lasts 14 updates (about 15 to 17 updates from the press to the landing update).
+
+| Condition | speed | slip +10 | +20 | +30 | yaw rate +20 | drift |
+|---|---|---|---|---|---|---|
+| `h` alone, no stick (`dA`) | 7.14 | 0 | 0 | - | 0 | no |
+| Left 0.3 s before `h` (`sM`, `dC`) | 5.6 to 6.9 | 35.7 to 36.1 | 44.1 | 48.7 | 1.0 | yes |
+| Left and `h` together (`dB`) | 7.15 | 35.6 | 44.1 | - | 1.0 | yes |
+| Left 0.12 s after `h` (`dA`) | 7.68 | 31.3 | 42.7 | 48.0 | 1.18 | yes |
+| Left 0.2 s after (`dE`) | 7.18 | 29.2 | 41.9 | 47.6 | 1.25 | yes |
+| Left 0.25 s after (`dI`) | 7.17 | 28.4 | 41.6 | 47.5 | 1.28 | yes |
+| Left 0.35 s after (`dF`) | 7.17 | 2.5 | 4.8 | 4.1 | 0.65 | no |
+| Right 0.4 s after (`dF`) | 6.18 | 0.1 | -3.9 | -4.1 | -0.71 | no |
+| Left 0.5 s after, landed (`dB`) | 6.93 | 0.05 | 1.9 | 3.5 | 0.65 | no |
+| Right 0.3 s before `h` (`dC`) | 6.84 | -34.5 | -43.4 | - | -0.93 | yes, mirrored |
+| Right 0.3 s after (`dI`, x = 4, next to the wall) | 5.43 | -5.5 | -9.3 | -11.2 | -0.93 | no (ordinary steering: its yaw rate is the model's full stick at speed 4) |
+| Left 0.3 s after (`dE`, x = -20, speed 2.5, after a wall hit) | 2.47 | 22.9 | 25.7 | wall | 0.92 | drift-like, unreliable start |
+| Left and `h` at rest (`dG`) | 0 | no movement | | | -0.03 | no yaw at rest |
+
+**Entry rule (observation, one course, Mario with standard equipment).**
+- `h` alone does a hop and no drift: the yaw rate and slip stay at zero.
+- A drift starts at the landing when the stick is deflected at or before it, and its direction is the stick's: Left gives positive slip, Right negative, with the same size (34.5 to 36).
+- The stick may be pressed before `h`, with `h`, or up to 0.25 s after it (inside the hop, before the landing at 0.25 to 0.28 s): all give the same drift by 30 updates after the landing (47.5 to 48.7 degrees of slip, yaw rate 1.28 to 1.34). The slip builds a little slower when the stick comes later (28 to 31 at +10 against 36).
+- A stick pressed 0.35 s after `h` or later (the kart has landed, stick effective 7 or more updates after the landing) gives ordinary steering with `h` held: slip below 5 degrees and the normal yaw rate. `h` held alone does not start a drift later.
+- 0.3 s is the unclear point: one run drifted at speed 2.5 next to the wall and one did not at speed 5.4 beside the wall. The edge of the window is therefore between 0.25 and 0.35 s after `h` (about when the landing is reached, to 3 updates after it).
+- Nothing happens at rest (no motion to turn). Drifts do form at low speed: 1.4 (`dG`), 1.6, 3.3 (`dH`): slip 19.8, 21.5 and 25.3 at +20, yaw rate 0.84 to 0.93 (ordinary steering at speed 2.8 has slip -2.8 and yaw 0.985, from `a1` and `a5`). The minimum speed is below 1.2 and was not found (0.15 s of throttle gave 1.38, the lowest clean entry); the drifts at speeds 1.2 and 2.3 started at x = 15 and -115 and are not used.
+- The size of the drift depends on the speed: the slip at +20 is 19.8 (speed 1.4), 21.5 (1.6), 25.3 (3.3), 44 (5.6 and above). That is not a smooth function of the speed from these points, and the slip at +30 is 48 to 49 at speeds above 5.6. The speed falls during the drift (about 7 to 4.3), which 17.5 measures in steady state.
+
+**Exclusions and limits.** Entries with x at or below 15 (`dD` at 1.2 and 2.3, `dE` 0.3 s, `dH` second entry, which ended at x = -122 where the kart is off the road or against a wall) are listed above only where marked, not used for the rule. A Left drift pulls the kart toward the left wall, so later entries in a run started at x = -20 to 143 after the first one; the second entries of later plans mirrored the stick to compensate (`dF`, `dI`). Every row is one press; the 0.25 to 0.35 s window edge needs a repeat, and nothing here was held out or frozen beforehand (these are exploratory). Video was recorded for `dA` to `dD` and `dG` to `dH` but not analysed.

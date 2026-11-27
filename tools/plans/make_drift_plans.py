@@ -20,6 +20,17 @@ scouting (17.3, entry unknown, so a guess to be replaced after 17.4)
   sL, sR  at the limit: a tap of `h` with the stick already held, then both held for 3 s
   sM      as sL but released after 1.3 s (before the wall of sL), to see the release and the sparks
   sN      as sL for 0.5 s, then the stick flipped outward (Right) for 2.5 s: does a counter-steer keep the kart on the road?
+
+drift entry (17.4, paired: only the input timing changes; each drift is held 0.8 s so the kart stays on the straight)
+  dA  `h` alone (no stick), then Left pressed 0.12 s after `h` (in the hop's airtime)
+  dB  Left and `h` pressed together, then Left pressed 0.5 s after `h` (after the landing)
+  dC  Right 0.3 s before `h` (direction rule), then Left 0.3 s before `h` (replicates sL/sM)
+  dD  Left 0.2 s before `h` at speeds about 1, 2.3 and 4 (minimum speed), braking to rest in between
+  dE  Left pressed 0.2 s and 0.3 s after `h` (the hop lasts about 0.25 s: where does the entry window close?)
+  dF  Left pressed 0.35 s after `h`, then Right pressed 0.4 s after `h` (the second entry mirrors to stay on the road)
+  dI  Left pressed 0.25 s after `h`, then Right pressed 0.3 s after `h` (a clean repeat of dE's second entry)
+  dG  at rest: Left and `h` together for 0.8 s, then speed about 0.5 (0.15 s of throttle): Left 0.2 s before `h`
+  dH  speed about 3 (0.8 s of throttle) then whatever speed the recovery reaches (about 5): Left before `h`
 """
 
 import json
@@ -122,6 +133,44 @@ plans["sN"] = (
         ph("end", ["s"], 2.0),
     ]
 )
+
+
+
+def entry(name, before, at_h, later=None, hold=0.8):
+    """One drift entry at speed (throttle kept): `before` keys 0.3 s ahead of `h`, then `h` with `at_h`
+    keys, and, if `later` is given, the stick added 0.12 s (airtime) or 0.5 s (landed) after `h`."""
+    base = ["a"]
+    out = []
+    if before:
+        out.append(ph(f"{name}_pre", base + before, 0.3))
+    if later is None:
+        out.append(ph(f"{name}_h", base + ["h"] + at_h, hold))
+    else:
+        delay, key = later
+        out += [ph(f"{name}_h", base + ["h"], delay), ph(f"{name}_stick", base + ["h", key], hold)]
+    out += [ph(f"{name}_rel", base, 0.3), align(f"{name}_align", base), ph(f"{name}_recover", base, 1.5)]
+    return out
+
+
+plans["dA"] = runup() + to_speed(4.4) + entry("none", [], []) + entry("air", [], [], (0.12, "Left")) + [ph("end", ["s"], 2.0)]
+plans["dB"] = runup() + to_speed(4.4) + entry("sim", [], ["Left"]) + entry("landed", [], [], (0.5, "Left")) + [ph("end", ["s"], 2.0)]
+plans["dC"] = runup() + to_speed(4.4) + entry("right", ["Right"], ["Right"]) + entry("left", ["Left"], ["Left"]) + [ph("end", ["s"], 2.0)]
+plans["dE"] = runup() + to_speed(4.4) + entry("t20", [], [], (0.2, "Left")) + entry("t30", [], [], (0.3, "Left")) + [ph("end", ["s"], 2.0)]
+# The second entry of a run uses Right: a Left drift pulls the kart toward the left wall, and dE's second entry started at the wall.
+plans["dF"] = runup() + to_speed(4.4) + entry("t35", [], [], (0.35, "Left")) + entry("t40", [], [], (0.4, "Right")) + [ph("end", ["s"], 2.0)]
+plans["dG"] = (
+    runup()
+    + [ph("rest_pre", ["Left"], 0.2), ph("rest_h", ["Left", "h"], 0.8), ph("rest_rel", [], 0.8)]
+    + to_speed(0.15)
+    + [ph("v05_pre", ["a", "Left"], 0.2), ph("v05_h", ["a", "Left", "h"], 0.8), ph("v05_rel", ["a", "Left"], 0.3), ph("end", ["s"], 2.0)]
+)
+plans["dH"] = runup() + to_speed(0.8) + entry("s3", ["Left"], ["Left"]) + entry("s5", ["Left"], ["Left"]) + [ph("end", ["s"], 2.0)]
+plans["dI"] = runup() + to_speed(4.4) + entry("t25", [], [], (0.25, "Left")) + entry("t30", [], [], (0.3, "Right")) + [ph("end", ["s"], 2.0)]
+low = runup()
+for tag, seconds in (("v1", 0.25), ("v2", 0.5), ("v4", 1.0)):
+    low += to_speed(seconds)
+    low += [ph(f"{tag}_pre", ["a", "Left"], 0.2), ph(f"{tag}_h", ["a", "Left", "h"], 0.8), ph(f"{tag}_rel", ["a", "Left"], 0.2), ph(f"{tag}_stop", ["s"], 1.8), ph(f"{tag}_rest", [], 0.6)]
+plans["dD"] = low
 
 for name, phases in plans.items():
     steering_plan.validate(phases)
