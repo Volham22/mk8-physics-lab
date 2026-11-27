@@ -47,15 +47,14 @@ class SteadyPlanTests(unittest.TestCase):
         plan = load_tool("steering_plan")
         plans = json.loads((ROOT / "tools/plans/drift-steady-v1.json").read_text())
         split = json.loads((ROOT / "tools/plans/drift-steady-v1.split.json").read_text())
-        self.assertEqual(set(split["fit"]), set(plans))
+        self.assertEqual(set(split["fit"]) | set(split["heldout"]) | set(split["other"]), set(plans))
+        self.assertFalse(set(split["fit"]) & set(split["heldout"]))
         for name, phases in plans.items():
             plan.validate(phases)
             self.assertTrue(any("h" in p.get("keys", []) for p in phases))
-        # the two conditions of a run are mirrored: the first drifts Left, the second Right
-        first = next(p for p in plans["uC"] if p["phase"] == "L_out")
-        second = next(p for p in plans["uC"] if p["phase"] == "R_out")
-        self.assertIn("Right", first["keys"])
-        self.assertIn("Left", second["keys"])
+        # held-out plans mirror the fit plans: uC drifts Left with the stick out (Right), vC drifts Right with it out (Left)
+        self.assertIn("Right", next(p for p in plans["uC"] if p["phase"] == "L_out")["keys"])
+        self.assertIn("Left", next(p for p in plans["vC"] if p["phase"] == "R_out")["keys"])
 
 
 @unittest.skipIf(np is None, "numpy is not installed")

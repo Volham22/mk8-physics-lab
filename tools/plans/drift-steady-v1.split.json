@@ -1,61 +1,93 @@
 {
- "fit": {
-  "uA": [
-   "L"
-  ],
-  "uB": [
-   "L"
-  ],
-  "uC": [
-   "L"
-  ],
-  "uD": [
-   "L"
-  ],
-  "uE": [
-   "L"
-  ],
-  "uF": [
-   "L"
-  ],
-  "uG": [
-   "L"
-  ],
-  "uH": [
-   "L"
-  ],
-  "uI": [
-   "L"
-  ]
+ "fit": [
+  "uA",
+  "uB",
+  "uC",
+  "uD",
+  "uE",
+  "uF",
+  "uG",
+  "uH"
+ ],
+ "heldout": [
+  "vA",
+  "vB",
+  "vC",
+  "vD",
+  "vE",
+  "vF",
+  "vG",
+  "vH"
+ ],
+ "other": [
+  "eL",
+  "eR"
+ ],
+ "conditions": {
+  "uA": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "in"
+  },
+  "uB": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "neutral"
+  },
+  "uC": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "out"
+  },
+  "uD": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "halfin"
+  },
+  "uE": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "halfout"
+  },
+  "uF": {
+   "speed": "B (throttle 1.6 s)",
+   "test_stick": "in"
+  },
+  "uG": {
+   "speed": "B (throttle 1.6 s)",
+   "test_stick": "neutral"
+  },
+  "uH": {
+   "speed": "B (throttle 1.6 s)",
+   "test_stick": "out"
+  },
+  "vA": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "in"
+  },
+  "vB": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "neutral"
+  },
+  "vC": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "out"
+  },
+  "vD": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "halfin"
+  },
+  "vE": {
+   "speed": "A (throttle 4.4 s)",
+   "test_stick": "halfout"
+  },
+  "vF": {
+   "speed": "B (throttle 1.6 s)",
+   "test_stick": "in"
+  },
+  "vG": {
+   "speed": "B (throttle 1.6 s)",
+   "test_stick": "neutral"
+  },
+  "vH": {
+   "speed": "B (throttle 1.6 s)",
+   "test_stick": "out"
+  }
  },
- "heldout": {
-  "uA": [
-   "R"
-  ],
-  "uB": [
-   "R"
-  ],
-  "uC": [
-   "R"
-  ],
-  "uD": [
-   "R"
-  ],
-  "uE": [
-   "R"
-  ],
-  "uF": [
-   "R"
-  ],
-  "uG": [
-   "R"
-  ],
-  "uH": [
-   "R"
-  ],
-  "uI": [
-   "R"
-  ]
- },
- "note": "fit = the first (Left) condition of every plan, held_out = the second (Right). Frozen before recording."
+ "note": "fit = Left drifts (u*), held_out = the mirrored Right drifts (v*). Frozen before recording. uA was recorded as the first condition of the earlier two-condition plan; its second condition (x = 9, speed 0.6, at the wall) is discarded."
 }

@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
 """Generate the steady-drift plans of TODO item 17.5 (written to drift-steady-v1.json and its split file).
 
-Every condition is: throttle to a speed, then `h` pressed together with the stick toward the
+Every run holds one condition: throttle to a speed, then `h` pressed together with the stick toward the
 drift direction (a full-deflection entry that the 17.4 entry rule says always drifts), kept for
 0.35 s (the entry window closes at the landing, about 0.26 s), then the test stick for the rest of
-the hold, then a release, a closed-loop realignment and a recovery. Two conditions per run, the
-first Left and the second Right (a Left drift pulls the kart toward the left wall, so the mirror
-returns it to the road; 17.4 showed that the mirror is symmetric).
+the hold, then a release and a brake.
 
 Test stick during the drift (relative to the drift direction):
   in        keep the stick toward the drift (full)
@@ -18,14 +16,13 @@ Test stick during the drift (relative to the drift direction):
 Speeds: A is the speed limit (4.4 s of throttle, about 7.2 at the press), B a lower speed (1.6 s of
 throttle, about 4.5 expected; the speed at the press is measured and is the covariate that counts).
 
-Split (fixed here, before any recording): the FIT set is every Left (first) condition and the HELD-OUT
-set is every Right (second) condition of the same plans. That tests the law's mirror symmetry as well
-as its fit; the second condition of a run starts from a different speed and position, which is also
-a held-out change. The model fitted on the first set is frozen and committed before it is scored on
-the second.
+Split (fixed here, before any recording): the FIT set is the Left drifts and the HELD-OUT set the Right
+drifts of the same conditions. That tests the law's mirror symmetry as well as its fit. The model fitted on
+the first set is frozen and committed before it is scored on the second.
 
-Plans uA..uE are speed A for in, neutral, out, halfin, halfout; uF..uH are speed B for in, neutral,
-out; uI repeats the 17.4 entry edge (the stick pressed 0.3 s after `h`) cleanly at speed A.
+Plans uA..uE are Left drifts at speed A for in, neutral, out, halfin, halfout; uF..uH are Left drifts at speed B for in,
+neutral, out; vA..vH are the same conditions with Right drifts (the held-out set); eL and eR repeat the 17.4 entry edge
+(the stick pressed 0.3 s after `h`) cleanly at speed A. One condition per run (see `single`).
 """
 
 import json
@@ -63,53 +60,49 @@ def test_keys(test, direction):
     }[test]
 
 
-def condition(tag, direction, test, recover=RECOVER_S):
-    return [
-        ph(f"{tag}_entry", ["a", direction, "h"], ENTRY_S),
-        ph(f"{tag}_{test}", test_keys(test, direction), TEST_S[test]),
-        ph(f"{tag}_rel", ["a"], 0.3),
-        align(f"{tag}_align"),
-        ph(f"{tag}_recover", ["a"], recover),
-    ]
-
-
-def run(throttle_s, test):
-    out = runup() + [ph("throttle", ["a"], throttle_s)]
-    out += condition("L", "Left", test) + condition("R", "Right", test, recover=0.5)
-    return out + [ph("end", ["s"], 2.0)]
-
-
-def edge_run(delay):
-    """The 17.4 window edge at speed A: the stick pressed `delay` s after `h` (first Left, then Right)."""
-    out = runup() + [ph("throttle", ["a"], 4.4)]
-    for direction in ("Left", "Right"):
-        t = direction[0]
-        out += [
-            ph(f"{t}_h", ["a", "h"], delay),
-            ph(f"{t}_stick", ["a", "h", direction], 0.8),
-            ph(f"{t}_rel", ["a"], 0.3),
-            align(f"{t}_align"),
-            ph(f"{t}_recover", ["a"], RECOVER_S if t == "L" else 0.5),
+def single(throttle_s, test, direction):
+    """One condition per run. The first version chained a Left and a Right condition in one run and the second
+    started at the wall (x = 9, speed 0.6): a realignment fixes the heading, not the position."""
+    tag = direction[0]
+    return (
+        runup()
+        + [ph("throttle", ["a"], throttle_s)]
+        + [
+            ph(f"{tag}_entry", ["a", direction, "h"], ENTRY_S),
+            ph(f"{tag}_{test}", test_keys(test, direction), TEST_S[test]),
+            ph(f"{tag}_rel", ["a"], 0.3),
+            ph("end", ["s"], 2.0),
         ]
-    return out + [ph("end", ["s"], 2.0)]
+    )
 
 
-plans = {
-    "uA": run(4.4, "in"),
-    "uB": run(4.4, "neutral"),
-    "uC": run(4.4, "out"),
-    "uD": run(4.4, "halfin"),
-    "uE": run(4.4, "halfout"),
-    "uF": run(1.6, "in"),
-    "uG": run(1.6, "neutral"),
-    "uH": run(1.6, "out"),
-    "uI": edge_run(0.3),
-}
-split = {
-    "fit": {name: ["L"] for name in plans},
-    "heldout": {name: ["R"] for name in plans},
-    "note": "fit = the first (Left) condition of every plan, held_out = the second (Right). Frozen before recording.",
-}
+def edge_run(delay, direction):
+    """The 17.4 window edge at speed A: the stick pressed `delay` s after `h`."""
+    t = direction[0]
+    return (
+        runup()
+        + [ph("throttle", ["a"], 4.4)]
+        + [ph(f"{t}_h", ["a", "h"], delay), ph(f"{t}_stick", ["a", "h", direction], 0.8), ph(f"{t}_rel", ["a"], 0.3), ph("end", ["s"], 2.0)]
+    )
+
+
+TESTS_A = ["in", "neutral", "out", "halfin", "halfout"]
+TESTS_B = ["in", "neutral", "out"]
+plans = {}
+split = {"fit": [], "heldout": [], "other": []}
+# Fit set: Left drifts, names uA..uH (uA was recorded as the first condition of the two-condition version of this plan).
+for name, (speed, test) in zip("ABCDEFGH", [(4.4, t) for t in TESTS_A] + [(1.6, t) for t in TESTS_B], strict=True):
+    plans[f"u{name}"] = single(speed, test, "Left")
+    split["fit"].append(f"u{name}")
+# Held-out set: the same conditions with Right drifts, names vA..vH.
+for name, (speed, test) in zip("ABCDEFGH", [(4.4, t) for t in TESTS_A] + [(1.6, t) for t in TESTS_B], strict=True):
+    plans[f"v{name}"] = single(speed, test, "Right")
+    split["heldout"].append(f"v{name}")
+plans["eL"] = edge_run(0.3, "Left")
+plans["eR"] = edge_run(0.3, "Right")
+split["other"] = ["eL", "eR"]
+split["conditions"] = {f"{k}{n}": {"speed": "A (throttle 4.4 s)" if i < 5 else "B (throttle 1.6 s)", "test_stick": (TESTS_A + TESTS_B)[i]} for k in "uv" for i, n in enumerate("ABCDEFGH")}
+split["note"] = "fit = Left drifts (u*), held_out = the mirrored Right drifts (v*). Frozen before recording. uA was recorded as the first condition of the earlier two-condition plan; its second condition (x = 9, speed 0.6, at the wall) is discarded."
 
 for name, phases in plans.items():
     steering_plan.validate(phases)
