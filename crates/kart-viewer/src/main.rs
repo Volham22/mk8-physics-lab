@@ -16,6 +16,14 @@
 //! across the lane, which has not been checked. About a quarter of its bins were interpolated.
 //!
 //! Keys: A throttle, S brake, Left/Right steer, E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, R reset.
+//!
+//! Drift visuals (cosmetic, nothing here feeds the model back): the hop is drawn as a lift of the
+//! kart from the measured hop (vertical movement 0.95 at the press, gravity -0.1502 per update
+//! squared, apex 3.5; report section "Hops and a drift scout"); the model's movement stays flat
+//! during the hop. Sparks at the rear wheels appear once the charge counter passes a stage
+//! threshold (blue, orange, purple: only the first stage was seen in the game, the other two
+//! colours are a choice), grey smoke puffs leave the rear wheels during the steady drift (a choice,
+//! not measured), and a flame shows behind the kart while a release boost runs.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::PrimitiveTopology;
@@ -216,6 +224,50 @@ struct Keys {
 #[derive(Resource, Default)]
 struct Tilt(Quat);
 
+/// Vertical lift of the drawn kart during a drift hop, in native units (cosmetic).
+#[derive(Resource, Default)]
+struct Lift(f32);
+
+/// Vertical movement at the hop press and gravity per update squared, as measured (report section
+/// "Hops and a drift scout").
+const HOP_RISE: f64 = 0.95;
+const HOP_GRAVITY: f64 = -0.1502;
+
+/// Height above the road `k` updates after the `h` press: the sum of the vertical movements, floored
+/// at the road (the hop lasts 13 to 14 updates, the apex is 3.5).
+fn hop_height(k: u32) -> f64 {
+    let k = f64::from(k);
+    (HOP_RISE * k + HOP_GRAVITY * k * (k - 1.0) / 2.0).max(0.0)
+}
+
+/// The drift laws, for the stage thresholds.
+#[derive(Resource)]
+struct Law(kd::DriftLaw);
+
+/// A smoke puff: left in world space where it was spawned, it rises, grows, then shrinks away.
+#[derive(Component)]
+struct Smoke {
+    age: f32,
+}
+#[derive(Resource)]
+struct SmokeAssets {
+    mesh: Handle<Mesh>,
+    material: Handle<StandardMaterial>,
+}
+const SMOKE_LIFE: f32 = 0.7;
+const SMOKE_RISE: f32 = 5.0;
+const SMOKE_SIZE: f32 = 3.0;
+
+#[derive(Component)]
+struct Spark;
+#[derive(Component)]
+struct Flame;
+#[derive(Resource)]
+struct SparkMaterials {
+    stages: [Handle<StandardMaterial>; 3],
+    flame: Handle<StandardMaterial>,
+}
+
 #[derive(Component)]
 struct KartVisual;
 #[derive(Component)]
@@ -254,10 +306,25 @@ fn main() {
     })
     .init_resource::<Keys>()
     .insert_resource(Tilt(Quat::IDENTITY))
+    .init_resource::<Lift>()
+    .insert_resource(Law(
+        kd::DriftLaw::checked_in().expect("checked-in drift model")
+    ))
     .insert_resource(ClearColor(Color::srgb(0.55, 0.72, 0.92)))
     .add_systems(Startup, setup)
-    .add_systems(Update, (read_keys, place_kart, chase_camera, hud).chain())
-    .add_systems(FixedUpdate, step_sim);
+    .add_systems(
+        Update,
+        (
+            read_keys,
+            place_kart,
+            drift_effects,
+            update_smoke,
+            chase_camera,
+            hud,
+        )
+            .chain(),
+    )
+    .add_systems(FixedUpdate, (step_sim, spawn_smoke).chain());
     if let Some(data) = replay {
         app.insert_resource(Replay { data, step: 0 })
             .add_systems(Update, place_ghost);
@@ -410,6 +477,49 @@ fn setup(
         Color::srgb(0.95, 0.85, 0.15),
     );
     commands.entity(kart).insert(KartVisual);
+    let glow = |c: Color| StandardMaterial {
+        base_color: c,
+        emissive: c.to_linear() * 4.0,
+        unlit: true,
+        ..default()
+    };
+    let spark_materials = SparkMaterials {
+        stages: [
+            materials.add(glow(Color::srgb(0.2, 0.55, 1.0))),
+            materials.add(glow(Color::srgb(1.0, 0.55, 0.1))),
+            materials.add(glow(Color::srgb(0.75, 0.25, 1.0))),
+        ],
+        flame: materials.add(glow(Color::srgb(1.0, 0.8, 0.2))),
+    };
+    let spark_mesh = meshes.add(Cuboid::new(0.7, 0.7, 0.7));
+    commands.entity(kart).with_children(|parent| {
+        for x in [1.7, -1.7] {
+            parent.spawn((
+                Spark,
+                Mesh3d(spark_mesh.clone()),
+                MeshMaterial3d(spark_materials.stages[0].clone()),
+                Transform::from_xyz(x, 0.5, BODY.z * 0.5 + 0.4),
+                Visibility::Hidden,
+            ));
+        }
+        parent.spawn((
+            Flame,
+            Mesh3d(meshes.add(Cuboid::new(1.2, 1.0, 3.0))),
+            MeshMaterial3d(spark_materials.flame.clone()),
+            Transform::from_xyz(0.0, BELLY + 0.5, BODY.z * 0.5 + 2.0),
+            Visibility::Hidden,
+        ));
+    });
+    commands.insert_resource(spark_materials);
+    commands.insert_resource(SmokeAssets {
+        mesh: meshes.add(Sphere::new(1.0)),
+        material: materials.add(StandardMaterial {
+            base_color: Color::srgba(0.88, 0.88, 0.88, 0.55),
+            unlit: true,
+            alpha_mode: AlphaMode::Blend,
+            ..default()
+        }),
+    });
     if replay.is_some() {
         // The recorded run: a blue kart with a white nose.
         let ghost = spawn_kart(
@@ -530,6 +640,7 @@ fn yaw(heading_deg: f64) -> Quat {
 fn place_kart(
     sim: Res<Sim>,
     mut tilt: ResMut<Tilt>,
+    mut lift: ResMut<Lift>,
     mut kart: Query<&mut Transform, With<KartVisual>>,
 ) {
     let Ok(mut transform) = kart.single_mut() else {
@@ -541,8 +652,101 @@ fn place_kart(
         tilt.0 = Quat::from_rotation_arc(Vec3::Y, Vec3::new(n[0] as f32, n[1] as f32, n[2] as f32));
     }
     let p = sim.kart.body_position();
-    transform.translation = Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
+    // The hop lifts the drawn kart only; the physics body stays on the road.
+    lift.0 = match sim.kart.state().drift {
+        Some(d) if d.phase == kd::drift::Phase::Hop => hop_height(d.k) as f32,
+        _ => 0.0,
+    };
+    transform.translation = Vec3::new(p[0] as f32, p[1] as f32 + lift.0, p[2] as f32);
     transform.rotation = tilt.0 * yaw(sim.kart.state().heading_deg);
+}
+
+/// One puff per rear wheel per update while the steady drift runs (the hop and the release make none).
+fn spawn_smoke(
+    mut commands: Commands,
+    sim: Res<Sim>,
+    assets: Res<SmokeAssets>,
+    kart: Query<&Transform, With<KartVisual>>,
+) {
+    let drifting = sim
+        .kart
+        .state()
+        .drift
+        .is_some_and(|d| d.phase == kd::drift::Phase::Active);
+    let (true, Ok(kart)) = (drifting, kart.single()) else {
+        return;
+    };
+    for x in [1.7, -1.7] {
+        let at = kart.transform_point(Vec3::new(x, 0.5, BODY.z * 0.5 + 0.3));
+        commands.spawn((
+            Smoke { age: 0.0 },
+            Mesh3d(assets.mesh.clone()),
+            MeshMaterial3d(assets.material.clone()),
+            Transform::from_translation(at).with_scale(Vec3::splat(0.01)),
+        ));
+    }
+}
+
+/// Puffs rise, swell for the first third of their life, then shrink to nothing.
+fn update_smoke(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut puffs: Query<(Entity, &mut Smoke, &mut Transform)>,
+) {
+    let dt = time.delta_secs();
+    for (entity, mut puff, mut transform) in &mut puffs {
+        puff.age += dt;
+        let t = puff.age / SMOKE_LIFE;
+        if t >= 1.0 {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        let size = if t < 0.33 { t / 0.33 } else { (1.0 - t) / 0.67 };
+        transform.scale = Vec3::splat(SMOKE_SIZE * size.max(0.01));
+        transform.translation.y += SMOKE_RISE * dt;
+    }
+}
+
+/// The boost stage reached by the charge, if any.
+fn charge_stage(law: &kd::DriftLaw, d: &kd::DriftState) -> Option<usize> {
+    law.stage(d.charge)
+}
+
+type SparkParts = (
+    &'static mut Visibility,
+    &'static mut MeshMaterial3d<StandardMaterial>,
+);
+
+/// Sparks at the rear wheels while a drift holds a charged stage, a flame while a release boost runs.
+fn drift_effects(
+    sim: Res<Sim>,
+    law: Res<Law>,
+    materials: Res<SparkMaterials>,
+    mut sparks: Query<SparkParts, (With<Spark>, Without<Flame>)>,
+    mut flame: Query<&mut Visibility, (With<Flame>, Without<Spark>)>,
+) {
+    let drift = sim.kart.state().drift;
+    let stage = drift
+        .filter(|d| d.phase == kd::drift::Phase::Active)
+        .and_then(|d| charge_stage(&law.0, &d));
+    for (mut visibility, mut material) in &mut sparks {
+        *visibility = if stage.is_some() {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if let Some(s) = stage {
+            material.0 = materials.stages[s].clone();
+        }
+    }
+    let boosting = drift.is_some_and(|d| d.boost.is_some()) || sim.kart.state().boost_timer > 0;
+    for mut visibility in &mut flame {
+        *visibility = if boosting {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
 }
 
 /// The camera keeps a fixed distance behind the kart. Only the direction it looks along and its
@@ -551,6 +755,7 @@ fn place_kart(
 fn chase_camera(
     time: Res<Time>,
     sim: Res<Sim>,
+    lift: Res<Lift>,
     kart: Query<&Transform, (With<KartVisual>, Without<Camera3d>)>,
     mut camera: Query<&mut Transform, With<Camera3d>>,
     mut smoothed: Local<Option<(Vec3, f32)>>,
@@ -565,11 +770,18 @@ fn chase_camera(
     dir = dir.lerp(forward, blend).normalize_or(forward);
     height += (CAMERA_HEIGHT - height) * blend;
     *smoothed = Some((dir, height));
-    camera.translation = kart.translation - dir * CAMERA_DISTANCE + Vec3::Y * height;
-    camera.look_at(kart.translation + Vec3::Y * 2.0 + dir * 8.0, Vec3::Y);
+    // The camera ignores the hop's lift, so a drift hop reads as the kart jumping, not the view.
+    let base = kart.translation - Vec3::Y * lift.0;
+    camera.translation = base - dir * CAMERA_DISTANCE + Vec3::Y * height;
+    camera.look_at(base + Vec3::Y * 2.0 + dir * 8.0, Vec3::Y);
 }
 
-fn hud(sim: Res<Sim>, replay: Option<Res<Replay>>, mut text: Query<&mut Text, With<Hud>>) {
+fn hud(
+    sim: Res<Sim>,
+    law: Res<Law>,
+    replay: Option<Res<Replay>>,
+    mut text: Query<&mut Text, With<Hud>>,
+) {
     let Ok(mut text) = text.single_mut() else {
         return;
     };
@@ -583,9 +795,7 @@ fn hud(sim: Res<Sim>, replay: Option<Res<Replay>>, mut text: Query<&mut Text, Wi
         let dx = p[0] - (seed[0] + rel[0]);
         let dz = p[2] - (seed[2] + rel[1]);
         let dh = (state.heading_deg - heading + 180.0).rem_euclid(360.0) - 180.0;
-        let phase = state.drift.map_or("no drift".to_string(), |d| {
-            format!("{:?}, charge {:.0}", d.phase, d.charge)
-        });
+        let phase = drift_line(&law.0, state);
         text.0 = format!(
             "REPLAY {}  update {}/{}   R restarts\n\
              model (red) speed {:+.3}  heading {:.1}   {}\n\
@@ -611,11 +821,14 @@ fn hud(sim: Res<Sim>, replay: Option<Res<Replay>>, mut text: Query<&mut Text, Wi
         ),
         None => "OFF".to_string(),
     };
+    let drift = drift_line(&law.0, state);
     text.0 = format!(
         "speed {:+.3} /update   heading {:.1} deg   grade {:.1} deg\n\
          x {:.0}  y {:.1}  z {:.0}   {}   boost {}\n\
+         drift {}\n\
          gravity {}\n\
          A throttle  S brake  Left/Right steer  E mushroom  G gravity  R reset\n\
+         H hop and drift (hold H, press a stick direction within 0.25 s of the press to drift; D = half stick; release H for the mini-turbo)\n\
          Ground laws are measured; gravity and the air law are fitted to Excitebike Arena flights (Mario, one lane); the take-off rule is a choice.",
         state.speed,
         state.heading_deg.rem_euclid(360.0),
@@ -629,6 +842,88 @@ fn hud(sim: Res<Sim>, replay: Option<Res<Replay>>, mut text: Query<&mut Text, Wi
             "on road"
         },
         if state.boost_timer > 0 { "ON" } else { "off" },
+        drift,
         gravity,
     );
+}
+
+/// One line for the HUD: phase, direction, slip, charge against the stage thresholds, boost.
+fn drift_line(law: &kd::DriftLaw, state: &kd::State) -> String {
+    use kd::drift::Phase;
+    let Some(d) = state.drift else {
+        return "none".to_string();
+    };
+    let side = match d.dir {
+        x if x > 0.0 => "left",
+        x if x < 0.0 => "right",
+        _ => "no direction yet",
+    };
+    let slip = wrap_deg(state.heading_deg - d.path_deg).abs();
+    let stage = match law.stage(d.charge) {
+        Some(s) => format!("stage {}", s + 1),
+        None => "no stage".to_string(),
+    };
+    match d.phase {
+        Phase::Hop => format!("HOP {side}, update {}", d.k),
+        Phase::Active => format!(
+            "DRIFT {side}, slip {slip:.0} deg, charge {:.0} ({stage})",
+            d.charge
+        ),
+        Phase::Released => match d.boost {
+            Some((s, left)) => format!("RELEASED, stage {} boost, {left} updates left", s + 1),
+            None => "RELEASED, no boost".to_string(),
+        },
+    }
+}
+
+fn wrap_deg(deg: f64) -> f64 {
+    (deg + 180.0).rem_euclid(360.0) - 180.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hop_height_matches_the_measured_apex_and_duration() {
+        let apex = (0..20).map(hop_height).fold(0.0, f64::max);
+        assert!((apex - 3.5).abs() < 0.2, "apex {apex}");
+        assert_eq!(hop_height(0), 0.0);
+        assert!(hop_height(12) > 0.0);
+        assert_eq!(
+            hop_height(15),
+            0.0,
+            "on the road again after 13 to 14 updates"
+        );
+    }
+
+    /// The viewer's own path: keys -> `RapierKart` -> drift state, with the sparks' stage and a boost at the release.
+    #[test]
+    fn a_held_drift_reaches_a_stage_and_releases_a_boost() {
+        let law = kd::DriftLaw::checked_in().unwrap();
+        let sim = Sim::new(true, false);
+        let mut kart = sim.kart;
+        let input = |steer, drift| kd::Input {
+            throttle: true,
+            steer,
+            drift,
+            ..kd::Input::default()
+        };
+        for _ in 0..300 {
+            kart.step(input(0, false));
+        }
+        let mut lifted = false;
+        for k in 0..130 {
+            kart.step(input(if k >= 3 { 1 } else { 0 }, true));
+            if let Some(d) = kart.state().drift {
+                lifted |= d.phase == kd::drift::Phase::Hop && hop_height(d.k) > 1.0;
+            }
+        }
+        let d = kart.state().drift.expect("drifting");
+        assert!(lifted && d.phase == kd::drift::Phase::Active);
+        assert!(law.stage(d.charge).is_some(), "charge {}", d.charge);
+        assert!(drift_line(&law, kart.state()).starts_with("DRIFT left"));
+        kart.step(input(0, false));
+        assert!(kart.state().drift.is_some_and(|d| d.boost.is_some()));
+    }
 }
