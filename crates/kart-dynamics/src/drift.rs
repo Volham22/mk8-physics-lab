@@ -210,6 +210,8 @@ pub struct DriftState {
     pub fwd_speed: f64,
     /// The stick toward the drift at the previous update (for the yaw jump on a stick change).
     pub prev_x: f64,
+    /// Deviation of the yaw rate from the entry table caused by a stick change inside the table (item 25).
+    pub yaw_dev: f64,
     /// The boost running after a release: stage and updates left.
     pub boost: Option<(usize, u32)>,
 }
@@ -260,7 +262,8 @@ impl DriftLaw {
             charge: 0.0,
             path_deg: path_of(movement, heading_deg),
             path_rate: 0.0,
-            prev_x: 0.0,
+            prev_x: 1.0,
+            yaw_dev: 0.0,
             fwd_speed: 0.0,
             boost: None,
         })
@@ -352,8 +355,15 @@ impl DriftLaw {
                 // The drift owns the yaw rate (in the drift frame, from the previous state).
                 let r_prev = d.dir * prev.yaw_rate;
                 let r = match p.hop.yaw_kick.get(d.total as usize) {
-                    // still inside the entry table: the yaw rate collapses at the landing in every condition
-                    Some(k) => *k,
+                    // Still inside the entry table (the mean landing collapse with the stick fully in). A stick change here
+                    // adds the same jump and relaxation as outside the table, as a deviation from that baseline.
+                    Some(k) => {
+                        let base = interp(&self.yaw_knots, &self.yaw_values, 1.0);
+                        d.yaw_dev = (1.0 - y.approach) * d.yaw_dev
+                            + y.jump_per_stick * (x - d.prev_x)
+                            + y.approach * (target - base);
+                        *k + d.yaw_dev
+                    }
                     None => {
                         r_prev + y.jump_per_stick * (x - d.prev_x) + y.approach * (target - r_prev)
                     }

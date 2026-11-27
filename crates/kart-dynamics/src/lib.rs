@@ -1258,6 +1258,22 @@ mod tests {
     }
 
     #[test]
+    fn a_stick_change_inside_the_entry_table_acts_too() {
+        let p = params();
+        let yaw_at_32 = |change_at: usize| {
+            let mut s = at_speed(5.5);
+            for k in 0..32 {
+                s = p.step(&s, drift_input(if k >= change_at { -1 } else { 1 }, true));
+            }
+            s.yaw_rate
+        };
+        // a change 5 updates after the landing (inside the 20-update table) and one 10 updates later both end below the no-change yaw
+        let none = yaw_at_32(99);
+        assert!(yaw_at_32(18) < none - 0.5, "{} vs {none}", yaw_at_32(18));
+        assert!(yaw_at_32(28) < none - 0.5);
+    }
+
+    #[test]
     fn after_a_release_the_chassis_swings_back_and_the_lateral_part_persists() {
         let p = params();
         let mut s = at_speed(5.5);
