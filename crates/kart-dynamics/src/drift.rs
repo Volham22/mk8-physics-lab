@@ -28,12 +28,16 @@ struct Hop {
 struct Yaw {
     target_by_stick: BTreeMap<String, f64>,
     approach: f64,
+    /// Immediate change of the yaw rate per unit of stick change (item 23): the game's yaw jumps within 2 updates and then relaxes.
+    jump_per_stick: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
+/// The path rate approaches the chassis yaw rate plus `gain x (slip - slip target)`, with the slip target a function of
+/// the stick (item 23): at rest the path rate equals the yaw rate, so the steady slip is the target.
 struct PathLaw {
     gain: f64,
-    slip_offset_deg: f64,
+    slip_target_by_stick: BTreeMap<String, f64>,
     approach: f64,
 }
 
@@ -103,6 +107,8 @@ pub struct DriftLaw {
     p: DriftParameters,
     yaw_knots: Vec<f64>,
     yaw_values: Vec<f64>,
+    slip_knots: Vec<f64>,
+    slip_values: Vec<f64>,
 }
 
 impl DriftLaw {
@@ -114,19 +120,24 @@ impl DriftLaw {
         }
         let p: DriftParameters = serde_json::from_value(value["parameters"].clone())
             .map_err(|e| format!("drift: {e}"))?;
-        let mut pairs: Vec<(f64, f64)> = p
-            .yaw
-            .target_by_stick
-            .iter()
-            .map(|(k, v)| k.parse::<f64>().map(|k| (k, *v)).map_err(|e| e.to_string()))
-            .collect::<Result<_, _>>()?;
-        pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let table = |m: &BTreeMap<String, f64>| -> Result<(Vec<f64>, Vec<f64>), String> {
+            let mut pairs: Vec<(f64, f64)> = m
+                .iter()
+                .map(|(k, v)| k.parse::<f64>().map(|k| (k, *v)).map_err(|e| e.to_string()))
+                .collect::<Result<_, _>>()?;
+            pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+            Ok((pairs.iter().map(|x| x.0).collect(), pairs.iter().map(|x| x.1).collect()))
+        };
+        let (yaw_knots, yaw_values) = table(&p.yaw.target_by_stick)?;
+        let (slip_knots, slip_values) = table(&p.path.slip_target_by_stick)?;
         Ok(Self {
             id: header.id,
             game_version: header.game_version,
             main_build_id: header.main_build_id,
-            yaw_knots: pairs.iter().map(|x| x.0).collect(),
-            yaw_values: pairs.iter().map(|x| x.1).collect(),
+            yaw_knots,
+            yaw_values,
+            slip_knots,
+            slip_values,
             p,
         })
     }
@@ -188,6 +199,8 @@ pub struct DriftState {
     pub path_deg: f64,
     /// Path rate in the drift frame (degrees per update, positive when the path follows the drift direction).
     pub path_rate: f64,
+    /// The stick toward the drift at the previous update (for the yaw jump on a stick change).
+    pub prev_x: f64,
     /// The boost running after a release: stage and updates left.
     pub boost: Option<(usize, u32)>,
 }
@@ -238,6 +251,7 @@ impl DriftLaw {
             charge: 0.0,
             path_deg: path_of(movement, heading_deg),
             path_rate: 0.0,
+            prev_x: 0.0,
             boost: None,
         })
     }
@@ -328,11 +342,15 @@ impl DriftLaw {
                 let r = match p.hop.yaw_kick.get(d.total as usize) {
                     // still inside the entry table: the yaw rate collapses at the landing in every condition
                     Some(k) => *k,
-                    None => r_prev + y.approach * (target - r_prev),
+                    None => {
+                        r_prev + y.jump_per_stick * (x - d.prev_x) + y.approach * (target - r_prev)
+                    }
                 };
+                d.prev_x = x;
                 let heading = prev.heading_deg + d.dir * r;
                 let slip = d.dir * wrap(heading - d.path_deg);
-                let want = p.path.gain * (slip - p.path.slip_offset_deg);
+                let slip_target = interp(&self.slip_knots, &self.slip_values, x);
+                let want = r + p.path.gain * (slip - slip_target);
                 d.path_rate += p.path.approach * (want - d.path_rate);
                 d.path_deg = wrap(d.path_deg + d.dir * d.path_rate);
                 let s = &p.speed;

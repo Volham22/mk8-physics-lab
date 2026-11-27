@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = ROOT / "models/mk8dx-4.0.0-drift.v1.json"
-PARAMS = [("path", "gain"), ("path", "slip_offset_deg"), ("path", "approach"), ("yaw", "approach")]
+PARAMS = [("path", "gain"), ("path", "approach"), ("yaw", "approach"), ("yaw", "jump_per_stick")]
 
 
 def score(scen):
