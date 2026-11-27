@@ -69,14 +69,14 @@ def build(run, label, kind, tail, drift):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--set", default="all", choices=["fit", "heldout", "all"])
+    ap.add_argument("--set", default="all", choices=["fit", "heldout", "all", "none"])
     ap.add_argument("--extra", action="append", default=[], help="RUN:LABEL,LABEL of further captures, kind 'drift_other'")
     ap.add_argument("--no-drift", action="store_true")
     ap.add_argument("--tail", type=int, default=45)
     ap.add_argument("--status", default="held_out")
     args = ap.parse_args()
     scenarios = []
-    for name in ("fit", "heldout") if args.set == "all" else (args.set,):
+    for name in ("fit", "heldout") if args.set == "all" else (() if args.set == "none" else (args.set,)):
         hs.STATUS = "in_sample" if name == "fit" else "held_out"
         for run, labels in SETS[name]:
             for label in labels:
