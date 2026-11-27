@@ -96,6 +96,10 @@ for tag, hold in (("0", 0.8), ("1", 1.6), ("2", 2.2)):
 # mR2 touched the right wall at the release: aim 15 degrees toward the left first and release a little earlier.
 plans["mR3"] = charge_run("in", 2.1, offset_deg=-15.0, direction="Right", after_s=2.5)
 
+# mR1 ran into the right wall 29 updates after the release: aim toward the left so that the boost has room.
+plans["mR4"] = charge_run("in", 1.3, offset_deg=-40.0, direction="Right", after_s=2.5)
+plans["mR5"] = charge_run("in", 1.3, offset_deg=-60.0, direction="Right", after_s=2.5)
+
 # Rate runs: the 17.5 conditions (Left drifts at speed A and B, test sticks in, neutral, out, halfin, halfout) re-run with the block capture on.
 import make_drift_steady_plans as steady  # noqa: E402
 
