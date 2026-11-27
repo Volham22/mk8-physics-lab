@@ -55,12 +55,12 @@ def build(run, label, kind, tail, drift):
     if drift:
         hs.add_drift_inputs(rows, windows, u["t"], delay / 1000.0)
     out = []
-    for w in dl.cut(str(run), label):
+    for n, w in enumerate(dl.cut(str(run), label)):
         s = max(w["i_press"] - PRE, 1)
         e = wall_event(u, frames, w["i_press"], min(w["i_release"] + tail, len(u["t"]) - 1)) + 1
         if e - s < 40:
             continue
-        sc = hs.scenario(f"{label}-drift", kind, label, s, e, u, frames, heading, rows, delay)
+        sc = hs.scenario(f"{label}-drift" if n == 0 else f"{label}-drift{n + 1}", kind, label, s, e, u, frames, heading, rows, delay)
         sc["fit_status"] = {"steering": hs.STATUS, "frames": hs.STATUS, "speed_laws": hs.STATUS, "drift": kind.split("_")[-1]}
         out.append(sc)
     return out

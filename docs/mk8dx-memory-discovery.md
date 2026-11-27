@@ -1171,3 +1171,27 @@ Per window: heading RMSE 1.9 (`eA`), 10.7 (`eB` chained, the worst), 5.5 (`eC`),
 **The boost profile (observation).** Forward speed after the release, game / model, in updates 0, 5, 10, 15, 20, 25: `eD` (stage 1, from speed 3.7) 3.86 / 3.37, 4.81 / 4.25, 5.70 / 5.30, 6.53 / 6.43, 7.30 / 7.50, 8.00 / 7.94; `eE` 4.54 / 4.11, 5.50 / 5.11, 6.37 / 6.24, 7.17 / 7.26, 7.90 / 7.71, 8.60 / 8.02. The model is 0.2 to 0.5 low in the first 10 updates (the forward speed at the release is under-estimated because the slip at the release is 3 to 4 degrees too large) and 0.6 low at 25 updates in `eE` (the model's cap is not reached; the game's speed passes 8.6, so the cap scale is above 1.1 (8.73 is the table's)), but the shape and the timing agree. Without a boost (`eF`, `eG`, `eB`) the speed after the release is within 0.05 to 0.3 of the game for the first 20 updates.
 
 **Remaining discrepancies (ranked by what a player would see).** (1) The path in a chain of three drifts (`eB` heading RMSE 10.7). (2) The cap of the boost, probably higher than 1.115 x the limit. (3) The slip at the release, 3 to 4 degrees large, which lowers the first updates of the boost. (4) Wall and grass contact, not modelled. (5) Stage 2 and 3 untested. **Assumptions added:** none beyond 17.8; the evaluation is one kart, one course, one launch, 9 windows.
+
+## Perception check of the drift model (item 17.10, 2026-11-27)
+
+**Replay.** `cargo run -p kart-viewer -- --replay SCENARIOS.ndjson ID` (ids `eA-drift` to `eG-drift`, `eB-drift2`, `eB-drift3` in `experiments/mk8dx-4.0.0-drift-eval-scenarios.v1.ndjson`; `uA-drift` to `vH-drift` in the fit and held-out file): the model kart (red) is driven by the recorded key inputs from the recorded seed state, a blue ghost follows the recorded heading and position, the HUD shows the drift phase and charge and the model-minus-recording error in position and heading, `R` restarts. It builds, passes `clippy` and starts (checked: the window opens and the HUD loads); **I could not look at the rendered picture myself** (the window is a native one and not capturable through the X tools used here), so what follows is a judgement by numbers against the operator's tolerances, and the visual comparison is left to the operator.
+
+**Tolerances agreed with the operator before looking** ("looser" option): stage and boost timing within 4 updates (67 ms), turn radius within 15%, heading within 8 degrees, position within 40 units during the drift (press to release). `tools/drift_perception.py` (results in `experiments/mk8dx-4.0.0-drift-perception.v1.json`; position error is the growth of the integrated-movement difference from the press).
+
+| window | heading max (deg) | position (units) | radius game / model (error) | stage-1 timing (updates) | verdict |
+|---|---|---|---|---|---|
+| `eA` | 3.3 | **57** | 462 / 451 (-2.5%) | -2.6 | fail (position) |
+| `eB` drift 1 | 4.6 | 26 | not steady | - | pass |
+| `eB` drift 2 | 7.9 | 37 | not steady | - | pass |
+| `eB` drift 3 | **10.0** | **66** | not steady | - | fail |
+| `eC` | **9.9** | **79** | 272 / 311 (+14%) | -0.1 | fail (grass: left the plaza) |
+| `eD` | 4.9 | 39 | **332 / 429 (+29%)** | +1.2 | fail (radius) |
+| `eE` | **10.8** | 19 | **511 / 682 (+33%)** | +0.5 | fail (heading, radius) |
+| `eF` | 6.1 | 33 | **807 / 642 (-21%)** | - (stage 1 not reached) | fail (radius) |
+| `eG` | 5.5 | **70** | 460 / 421 (-8%) | - | fail (position) |
+
+**Verdict: the model does not yet pass the tolerances in 7 of 9 windows**, but the failures are specific. By measure: the stage timing is inside 4 updates in all 5 windows where a stage was reached (largest error 2.6 updates, so the colour changes and the boost start fall at the right moment); the heading is within 8 degrees in 6 of 9 windows (three windows reach 9.9 to 10.8); the position is within 40 units in 5 of 9; the radius is within 15% in 3 of 6 windows that have a steady stretch, and the three misses are all mixed-stick drifts (the radius over the mixed stick segments is 29% and 33% too large in `eD` and `eE`, 21% too small in `eF`). The radius is `path speed / path rate` averaged over updates 40 to the release, so for mixed drifts it measures how well the model follows stick changes, not a steady state.
+
+**What decides the next fix (what a player sees).** (1) **The response to stick changes inside a drift:** the model's path rate follows a first-order attractor (the drift's slip target), the game's differs after a change (the radii above); the steady states of 17.5 are right, the transitions are not, and `eD`, `eE` and `eF` all change stick. (2) **Position growth in drifts over 1.5 s** (57 to 79 units after 106 to 77 updates): a heading error of a few degrees integrates into tens of units; `eC` also left the plaza and ran on the grass, which the model does not know. (3) **Heading at 10 degrees** in `eB` drift 3 (the third of a chain) and `eE`. Not a problem: the timing of the sparks and the boost, the slip and speed after the entry, the charge counter (within 1 to 9 counts, 17.9). Not examined: the stage 2 and 3 colours and boosts, and any difference a player may see in the camera or the animation (the viewer's kart is a box).
+
+**Limits.** 9 windows, one kart and course, the numeric judgement above only; no player was asked. Item 17.11 (grass, ramps, a boost with a Mushroom, coins, walls, other equipment) is not started.
