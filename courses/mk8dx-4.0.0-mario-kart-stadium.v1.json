@@ -779,6 +779,27 @@
     "81": 2,
     "84": 2
    }
+  },
+  "game_query_records": {
+   "source": "session wall-v1 (2026-11-29), GDB log of the records read at module offset 0x18a444, run w3 (the e2 plan after a restart) and the idle stretches around it; the `P` logging was added after w2",
+   "records_logged": 8342,
+   "sample": 400,
+   "code_at_plus_216_equals_mesh_attribute": 400,
+   "code_mismatches": {},
+   "vector_direction_vs_mesh_face_normal_dot": {
+    "min": 0.99999,
+    "median": 1.0
+   },
+   "vector_length_range": [
+    0.0,
+    1.936
+   ],
+   "codes_seen": {
+    "32": 5092,
+    "0": 3226,
+    "10": 24
+   },
+   "wall_like_records_in_whole_log": 0
   }
  },
  "fitted": {
