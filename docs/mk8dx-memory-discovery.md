@@ -1329,3 +1329,76 @@ The wall normals come from the mesh (x component 0.996 to 0.998, y 0), the kart 
 - **Factor against angle (hypothesis, fit on six forward hits).** `factor = 0.995 - 1.016 x |d . n|`, rms residual 0.041; `0.99 - |d . n|` has the same rms (0.041); the movement direction gives the same result as the kart direction. The intercept equals the largest value the code's clamp can give (0.3 + 0.69 = 0.99). The sine form of the earlier reading of the code (0.3 + 0.69 sin) stays rejected. **The relation fails outside the fitted range:** the two head-on reverse hits at `|d . n|` 0.97 give 0.464 and 0.466 where the fit predicts 0.02. Not resolved: the game may use another normal there (the mesh triangle nearest to the kart is the one used; two walls meet near the hit), another branch of the code (the 0.9 and 0.7 constants), or a lower limit that only applies to a reverse hit or a head-on hit. The residual scatter of 0.04 is not explained either (the key log and the first-touch position are not exact).
 
 **Not done.** `r2` (an earlier release), a right wall and a mirror check, forward hits above `|d . n|` 0.8 (head-on forward) which would tell whether the factor flattens, the direction and position updates at contact, the helper call that decides whether the store runs, and the `e1` path. Items 39 and 40 (the offline analysis) can now use the table file.
+
+## Static reading of the wall response code and the dev wall events (items 39 and 40, 2026-11-29)
+
+No model changed. **Item 39 is a reading of the disassembly (hypotheses only); item 40 tests it on dev events.** Build: `main` build ID `2C336A9BCF79C3040CE506CDD391B57800000000000000000000000000000000`, runtime base `0x80004000`, module offset = runtime address minus `0x80004000`; addresses below are runtime addresses. Constants are read from the image at `0x80ed9000` plus the offset given (`decomp/main.img`, the same bytes the guest read in `wall-v2`). No code is kept in the repository.
+
+### Item 39: what the code at the wall store does
+
+**Where the store lives.** The speed store of every wall hit (`0x8018cbe0`) is inside one function that starts at `0x8018c87c` (a per-contact handler; kart object in `x19`, a contact record on the caller's stack in `x20`). The caller (`0x8018d9a0`, return `0x8018d9a4`) fills the record by a call to `0x8035b6f0`, copies the record normal to kart `+404..412` (`0x8018d6b8` to `0x8018d6c8`) and sets a byte at kart `+516` (`0x8018d6b0`, cleared at `0x8018d988`). In the handler the record holds a point at `+64..72` and a unit normal at `+76..84`. The vector `v` it uses is kart `+1352..1360`, written at `0x80189a6c` as the difference of two positions (the displacement of this update, in units per update). A second small handler at `0x8018c1c8`/`0x8018c84c` shares the cooldown field (below).
+
+**(a) Floor against wall.** No normal threshold and no use of the `+216` surface code. The handler takes `n . u`, `u` the vector at kart `+32..40` (read as the kart up axis; not verified). If `n . u > 0` the contact is floor-like: the approach part is `v . n - n . u`-style (kart `+1396 > 0`) or `0.7 v . n`, and the term `c = -0.5 n . u` enters below. Otherwise (a vertical wall gives `n . u` of about 0) the plain `v . n` is used and `c = -0`. A wall is therefore the case where the query result has no upward lean; the query-record layout of `wall-v1` (+52 vector, +216 code) is not the structure read here, and how the two relate is open.
+
+**(b) Writes.**
+- **Speed `s` (`+892`), once per contact record and update, no cooldown in front of it.** `s <- s x clamp(a + b g, 0, 1)` with `x = clamp(c - v^ . n, 0, 1)` (`v^` the unit `v`). Two branches, chosen by the byte at kart `+520` (the contact byte set at `0x8018f784` from `+513`, kept until 5 updates (counter `+620`) without contact):
+  - `+520 != 0`: `g = clamp(1 - x, 0, 1)`, `a = 0`, `b = 0.9` (`+2696`). Factor `0.9 (1 - x)`. For `x` clamped to 0 (moving away) the factor is 0.9 every update while the record is present.
+  - `+520 == 0`: `g = sqrt(1 - x^2)`, `a = 0.3` (`+2312`), `b = 0.69` (`+3948`). Factor `0.3 + 0.69 sqrt(1 - x^2)`; 0.99 at `x = 0`, 0.3 at `x = 1`.
+  - The store is skipped when `kart+1420 == 0 && kart+580 == 0x17 && kart+520 == 0`, or when the helper `0x80178ec8([kart+248], -1)` is true (a byte test on the object at `+248` and a compare of a field at `+36` of a table entry with -1; meaning unknown).
+  - This repeats while the contact record exists, which explains the long runs of writes of `wall-v2` (74 to 122) and why a kart that turns away stops after one.
+- **Position push-out** (call to `0x8018c3b4` at `0x8018ccf4`, when the helper is false): the amount is `clamp(-s10 x m, 0.2, 2 or 3)` along `n`, with `s10` the approach part, `m` 1.0 (floor-like) or 1.5, times 0.5 when the gate `w23` below is false; the hi bound is 3.0 when `kart+1420 != 0`. It adds to min/max accumulators at kart `+848..868`. The 0.2 is the constant at `+2328`.
+- **Rebound impulse** (`0x8018cd14` to `0x8018ced8`): only if the gate `w23` is true, `v . n < -0.5` (unnormalised, units per update) and the cooldown `kart+988 <= 0`. It writes into the object at `[[kart+248]+56]` the vector `n` expressed in kart axes (vertical part 0) times `0.3 clamp(|v . n|, 2, 6)` at `+328..336`, the pair `(0, 18.0)` at `+340/+344` and 0 at `+348` (meaning unknown, perhaps an 18-update duration), then sets `kart+988 = 1.0`. The gate: `(([obj+460] & 0x800080) == 0 or kart+628 < 1.0)` and `x_unclamped < thr`, `thr` = 0.7 when `kart+512` or `kart+520` is set, else the value at `kart+1440`; cleared when `kart+1420 != 0` and an `obj+484` / `[[kart+280]+16]` test holds, or when the helper is true.
+- **Cooldown.** `kart+988` is decremented by 0.03 per update (constant at `+3104`, code at `0x8018f990`) to 0: 34 updates.
+- **Direction `d` (`+764`), remainder `o` (`+88`) and yaw: this handler writes none of them.** The caller writes `o = -n x 0.7` (or 1.0, or the opposite sign) in the floor branch at `0x8018d808`; whether a wall record reaches that branch is not known. The yaw and direction writers listed in `wall-v1` (`0x8018883c`, `0x80188894`) are separate code.
+- No reflection formula, restitution constant or minimum bounce speed was found beyond the impulse above.
+
+**(c) The 0.70, 0.98 and 0.995 values.** They are not selected by state in one place. 0.7 (`+2400`) is a general constant (the gate threshold, the factor on the approach part and the `o` scale above). 0.995 (`+3804`) is stored at kart `+960` as `min(kart+956 + (+3832), 1)` or 0.995 when the helper is true (`0x8018c624`, `0x8018f150`): a recovery strength, not a speed damping in this reading. 0.98 (`+2844`) multiplies a float at `[x21]` at `0x80188dd0` when it exceeds a limit (an over-limit decay of a value that is not identified). The earlier note that the final correction (`0x8d7630`) selects 0.995, 0.70 and 0.98 is not supported: that code is a sine/cosine table lookup.
+
+**(d) Drift charge.** The charge float (block offset 1776 of the `drift-v3` block) is kart `+1672` (kart `0x216372CE68`, block `0x216372CE00`). No load or store with that offset exists in the kart-object code (`0x80180000` to `0x80195000`), and the handler above does not touch it, so the static reading finds no reset at a hit. Open (the reset the log of item 29 showed at walls comes from another code path or another base register).
+
+**Hypotheses and their predicted observables** (tested in item 40 or left to 41 and 42):
+- **H1** the first write factor is `0.9 (1 - x)` with the contact byte set and `0.3 + 0.69 sqrt(1 - x^2)` with it clear, `x = -v^ . n`. Predicts the six forward `wall-v2/v3` hits (grounded form) and the two reverse hits (`x` 0.97 gives 0.467 and 0.477 against 0.464 and 0.466 measured). Observable for 42: the byte at kart `+520` read at the hit (set on forward hits, clear on reverse hits).
+- **H2** a rebound impulse `0.3 clamp(|v . n|, 2, 6)` only when `x < 0.7`; the push-out is a lower-bounded 0.2.
+- **H3** no impulse within 34 updates of the previous one.
+- **H4** at a contact, kart `+404..412` (the contact normal) and the byte `+516` change (block offsets 508..516 and 620).
+- **H5** every update in contact multiplies the speed again by `0.9 (1 - x)`; a throttle held against the wall keeps the contact alive.
+
+**Limits.** The reading follows a linear disassembly without symbols. The meaning of the byte `+520` for a reverse hit (it must be clear there under H1), of the helper, of `+1420`, `+580` and `+512`, and of the object at `+248` is not established. The `e1` path (`0x8018c094`) was not read.
+
+### Item 40: the dev wall events
+
+**Method.** `tools/wall_analysis.py` (test `tests/test_wall_analysis.py`), output `experiments/mk8dx-4.0.0-wall-dev-analysis.v1.json`. Events: dev split, class `wall` (79); 71 match a steep triangle of the Stadium mesh within 20 units, 8 do not (`e1` 405 and 559, `h3` 782, `dE` 1262, `sN` 1207, `cL1` three: the contacts already listed in item 38; they stay out). Forward 50 (39 in plaza drift runs), reverse 21. Held-out events were not read. `x` uses the movement of the update before the drop (the code's `v` is the position displacement of the contact update). The 8 GDB first writes of `wall-v1` to `wall-v3` (exact factors) are scored beside the dev events. **In-sample status:** those 8 hits chose the branch assignment of H1 (forward grounded, reverse sine), so they cannot test it; the constants themselves come from the binary, nothing is fitted. The dev events were looked at for contact distance and class (items 37, 38) but not for responses. The block scan uses `drift-v3`, 16 wall events.
+
+**Response measures (medians, dev events with a measurable drop).**
+
+| group | speed ratio at the first visible drop | normal restitution at +3 updates | tangent ratio at +3 | heading change over 6 updates (abs) | updates until the movement leaves the wall | slide persistence below speed 2 |
+| --- | --- | --- | --- | --- | --- | --- |
+| forward | 0.456 | 0.305 | 0.632 | 2.2 degrees | 2 | 1.00 |
+| reverse | 0.548 | 0.236 | 0.515 | 6.2 degrees | 2 | 0.972 |
+
+The restitution and tangent ratio are from updates 1 to 3 after the event, so they mix the first write, the push-out and later writes; the forward slide persistence of 1.0 is the plaza drift runs (kart pushed by the throttle). The reverse slide value 0.972 agrees with the 0.97 to 0.99 of `a8`. The yaw kick is a median of absolute changes; its sign relative to the wall is not separated here (`eval2` and `l3` are held out).
+
+**H1 on dev telemetry: not decidable.** The telemetry speed after an event is the product of every write before the read (several records and updates), not the first write: `brake-v1` `e2` 429 loses 95 percent in one update where the same hit under watchpoints (`wall-v1` `w2`) lost 54 percent. Scoring the ratio directly gives rms 0.37 (grounded form), 0.44 (sine form) and 0.38 (`0.99 - x`) on 48 forward events, 0.30, 0.37 and 0.32 on 9 reverse ones; no form is better than the others in a way that means anything. Solving `pred^n = ratio` for the number of writes `n`: grounded median 0.81 (0.95 without drift runs), sine 2.95 (2.17); the share within 0.25 of an integer is 0.54/0.56 and 0.50/0.50 against 0.50 by chance. So the data neither support nor reject H1. On the 8 exact GDB first writes: grounded form (forward) rms 0.064 and bias -0.05, `0.99 - x` (fitted) 0.041; sine form on the two reverse hits error 0.003 and 0.011, where the fitted form misses by 0.44. The grounded form has no fitted parameter but also does not beat the fit on the forward hits; the first forward hit (`f1`, x 0.285, factor 0.76 against 0.64) is the largest miss.
+
+**H2 (impulse gate and size).** Rebound = largest movement away from the wall in the 6 updates after the event. Mean 0.80 (49 events) for `x < 0.7` and 1.52 (21 events) for `x >= 0.7`: the gate predicts no impulse for `x >= 0.7` and the rebound is larger there. Not supported as a gate. The rebound correlates with `0.3 clamp(|v . n|, 2, 6)` at 0.58 and with the push-out `clamp(|v . n| k, 0.2, 2)` at 0.62 (k = 1, rms 0.51 against a spread of 0.56 for a constant): weak evidence for a size law. Repeated contacts of `e2` (every 16 updates, a slide against the wall) show a rebound of 0.196 each time, which fits the lower bound 0.2 of the push-out.
+
+**H3 (cooldown).** 27 dev events follow another event of the same capture by 34 updates or fewer (16 to 28 apart in `e2`, `sM`, `cS`). They show a rebound (0.0 to 0.78) as often as the later ones (mean 1.28 after 34 updates, which are head-on hits), so no sign of a suppressed impulse; the push-out alone could produce these. Not testable without the impulse itself.
+
+**H4 (block fields at contact, `drift-v3`, 16 events, 2035 words scanned).** Candidates only: no profile entry. Words that change at 13 to 16 of the 16 events within 0.1 s and in under 0.2 percent of the other 4 ms samples: block offsets **508, 512, 516** (kart `+404, +408, +412`, the contact normal copied at `0x8018d6b8`, 13 of 16 events) and **620** (kart `+516`, the contact byte, 16 of 16 events), then 684/688 (kart `+580/+584`) and 1484 (kart `+1380`). The static reading gave the map from the code before the scan, but the prediction was not written down before it ran. These fields are the best candidate contact flag and normal; the byte at kart `+516` also goes through the movement of kart `+520`/`+513` of H1.
+
+**Coverage gaps (dev wall events with an approach angle and speed; the angle is from the wall normal).**
+
+| direction | angle | speed < 2 | 2 to 4.5 | 4.5 to 7 | above 7 |
+| --- | --- | --- | --- | --- | --- |
+| forward | 0 to 15 | 0 | 0 | 0 | 0 |
+| forward | 15 to 30 | 1 | 0 | 3 | 2 |
+| forward | 30 to 60 | 7 | 9 | 10 | 0 |
+| forward | 60 to 90 | 11 | 4 | 2 | 0 |
+| reverse | 0 to 15 | 1 | 1 | 0 | 0 |
+| reverse | 15 to 30 | 1 | 2 | 0 | 0 |
+| reverse | 30 to 60 | 0 | 0 | 0 | 0 |
+| reverse | 60 to 90 | 16 | 0 | 0 | 0 |
+
+The cells are poorly filled: no forward head-on hit (angle under 15 degrees) at any speed, nothing at speed 7 or more except two at 15 to 30 degrees, no reverse hit at 30 to 60 degrees or above speed 4.5, and the 16 reverse low-speed events are mostly the repeated slide of `e2` (not independent). The forward plaza hits are drift runs. These cells set the plans of item 42: head-on and shallow forward hits at 4.5 to 7, forward at 7, reverse at 30 to 60 degrees and at speed, both sides.
+
+**Remaining discrepancies and assumptions.** The first-write factor of the forward hits is not reproduced better than the fit (rms 0.064 against 0.041 in-sample) and `f1` misses by 0.12; H2 as a gate is not supported; the `e1` contacts (no mesh wall) stay unexplained; the telemetry cannot separate the writes of one contact. Assumed: the movement of the update before the drop stands for `v`; the mesh normal nearest the kart is the contact normal; one wall type; `u` is +y for the lean term. To settle H1, H2 and H4 the next live session (item 42 or 41) should log, at the hit, the byte at kart `+520`, the gate inputs and the writes of kart `+988`, `+404..412` and `[[kart+248]+56]+328`.
