@@ -1,0 +1,1678 @@
+{
+ "cal-L-0.3-s4.5-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "cal-L-0.3-s2-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "cal-L-1.0-s4.5-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "cal-L-1.0-s2-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.15-s7-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.15-s7-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.3-s7-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.3-s7-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.55-s7-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.55
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.55-s7-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.55
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-1.0-s7-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-1.0-s7-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-1.6-s7-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 1.6
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-1.6-s7-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 1.6
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.3-s4.5-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.3-s4.5-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.55-s4.5-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.55
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.55-s4.5-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.55
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-1.0-s4.5-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-1.0-s4.5-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.3-s2-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.3-s2-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.55-s2-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.55
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-0.55-s2-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 0.55
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-1.0-s2-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-L-1.0-s2-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "Left"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-R-0.15-s7-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-R-0.15-s7-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-R-0.55-s7-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.55
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-R-0.55-s7-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.55
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-R-1.0-s7-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "ang-R-1.0-s7-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 10.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-L-0.15-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-L-0.15-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-L-0.3-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-L-0.3-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-L-0.6-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-L-0.6-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Left"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-R-0.15-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-R-0.15-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.15
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-R-0.3-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-R-0.3-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-R-0.6-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "rev-R-0.6-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "rev",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "s",
+    "Right"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "s"
+   ],
+   "seconds": 12.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "hold-into-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "hold-into",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 8.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "hold-into-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "hold-into",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 8.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "hold-away-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "hold-away",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 8.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "hold-away-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "hold-away",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 8.0
+  },
+  {
+   "phase": "release",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "drift-wall-a": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.5
+  },
+  {
+   "phase": "entry",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "in",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 6.0
+  },
+  {
+   "phase": "release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "end",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ],
+ "drift-wall-b": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.5
+  },
+  {
+   "phase": "entry",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "in",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 6.0
+  },
+  {
+   "phase": "release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.0
+  },
+  {
+   "phase": "end",
+   "keys": [],
+   "seconds": 1.0
+  }
+ ]
+}
