@@ -4,9 +4,8 @@
 Every plan starts at the grid (z 60, speed 0, heading -z), one restart per run. The approach angle comes from the length of a steering tap
 toward a wall of the straight (measured so far, Left tap -> angle from the wall normal at the hit: 0.15 s 79, 0.3 s 73.5, 0.55 s 61,
 1.0 s 39 degrees, the wall-v2 and wall-v3 sessions; 1.6 s and 2.2 s are extrapolations and are meant to reach 20 and 5 degrees).
-The speed class sets how long the throttle is held before the tap and whether it is released after it. The release times for 2 and 4.5
-are FIRST GUESSES from the speed table of wall-v2 (speed 2.8 at 1 s of motion, 4.85 at 2 s, 6.2 at 3 s); the calibration runs (`cal-*`)
-are recorded first and the guesses corrected before the grid is run. Each condition is run twice (suffix a, b).
+The speed class sets how long the throttle is held before the tap and whether it is released after it. The low speed classes are throttle pulses after the tap
+(first calibration run: coasting after the tap leaves the kart short of the wall); their lengths are guesses corrected by the `cal-*` runs. Each condition is run twice (suffix a, b).
 
 Groups: ang-L-<tap>-<speed>-<a|b> (left wall), ang-R-... (right wall, mirror check), rev-<L|R>-<tap>-<a|b> (reverse hits with the brake held),
 hold-into (steer into the wall after the tap), hold-away (steer away), scrape (steer into the wall, throttle held), drift-wall (a hop and drift toward the wall).
@@ -15,7 +14,10 @@ hold-into (steer into the wall after the tap), hold-away (steer away), scrape (s
 import json
 from pathlib import Path
 
-SPEEDS = {"s7": None, "s4.5": 2.0, "s2": 1.0}  # seconds of throttle after the start of motion, None = held
+# Speed classes: throttle pattern after the tap, (on, off) seconds repeated for 12 s; None = held. Coasting after a tap cannot work (the speed
+# falls to 0.3 in 3 s and the kart never reaches the wall), so the low classes are throttle pulses. The pulse lengths are FIRST GUESSES, corrected by
+# the calibration runs (cal-*) before the grid is recorded.
+SPEEDS = {"s7": None, "s4.5": (0.6, 0.2), "s2": (0.2, 0.5)}
 TAPS_FULL = [0.15, 0.3, 0.55, 1.0, 1.6]
 TAPS_LOW = [0.3, 0.55, 1.0]
 TAPS_MIRROR = [0.15, 0.55, 1.0]
@@ -34,8 +36,10 @@ def approach(side, tap, speed):
         ph += [{"phase": "go", "keys": ["a"], "seconds": 1.0}, {"phase": "tap", "keys": ["a", steer], "seconds": tap},
                {"phase": "run", "keys": ["a"], "seconds": 10.0}]
     else:
-        ph += [{"phase": "go", "keys": ["a"], "seconds": 1.0 + cut}, {"phase": "tap", "keys": [steer], "seconds": tap},
-               {"phase": "run", "keys": [], "seconds": 10.0}]
+        on, off = cut
+        ph += [{"phase": "go", "keys": ["a"], "seconds": 1.0}, {"phase": "tap", "keys": ["a", steer], "seconds": tap}]
+        for k in range(int(12.0 / (on + off))):
+            ph += [{"phase": f"on{k}", "keys": ["a"], "seconds": on}, {"phase": f"off{k}", "keys": [], "seconds": off}]
     return ph + [{"phase": "release", "keys": [], "seconds": 1.0}]
 
 
@@ -47,7 +51,7 @@ def reverse(side, tap):
 
 def build():
     plans = {}
-    for tap in (0.3, 1.0):  # calibration: speed at the hit for the two cut guesses
+    for tap in (0.55,):  # calibration: speed at the hit for the two pulse patterns
         for sp in ("s4.5", "s2"):
             plans[f"cal-L-{tap}-{sp}-a"] = approach("L", tap, sp)
     for sp, taps in (("s7", TAPS_FULL), ("s4.5", TAPS_LOW), ("s2", TAPS_LOW)):
