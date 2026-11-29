@@ -136,7 +136,12 @@
       1003.74,
       889.63
      ],
-     "wall_distance": 45.6
+     "speed_before": -3.9276,
+     "wall_distance": 45.6,
+     "nearest_wall_y_range": [
+      1001.1,
+      1011.1
+     ]
     },
     {
      "run": "brake-v1",
@@ -147,7 +152,12 @@
       1004.27,
       1166.78
      ],
-     "wall_distance": 72.52
+     "speed_before": -1.8188,
+     "wall_distance": 72.52,
+     "nearest_wall_y_range": [
+      1002.7,
+      1017.7
+     ]
     },
     {
      "run": "heldout-v1",
@@ -158,7 +168,12 @@
       988.59,
       -1477.57
      ],
-     "wall_distance": 99.26
+     "speed_before": -1.2734,
+     "wall_distance": 99.26,
+     "nearest_wall_y_range": [
+      1087.1,
+      1271.1
+     ]
     }
    ],
    "distance_median": 8.18,
@@ -166,6 +181,27 @@
     5.65,
     9.56
    ],
+   "forward": {
+    "n": 11,
+    "median": 6.31,
+    "p10_p90": [
+     5.43,
+     10.45
+    ]
+   },
+   "reverse": {
+    "n": 14,
+    "median": 8.18,
+    "p10_p90": [
+     8.11,
+     8.35
+    ]
+   },
+   "attributes_of_matched_walls": {
+    "81": 7,
+    "2132": 17,
+    "114": 1
+   },
    "list": [
     {
      "run": "brake-v1",
@@ -176,6 +212,7 @@
       1017.41,
       -889.61
      ],
+     "speed_before": -0.925,
      "wall_distance": 5.72,
      "wall_normal": [
       0.953,
@@ -194,6 +231,7 @@
       1018.52,
       -890.85
      ],
+     "speed_before": 0.3145,
      "wall_distance": 6.51,
      "wall_normal": [
       0.953,
@@ -212,6 +250,7 @@
       1010.4,
       965.21
      ],
+     "speed_before": -3.945,
      "wall_distance": 8.16,
      "wall_normal": [
       -0.498,
@@ -230,6 +269,7 @@
       1012.67,
       969.49
      ],
+     "speed_before": -0.5153,
      "wall_distance": 8.09,
      "wall_normal": [
       -0.498,
@@ -248,6 +288,7 @@
       1011.45,
       976.49
      ],
+     "speed_before": -0.0835,
      "wall_distance": 8.37,
      "wall_normal": [
       -0.498,
@@ -266,6 +307,7 @@
       1011.41,
       981.45
      ],
+     "speed_before": -0.0662,
      "wall_distance": 8.29,
      "wall_normal": [
       -0.497,
@@ -284,6 +326,7 @@
       1011.25,
       985.73
      ],
+     "speed_before": -0.0758,
      "wall_distance": 8.24,
      "wall_normal": [
       -0.497,
@@ -302,6 +345,7 @@
       1011.12,
       989.77
      ],
+     "speed_before": -0.0968,
      "wall_distance": 8.19,
      "wall_normal": [
       -0.497,
@@ -320,6 +364,7 @@
       1010.99,
       993.65
      ],
+     "speed_before": -0.0967,
      "wall_distance": 8.18,
      "wall_normal": [
       -0.497,
@@ -338,6 +383,7 @@
       1010.86,
       997.48
      ],
+     "speed_before": -0.0958,
      "wall_distance": 8.18,
      "wall_normal": [
       -0.497,
@@ -356,6 +402,7 @@
       1010.73,
       1001.29
      ],
+     "speed_before": -0.0954,
      "wall_distance": 8.18,
      "wall_normal": [
       -0.497,
@@ -374,6 +421,7 @@
       1010.61,
       1005.1
      ],
+     "speed_before": -0.0954,
      "wall_distance": 8.18,
      "wall_normal": [
       -0.497,
@@ -392,6 +440,7 @@
       1010.48,
       1008.91
      ],
+     "speed_before": -0.0953,
      "wall_distance": 8.18,
      "wall_normal": [
       -0.497,
@@ -410,6 +459,7 @@
       1061.96,
       -1947.59
      ],
+     "speed_before": 1.2419,
      "wall_distance": 6.31,
      "wall_normal": [
       0.429,
@@ -428,6 +478,7 @@
       1021.34,
       -1041.14
      ],
+     "speed_before": 1.0522,
      "wall_distance": 5.61,
      "wall_normal": [
       0.964,
@@ -446,6 +497,7 @@
       1001.82,
       323.5
      ],
+     "speed_before": -3.15,
      "wall_distance": 10.09,
      "wall_normal": [
       1.0,
@@ -464,6 +516,7 @@
       1001.84,
       359.89
      ],
+     "speed_before": -1.7437,
      "wall_distance": 8.2,
      "wall_normal": [
       1.0,
@@ -482,6 +535,7 @@
       1001.4,
       356.6
      ],
+     "speed_before": 5.2186,
      "wall_distance": 10.45,
      "wall_normal": [
       -0.993,
@@ -500,6 +554,7 @@
       1003.16,
       774.17
      ],
+     "speed_before": 4.2058,
      "wall_distance": 8.76,
      "wall_normal": [
       0.978,
@@ -518,6 +573,7 @@
       1001.85,
       531.32
      ],
+     "speed_before": 4.3723,
      "wall_distance": 8.14,
      "wall_normal": [
       0.996,
@@ -536,6 +592,7 @@
       1000.51,
       -227.17
      ],
+     "speed_before": 6.1115,
      "wall_distance": 11.32,
      "wall_normal": [
       -1.0,
@@ -554,6 +611,7 @@
       1020.07,
       -969.21
      ],
+     "speed_before": 1.7647,
      "wall_distance": 5.43,
      "wall_normal": [
       0.953,
@@ -572,6 +630,7 @@
       1021.11,
       -1008.34
      ],
+     "speed_before": 1.1691,
      "wall_distance": 5.72,
      "wall_normal": [
       0.953,
@@ -590,6 +649,7 @@
       1021.12,
       -1032.91
      ],
+     "speed_before": 2.8453,
      "wall_distance": 5.08,
      "wall_normal": [
       0.953,
@@ -608,6 +668,7 @@
       1047.72,
       -1676.75
      ],
+     "speed_before": 2.61,
      "wall_distance": 5.86,
      "wall_normal": [
       0.93,
@@ -618,6 +679,106 @@
      "section": 1
     }
    ]
+  },
+  "drift_run_contacts": {
+   "note": "wall events of drift-v1 to drift-v3 (plaza walls and pipes), same rule",
+   "events_tested": 51,
+   "matched_within_20": {
+    "n": 46,
+    "median": 8.51,
+    "p10_p90": [
+     7.81,
+     11.83
+    ]
+   },
+   "no_wall_within_20": [
+    {
+     "run": "drift-v1",
+     "label": "dE",
+     "update": 1262,
+     "position": [
+      6.83,
+      1004.6,
+      -462.74
+     ],
+     "speed_before": 6.3742,
+     "wall_distance": 30.32,
+     "nearest_wall_y_range": [
+      1002.6,
+      1012.6
+     ]
+    },
+    {
+     "run": "drift-v1",
+     "label": "sN",
+     "update": 1207,
+     "position": [
+      40.07,
+      1004.37,
+      -474.2
+     ],
+     "speed_before": 5.101,
+     "wall_distance": 64.46,
+     "nearest_wall_y_range": [
+      1002.6,
+      1012.6
+     ]
+    },
+    {
+     "run": "drift-v3",
+     "label": "cL1",
+     "update": 1267,
+     "position": [
+      -91.59,
+      1004.18,
+      1166.14
+     ],
+     "speed_before": 2.4492,
+     "wall_distance": 91.78,
+     "nearest_wall_y_range": [
+      1002.7,
+      1017.7
+     ]
+    },
+    {
+     "run": "drift-v3",
+     "label": "cL1",
+     "update": 1328,
+     "position": [
+      -196.64,
+      1005.04,
+      1234.04
+     ],
+     "speed_before": 2.2033,
+     "wall_distance": 38.56,
+     "nearest_wall_y_range": [
+      1000.4,
+      1018.6
+     ]
+    },
+    {
+     "run": "drift-v3",
+     "label": "cL1",
+     "update": 1435,
+     "position": [
+      -146.55,
+      1004.79,
+      1291.33
+     ],
+     "speed_before": 1.9213,
+     "wall_distance": 114.0,
+     "nearest_wall_y_range": [
+      1000.4,
+      1018.6
+     ]
+    }
+   ],
+   "attributes_of_matched_walls": {
+    "114": 1,
+    "2132": 41,
+    "81": 2,
+    "84": 2
+   }
   }
  },
  "fitted": {

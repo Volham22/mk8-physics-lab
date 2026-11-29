@@ -146,19 +146,39 @@ def build():
     version, tris, normals, attr, section, checks = parse(raw)
     np.savez_compressed(CACHE, tris=tris, normals=normals, attr=attr, section=section)
     events = json.loads((ROOT / "experiments/mk8dx-4.0.0-wall-events.v1.json").read_text())["events"]
-    dev = [e for e in events if e["split"] == "dev" and e["class"] == "wall" and not e["run"].startswith("drift")]
-    walls, misses = [], []
-    for e in dev:
-        point = np.array(e["position"], float)
-        dw, i = nearest(point, tris, normals, True)
-        row = {"run": e["run"], "label": e["label"], "update": e["update"], "position": e["position"],
-               "wall_distance": None if dw is None else round(dw, 2)}
-        if dw is not None and dw < 20:
-            row.update(wall_normal=[round(float(x), 3) for x in normals[i]], attribute=int(attr[i]), section=int(section[i]))
-            walls.append(row)
-        else:
-            misses.append(row)
+    all_dev = [e for e in events if e["split"] == "dev" and e["class"] == "wall"]
+    dev = [e for e in all_dev if not e["run"].startswith("drift")]
+    drift_events = [e for e in all_dev if e["run"].startswith("drift")]
+
+    def match(group):
+        found, missed = [], []
+        for e in group:
+            point = np.array(e["position"], float)
+            dw, i = nearest(point, tris, normals, True)
+            row = {"run": e["run"], "label": e["label"], "update": e["update"], "position": e["position"],
+                   "speed_before": e["speed_before"], "wall_distance": None if dw is None else round(dw, 2)}
+            if dw is not None and dw < 20:
+                row.update(wall_normal=[round(float(x), 3) for x in normals[i]], attribute=int(attr[i]), section=int(section[i]))
+                found.append(row)
+            else:
+                if i is not None:
+                    row["nearest_wall_y_range"] = [round(float(tris[i][:, 1].min()), 1), round(float(tris[i][:, 1].max()), 1)]
+                missed.append(row)
+        return found, missed
+
+    walls, misses = match(dev)
+    drift_walls, drift_misses = match(drift_events)
+
+    def stats(rows):
+        d = np.array([r["wall_distance"] for r in rows])
+        return {"n": len(rows), "median": round(float(np.median(d)), 2) if len(d) else None,
+                "p10_p90": [round(float(x), 2) for x in np.percentile(d, [10, 90])] if len(d) else None}
+
+    from collections import Counter
+
     dist = np.array([w["wall_distance"] for w in walls])
+    forward = [w for w in walls if w["speed_before"] > 0]
+    reverse = [w for w in walls if w["speed_before"] < 0]
     # floor offset: kart position above the nearest floor triangle on ground updates of dev captures
     import frames_check as fc
 
@@ -191,7 +211,13 @@ def build():
             "wall_contacts": {"events_tested": len(dev), "within_20_units": len(walls), "no_wall_within_20": misses,
                               "distance_median": round(float(np.median(dist)), 2),
                               "distance_p10_p90": [round(float(x), 2) for x in np.percentile(dist, [10, 90])],
+                              "forward": stats(forward), "reverse": stats(reverse),
+                              "attributes_of_matched_walls": dict(Counter(w["attribute"] for w in walls)),
                               "list": walls},
+            "drift_run_contacts": {"note": "wall events of drift-v1 to drift-v3 (plaza walls and pipes), same rule",
+                                   "events_tested": len(drift_events), "matched_within_20": stats(drift_walls),
+                                   "no_wall_within_20": drift_misses,
+                                   "attributes_of_matched_walls": dict(Counter(w["attribute"] for w in drift_walls))},
         },
         "fitted": {"kart_contact_distance_to_wall": round(float(np.median(dist)), 2),
                    "note": "median distance of the kart position to the nearest steep triangle at the wall events of the dev set (not drift runs); "
