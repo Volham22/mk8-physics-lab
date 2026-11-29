@@ -134,5 +134,107 @@
    "keys": [],
    "seconds": 1.0
   }
+ ],
+ "r1": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.8
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 8.0
+  }
+ ],
+ "r2": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.3
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 8.0
+  }
+ ],
+ "r3": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 1.0
+  },
+  {
+   "phase": "go",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.0
+  },
+  {
+   "phase": "tap",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.3
+  },
+  {
+   "phase": "run",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.95
+  },
+  {
+   "phase": "coast",
+   "keys": [],
+   "seconds": 8.0
+  }
  ]
 }

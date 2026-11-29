@@ -1,0 +1,159 @@
+{
+ "schema": "mk8dx-wall-contact-factors/v1",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "store": "PC 0x8018cbe4 (after the store at 0x8018cbe0), callers 0x8018cbac, 0x8018d9a4, 0x80187158 (forward hits)",
+ "constants_read_from_guest": {
+  "0x80ed9000+2312": 0.3,
+  "0x80ed9000+3948": 0.69,
+  "0x80ed9000+2696": 0.9,
+  "0x80ed9000+2400": 0.7
+ },
+ "status": "training data from live sessions wall-v1 to wall-v3 (watchpoints active); no model scored",
+ "hits": [
+  {
+   "session": "wall-v2",
+   "run": "f1",
+   "update": 314,
+   "direction": "forward",
+   "throttle": "held",
+   "position": [
+    -23.6,
+    -642.8
+   ],
+   "wall_normal_y": -0.001,
+   "speed_before_write": 6.5461,
+   "speed_after_write": 4.9786,
+   "factor": 0.7605,
+   "abs_d_dot_n": 0.2848,
+   "abs_m_dot_n": 0.2848
+  },
+  {
+   "session": "wall-v2",
+   "run": "f3",
+   "update": 286,
+   "direction": "forward",
+   "throttle": "held",
+   "position": [
+    -8.9,
+    -433.5
+   ],
+   "wall_normal_y": 0.0,
+   "speed_before_write": 5.9697,
+   "speed_after_write": 2.7782,
+   "factor": 0.4654,
+   "abs_d_dot_n": 0.4831,
+   "abs_m_dot_n": 0.4831
+  },
+  {
+   "session": "wall-v2",
+   "run": "f4",
+   "update": 276,
+   "direction": "forward",
+   "throttle": "held",
+   "position": [
+    -0.7,
+    -346.6
+   ],
+   "wall_normal_y": -0.0,
+   "speed_before_write": 5.5071,
+   "speed_after_write": 1.0991,
+   "factor": 0.1996,
+   "abs_d_dot_n": 0.7807,
+   "abs_m_dot_n": 0.7778
+  },
+  {
+   "session": "wall-v3",
+   "run": "f2",
+   "update": 419,
+   "direction": "forward",
+   "throttle": "held (grass speed)",
+   "position": [
+    -45.8,
+    -1151.4
+   ],
+   "wall_normal_y": 0.264,
+   "speed_before_write": 3.8755,
+   "speed_after_write": 2.8758,
+   "factor": 0.7421,
+   "abs_d_dot_n": 0.1924,
+   "abs_m_dot_n": 0.1924
+  },
+  {
+   "session": "wall-v3",
+   "run": "r1",
+   "update": 326,
+   "direction": "forward",
+   "throttle": "released about 8 updates before",
+   "position": [
+    -33.6,
+    -698.1
+   ],
+   "wall_normal_y": 0.294,
+   "speed_before_write": 4.9564,
+   "speed_after_write": 3.1428,
+   "factor": 0.6341,
+   "abs_d_dot_n": 0.3543,
+   "abs_m_dot_n": 0.3493
+  },
+  {
+   "session": "wall-v3",
+   "run": "r3",
+   "update": 319,
+   "direction": "forward",
+   "throttle": "released about 8 updates after",
+   "position": [
+    -33.2,
+    -679.7
+   ],
+   "wall_normal_y": 0.294,
+   "speed_before_write": 6.3216,
+   "speed_after_write": 4.2187,
+   "factor": 0.6673,
+   "abs_d_dot_n": 0.3685,
+   "abs_m_dot_n": 0.3627
+  },
+  {
+   "session": "wall-v1",
+   "run": "w2",
+   "update": 430,
+   "direction": "reverse",
+   "throttle": "brake held",
+   "position": [
+    437.7,
+    961.4
+   ],
+   "wall_normal_y": -0.009,
+   "speed_before_write": -3.9461,
+   "speed_after_write": -1.8323,
+   "factor": 0.4643,
+   "abs_d_dot_n": 0.9703,
+   "abs_m_dot_n": 0.9703
+  },
+  {
+   "session": "wall-v1",
+   "run": "w3",
+   "update": 442,
+   "direction": "reverse",
+   "throttle": "brake held",
+   "position": [
+    426.3,
+    968.8
+   ],
+   "wall_normal_y": -0.009,
+   "speed_before_write": -3.9461,
+   "speed_after_write": -1.8381,
+   "factor": 0.4658,
+   "abs_d_dot_n": 0.9667,
+   "abs_m_dot_n": 0.9667
+  }
+ ],
+ "fit": {
+  "form": "factor = a + b * |d . n|",
+  "a": 0.995,
+  "b": -1.016,
+  "n": 6,
+  "rms_residual": 0.041,
+  "rms_of_0.99_minus_abs_d_dot_n": 0.041,
+  "note": "forward hits only, |d . n| from 0.19 to 0.78; the head-on reverse hits (|d . n| 0.97) have factor 0.46, the fit predicts 0.02"
+ }
+}
