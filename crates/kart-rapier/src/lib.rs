@@ -287,6 +287,8 @@ pub struct RapierKart {
     /// last ground update, per update.
     air_updates: u32,
     takeoff_rise: f64,
+    /// A wall contact for the next update (`set_wall_contact`): the law and the horizontal wall normal on the road side.
+    pending_contact: Option<(kart_dynamics::WallLaw, [f64; 2])>,
 }
 
 impl RapierKart {
@@ -363,6 +365,7 @@ impl RapierKart {
                 .per_update,
             air_updates: 0,
             takeoff_rise: 0.0,
+            pending_contact: None,
         }
     }
 
@@ -448,7 +451,11 @@ impl RapierKart {
                 .then_some(self.air_law.drag_per_update);
             self.air_updates += 1;
         }
+        let before = self.state.clone();
         self.state = self.params.step(&self.state, input);
+        if let Some((law, normal)) = self.pending_contact.take() {
+            self.state = law.contact(&before, &self.state, normal);
+        }
         let per_second = 1.0 / STEP_SECONDS as Real;
         let dt = STEP_SECONDS as Real;
         let body = &self.world.bodies[self.body];
@@ -534,6 +541,12 @@ impl RapierKart {
             self.state.movement[0] *= gain;
             self.state.movement[2] *= gain;
         }
+    }
+
+    /// The next `step` is a contact with a flat vertical wall: the wall law (TODO item 43) is applied on top of the ground step.
+    /// Rapier does not detect the contact and does not respond to it: the walls are not colliders yet, the world supplies the contact.
+    pub fn set_wall_contact(&mut self, law: kart_dynamics::WallLaw, normal: [f64; 2]) {
+        self.pending_contact = Some((law, normal));
     }
 
     /// The unit normal of the road under the kart.

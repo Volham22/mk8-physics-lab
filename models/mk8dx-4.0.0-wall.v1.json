@@ -1,0 +1,73 @@
+{
+ "id": "mk8dx-4.0.0-wall-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "Mario Kart Stadium straight walls, Time Trial 150cc, Mario, standard kart, zero coins, flat vertical walls, one contact. Fitted on dev wall events and the `a` runs of wall-dev-v1 (tools/wall_fit.py).",
+ "law": "Once at the contact update: speed x clamp(intercept + slope x, -1, 1) with x = clamp(-m.n, 0, 1) from the movement before; the movement along the wall normal is turned back (restitution) and the part along the wall scaled (tangent_keep); the heading turns toward the wall direction by yaw_fraction of the angle between them when x < yaw_x_max. Empirical fit of the state three updates after the contact; the game applies its speed factor at every update in contact (report section on the contact handler), which this law does not model.",
+ "parameters": {
+  "yaw_x_max": 0.7,
+  "forward": {
+   "speed_intercept": 0.7653,
+   "speed_slope": -1.1507,
+   "restitution": 0.361,
+   "tangent_keep": 0.435,
+   "yaw_fraction": 0.454
+  },
+  "reverse": {
+   "speed_intercept": 0.5476,
+   "speed_slope": -0.6439,
+   "restitution": 0.286,
+   "tangent_keep": 0.627,
+   "yaw_fraction": 0.359
+  }
+ },
+ "measured": {
+  "forward": {
+   "n": 21,
+   "speed_rms": 0.133,
+   "speed_rms_constant": 0.375
+  },
+  "reverse": {
+   "n": 10,
+   "speed_rms": 0.308,
+   "speed_rms_constant": 0.382
+  }
+ },
+ "fit_status": "in_sample for every training event listed in training_events",
+ "training_events": [
+  "brake-v1:b2:1056",
+  "brake-v1:e2:429",
+  "brake-v1:e2:445",
+  "heldout-v1:h2:659",
+  "steering-v1:a3:1362",
+  "steering-v1:a8:272",
+  "steering-v1:a8:306",
+  "steering-v1:a8:806",
+  "steering-v1:run1:1162",
+  "steering-v1:run1:1250",
+  "steering-v1:run1:1416",
+  "surface-v1:geval:612",
+  "surface-v1:geval:640",
+  "surface-v1:geval:1223",
+  "surface-v1:geval:1663",
+  "wall-dev-v1:ang-L-0.3-s2-a:499",
+  "wall-dev-v1:ang-L-0.3-s7-a:333",
+  "wall-dev-v1:ang-L-0.55-s2-a:344",
+  "wall-dev-v1:ang-L-0.55-s4.5-a:305",
+  "wall-dev-v1:ang-L-0.55-s7-a:301",
+  "wall-dev-v1:ang-L-1.0-s2-a:293",
+  "wall-dev-v1:ang-L-1.0-s4.5-a:289",
+  "wall-dev-v1:ang-L-1.0-s7-a:295",
+  "wall-dev-v1:ang-L-1.6-s7-a:290",
+  "wall-dev-v1:ang-R-0.15-s7-a:654",
+  "wall-dev-v1:ang-R-1.0-s7-a:289",
+  "wall-dev-v1:rev-L-0.3-a:378",
+  "wall-dev-v1:rev-L-0.6-a:331",
+  "wall-dev-v1:rev-R-0.15-a:462",
+  "wall-dev-v1:rev-R-0.3-a:462",
+  "wall-dev-v1:rev-R-0.6-a:333"
+ ]
+}

@@ -25,6 +25,7 @@ const SURFACE: &str = include_str!("../../../models/mk8dx-4.0.0-surface.v1.json"
 const BOOST: &str = include_str!("../../../models/mk8dx-4.0.0-boost.v1.json");
 const GRAVITY: &str = include_str!("../../../models/mk8dx-4.0.0-gravity.v1.json");
 const AIR: &str = include_str!("../../../models/mk8dx-4.0.0-air.v1.json");
+const WALL: &str = include_str!("../../../models/mk8dx-4.0.0-wall.v1.json");
 const INPUT_PATH: &str = include_str!("../../../models/mk8dx-4.0.0-input-path.v1.json");
 
 pub mod drift;
@@ -724,6 +725,127 @@ impl Params {
     }
 }
 
+/// First wall contact law (`models/mk8dx-4.0.0-wall.v1.json`, TODO item 43): an empirical fit of the state three updates after a
+/// contact with a flat vertical wall, applied once at the contact update. The game multiplies the speed at every update in contact
+/// (report section on the contact handler); this law does not model that.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WallDirection {
+    pub speed_intercept: f64,
+    pub speed_slope: f64,
+    /// Part of the approach speed along the wall normal that points away from the wall after the contact.
+    pub restitution: f64,
+    /// Part of the movement along the wall that is kept.
+    pub tangent_keep: f64,
+    /// Fraction of the angle between the direction of travel and the wall direction that the heading turns through.
+    pub yaw_fraction: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct WallLaw {
+    /// The heading kick applies below this approach quantity `x` (0.7 is the gate of the code reading, a hypothesis).
+    pub yaw_x_max: f64,
+    pub forward: WallDirection,
+    pub reverse: WallDirection,
+    pub game_version: String,
+    pub main_build_id: String,
+}
+
+impl WallLaw {
+    pub fn checked_in() -> Result<Self, String> {
+        Self::from_json(WALL)
+    }
+
+    pub fn from_json(doc: &str) -> Result<Self, String> {
+        let value: Value = serde_json::from_str(doc).map_err(|err| err.to_string())?;
+        let header: Header = parse(&value, "wall header")?;
+        if header.synthetic {
+            return Err(format!("{} is synthetic", header.id));
+        }
+        let direction = |name: &str| -> Result<WallDirection, String> {
+            let get = |key: &str| {
+                value["parameters"][name][key]
+                    .as_f64()
+                    .ok_or(format!("wall: {name}.{key} is missing"))
+            };
+            Ok(WallDirection {
+                speed_intercept: get("speed_intercept")?,
+                speed_slope: get("speed_slope")?,
+                restitution: get("restitution")?,
+                tangent_keep: get("tangent_keep")?,
+                yaw_fraction: get("yaw_fraction")?,
+            })
+        };
+        Ok(Self {
+            yaw_x_max: value["parameters"]["yaw_x_max"]
+                .as_f64()
+                .ok_or("wall: yaw_x_max is missing")?,
+            forward: direction("forward")?,
+            reverse: direction("reverse")?,
+            game_version: header.game_version,
+            main_build_id: header.main_build_id,
+        })
+    }
+
+    /// The approach quantity `x = clamp(-m . n / |m|, 0, 1)`: 0 along the wall, 1 head on. `normal` is the horizontal unit normal on
+    /// the road side. `None` when the horizontal movement is zero or points away from the wall.
+    pub fn approach(movement: [f64; 3], normal: [f64; 2]) -> Option<f64> {
+        let len = movement[0].hypot(movement[2]);
+        if len < 1e-9 {
+            return None;
+        }
+        let x = -(movement[0] * normal[0] + movement[2] * normal[1]) / len;
+        (x > 0.0).then_some(x.min(1.0))
+    }
+
+    /// The state after a contact at this update. `before` is the state of the update before, `after` the result of the ground step
+    /// (the contact is applied on top of it). Returns `after` unchanged when the kart is not moving into the wall.
+    pub fn contact(&self, before: &State, after: &State, normal: [f64; 2]) -> State {
+        let Some(x) = Self::approach(before.movement, normal) else {
+            return after.clone();
+        };
+        let law = if before.speed >= 0.0 {
+            &self.forward
+        } else {
+            &self.reverse
+        };
+        let mut next = after.clone();
+        next.speed = before.speed * (law.speed_intercept + law.speed_slope * x).clamp(-1.0, 1.0);
+        let tangent = [-normal[1], normal[0]];
+        let into = -(before.movement[0] * normal[0] + before.movement[2] * normal[1]);
+        let along = before.movement[0] * tangent[0] + before.movement[2] * tangent[1];
+        let away = law.restitution * into;
+        let keep = law.tangent_keep * along;
+        next.movement = [
+            away * normal[0] + keep * tangent[0],
+            after.movement[1],
+            away * normal[1] + keep * tangent[1],
+        ];
+        next.position = [
+            before.position[0] + next.movement[0],
+            after.position[1],
+            before.position[2] + next.movement[2],
+        ];
+        if x < self.yaw_x_max {
+            // Direction of travel and the wall direction nearest to it, as headings in degrees.
+            let travel = if before.speed >= 0.0 {
+                before.heading_deg
+            } else {
+                before.heading_deg + 180.0
+            };
+            let h = travel.to_radians();
+            let sign = if h.sin() * tangent[0] + h.cos() * tangent[1] >= 0.0 {
+                1.0
+            } else {
+                -1.0
+            };
+            let wall_heading = (sign * tangent[0]).atan2(sign * tangent[1]).to_degrees();
+            let angle = (wall_heading - travel + 180.0).rem_euclid(360.0) - 180.0;
+            next.heading_deg += law.yaw_fraction * angle;
+        }
+        next
+    }
+}
+
 /// Piecewise-linear interpolation, clamped to the end values.
 fn interp(knots: &[f64], values: &[f64], x: f64) -> f64 {
     if x <= knots[0] {
@@ -740,6 +862,47 @@ fn interp(knots: &[f64], values: &[f64], x: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn wall_law_head_on_reverses_the_speed_and_leaves_misses_alone() {
+        let law = WallLaw::checked_in().unwrap();
+        let params = Params::checked_in(Racer::Mario, 0, SteeringFit::Refit).unwrap();
+        // Wall at x = 0 with the road on the +x side; the kart drives toward -x at speed 5.
+        let mut before = State::at_rest([10.0, 0.0, 0.0], -90.0);
+        before.speed = 5.0;
+        before.movement = [-5.0, 0.0, 0.0];
+        let after = params.step(&before, Input::default());
+        let hit = law.contact(&before, &after, [1.0, 0.0]);
+        assert!(hit.speed < 0.0, "head on rebounds: {}", hit.speed);
+        assert!(hit.movement[0] > 0.0, "the movement points away from the wall");
+        // Moving away from the wall: no contact.
+        let mut away = before.clone();
+        away.movement = [5.0, 0.0, 0.0];
+        assert_eq!(law.contact(&away, &after, [1.0, 0.0]), after);
+    }
+
+    #[test]
+    fn wall_law_glancing_hit_keeps_more_speed_and_turns_along_the_wall() {
+        let law = WallLaw::checked_in().unwrap();
+        let params = Params::checked_in(Racer::Mario, 0, SteeringFit::Refit).unwrap();
+        let heading = -150.0_f64; // 30 degrees from the wall direction (-z), toward the wall at x = 0
+        let h = heading.to_radians();
+        let mut before = State::at_rest([10.0, 0.0, 0.0], heading);
+        before.speed = 5.0;
+        before.movement = [5.0 * h.sin(), 0.0, 5.0 * h.cos()];
+        let after = params.step(&before, Input::default());
+        let hit = law.contact(&before, &after, [1.0, 0.0]);
+        assert!(hit.speed > 0.0 && hit.speed < 5.0);
+        // The heading turned toward -z (180 degrees), that is, away from -150.
+        assert!(hit.heading_deg < after.heading_deg);
+        assert!(WallLaw::approach(before.movement, [1.0, 0.0]).unwrap() < 0.7);
+    }
+
+    #[test]
+    fn wall_law_rejects_synthetic_files() {
+        let doc = include_str!("../../../models/mk8dx-4.0.0-wall.v1.json").replace("\"synthetic\": false", "\"synthetic\": true");
+        assert!(WallLaw::from_json(&doc).is_err());
+    }
     use super::*;
 
     fn params() -> Params {

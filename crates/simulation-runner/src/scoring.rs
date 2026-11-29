@@ -21,7 +21,7 @@ pub const CHANNELS: [&str; 6] = [
     "movement_x",
     "movement_z",
 ];
-pub const CANDIDATES: [&str; 3] = ["model", "rapier", "persistence"];
+pub const CANDIDATES: [&str; 4] = ["model", "rapier", "persistence", "wall_law"];
 
 #[derive(Debug, Deserialize)]
 pub struct Seed {
@@ -65,6 +65,13 @@ pub struct ReferenceRow {
     pub values: BTreeMap<String, f64>,
 }
 
+/// A wall contact inside a scenario: the input row whose step is the contact, and the horizontal wall normal on the road side.
+#[derive(Debug, Deserialize)]
+pub struct Contact {
+    pub update: usize,
+    pub normal: [f64; 2],
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Scenario {
     pub id: String,
@@ -78,6 +85,9 @@ pub struct Scenario {
     pub seed: Seed,
     pub inputs: Vec<InputRow>,
     pub reference: Vec<ReferenceRow>,
+    /// Present in `wall_contact` scenarios only.
+    #[serde(default)]
+    pub contact: Option<Contact>,
 }
 
 impl Scenario {
@@ -199,6 +209,19 @@ pub fn run_candidates(scenario: &Scenario) -> Result<BTreeMap<&'static str, Vec<
         model.push(sample(i as u64 + 1, &state));
     }
 
+    // The model with the wall law: identical to `model` except at the contact step (and in every scenario without a contact).
+    let wall = kart_dynamics::WallLaw::checked_in()?;
+    let mut state = seed.clone();
+    let mut wall_law = Vec::new();
+    for (i, row) in scenario.inputs.iter().enumerate() {
+        let next = params.step(&state, input_of(row));
+        state = match &scenario.contact {
+            Some(c) if c.update == i => wall.contact(&state, &next, c.normal),
+            _ => next,
+        };
+        wall_law.push(sample(i as u64 + 1, &state));
+    }
+
     let mut kart = RapierKart::new(params.clone(), seed.clone());
     let mut rapier = Vec::new();
     for (i, row) in scenario.inputs.iter().enumerate() {
@@ -232,6 +255,7 @@ pub fn run_candidates(scenario: &Scenario) -> Result<BTreeMap<&'static str, Vec<
         ("model", model),
         ("rapier", rapier),
         ("persistence", persistence),
+        ("wall_law", wall_law),
     ]))
 }
 
@@ -453,6 +477,31 @@ mod tests {
             let model = rmse(&r, group, "model", channel);
             let base = rmse(&r, group, "persistence", channel);
             assert!(model * 10.0 < base, "{group} {channel}: {model} vs {base}");
+        }
+    }
+
+    #[test]
+    fn wall_law_changes_only_the_wall_contact_scenarios() {
+        // The 52-stretch file has no contacts: the wall_law candidate equals the model there.
+        let r = report();
+        for group in r.totals.keys() {
+            for channel in CHANNELS {
+                let (Some(m), Some(w)) = (r.error(group, "model", channel), r.error(group, "wall_law", channel)) else {
+                    continue;
+                };
+                assert_eq!(m.rmse(), w.rmse(), "{group} {channel}");
+            }
+        }
+    }
+
+    #[test]
+    fn wall_law_beats_the_model_on_its_training_contacts() {
+        let text = include_str!("../../../experiments/mk8dx-4.0.0-wall-dev-scenarios.v1.ndjson");
+        let r = score(&read_scenarios(text).unwrap()).unwrap();
+        for channel in ["speed", "position_x", "position_z"] {
+            let m = rmse(&r, "wall_contact/road", "model", channel);
+            let w = rmse(&r, "wall_contact/road", "wall_law", channel);
+            assert!(w < m * 0.5, "{channel}: {w} vs {m}");
         }
     }
 

@@ -77,6 +77,8 @@ struct ReplayData {
     inputs: Vec<kd::Input>,
     /// Recorded position (relative to the seed) and heading, one per update after the seed.
     ghost: Vec<([f64; 2], f64)>,
+    /// A wall contact (`wall_contact` scenarios): the input row whose step is the contact and the wall normal on the road side.
+    contact: Option<(usize, [f64; 2])>,
 }
 
 impl ReplayData {
@@ -122,11 +124,15 @@ impl ReplayData {
                     )
                 })
                 .collect();
+            let contact = v["contact"]["update"].as_u64().map(|k| {
+                (k as usize, [num(&v["contact"]["normal"][0]), num(&v["contact"]["normal"][1])])
+            });
             return Ok(Self {
                 id: id.to_string(),
                 seed,
                 inputs,
                 ghost,
+                contact,
             });
         }
         Err(format!("scenario {id} not found in {path}"))
@@ -535,6 +541,28 @@ fn setup(
         commands.entity(ghost).insert(GhostVisual);
     }
 
+    if let Some(data) = replay.as_ref().and_then(|r| r.data.contact.map(|c| (c, &r.data))) {
+        // The wall: a thin slab through the recorded kart position at the contact, 8.2 units behind it along the normal (the
+        // contact distance measured against the Stadium mesh in items 38 and 40), 6 high and 80 wide.
+        let ((k, n), d) = data;
+        let rel = d.ghost.get(k).map_or([0.0, 0.0], |g| g.0);
+        let start = Sim::new_replay(d).start.0;
+        let (nx, nz) = (n[0] as f32, n[1] as f32);
+        let centre = Vec3::new(
+            (start[0] + rel[0]) as f32 - nx * 8.2,
+            3.0,
+            (start[2] + rel[1]) as f32 - nz * 8.2,
+        );
+        commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(0.4, 6.0, 80.0))),
+            MeshMaterial3d(materials.add(StandardMaterial {
+                base_color: Color::srgb(0.75, 0.2, 0.2),
+                ..default()
+            })),
+            Transform::from_translation(centre).with_rotation(Quat::from_rotation_y((-nz).atan2(nx))),
+        ));
+    }
+
     commands.spawn((
         DirectionalLight {
             illuminance: 14_000.0,
@@ -593,6 +621,16 @@ fn step_sim(mut sim: ResMut<Sim>, mut keys: ResMut<Keys>, replay: Option<ResMut<
     if let Some(mut replay) = replay {
         // Replay: the recorded inputs drive the model; at the end the model holds its last input.
         if let Some(input) = replay.data.inputs.get(replay.step).copied() {
+            // `--wall-law`: the contact of the scenario goes through the wall law; without it the model drives through the wall.
+            if let Some((k, normal)) = replay.data.contact
+                && k == replay.step
+                && std::env::args().any(|a| a == "--wall-law")
+            {
+                sim.kart.set_wall_contact(
+                    kd::WallLaw::checked_in().expect("checked-in wall law"),
+                    normal,
+                );
+            }
             sim.kart.step(input);
             replay.step += 1;
         }
