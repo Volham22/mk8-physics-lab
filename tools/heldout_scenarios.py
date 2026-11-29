@@ -36,6 +36,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import frames_check as fc  # noqa: E402
 import steering_law as sl  # noqa: E402
+import wall_events as we  # noqa: E402
 from model_scenarios import MAIN_BUILD_ID, reference_rows, unwrap_heading  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,33 +54,41 @@ DRIFT_BUSY = 150  # updates after an R press that cannot seed a window (a placeh
 STEER = {"Left": 1, "Right": -1}
 
 
-def cut_index(u, frames):
-    """Update index of the first wall or off-axis event, or the capture length."""
+CUT_RULE = "classes"  # "classes": cut at a classified contact (tools/wall_events.py); "legacy": the first speed drop or jump
+
+
+def contact_indices(u, frames, windows, origin_s):
+    """Update indices that end a scenario by the contact rule: every candidate of a cutting class (item 37), or under
+    the legacy rule every one-update speed drop above 0.25 or movement jump above 0.8."""
+    if CUT_RULE == "classes":
+        return [i for i in we.raw_events(frames, merge=False, speed=u["speed"]) if we.classify(frames, i, we.key_state_at(windows, float(frames.t[i]) - origin_s))[0] in we.CUT_CLASSES]
     v = u["speed"]
     drop = np.where(np.diff(v) < -0.25)[0]
     jump = np.where(np.linalg.norm(np.diff(frames.M, axis=0)[:, [0, 2]], axis=1) > 0.8)[0]
+    return sorted({int(x) for x in (*drop, *jump)})
+
+
+def cut_index(u, frames, windows=(), origin_s=0.0):
+    """Update index of the first contact or off-axis event, or the capture length."""
     dev = np.where(np.abs(sl.wrap(u["yaw"] - 180.0)) > 45.0)[0]
-    firsts = [int(x[0]) for x in (drop, jump, dev) if len(x)]
-    return min([len(v), *firsts])
+    firsts = [*contact_indices(u, frames, windows, origin_s)[:1], *[int(x[0]) for x in (dev,) if len(x)]]
+    return min([len(u["speed"]), *firsts])
 
 
-def event_indices(u, frames, gap=15):
-    """Update indices of every wall or off-axis event, with events closer than `gap` merged."""
-    v = u["speed"]
-    drop = np.where(np.diff(v) < -0.25)[0]
-    jump = np.where(np.linalg.norm(np.diff(frames.M, axis=0)[:, [0, 2]], axis=1) > 0.8)[0]
+def event_indices(u, frames, windows=(), origin_s=0.0, gap=15):
+    """Update indices of every contact or off-axis event, with events closer than `gap` merged."""
     dev = np.where(np.abs(sl.wrap(u["yaw"] - 180.0)) > 45.0)[0]
     out = []
-    for i in sorted({int(x) for x in (*drop, *jump, *dev)}):
+    for i in sorted({*contact_indices(u, frames, windows, origin_s), *(int(x) for x in dev)}):
         if not out or i - out[-1] > gap:
             out.append(i)
     return out
 
 
-def segments_between_events(u, frames, skip=8, min_len=60):
+def segments_between_events(u, frames, windows=(), origin_s=0.0, skip=8, min_len=60):
     """Stretches between wall contacts: (start, end) update indices, each starting `skip` updates
     after an event, which is where a free stretch can be seeded from the observed state."""
-    events = event_indices(u, frames)
+    events = event_indices(u, frames, windows, origin_s)
     bounds = [0, *[e + skip for e in events]]
     ends = [*events, len(u["t"])]
     return [(a0, b0) for a0, b0 in zip(bounds, ends, strict=True) if b0 - a0 >= min_len]
@@ -201,8 +210,10 @@ def build_taps(delay_ms):
         u = sl.updates(data)
         frames = fc.load(RUN, label)
         heading = unwrap_heading(u["yaw"])
+        key_list = sl.key_windows(RUN, label, data["origin_ns"])
+        origin_s = data["origin_ns"] / 1e9
         windows = {}
-        for key, a, b in sl.key_windows(RUN, label, data["origin_ns"]):
+        for key, a, b in key_list:
             windows.setdefault(key, []).append((a, b))
         rows = inputs_for(windows, u["t"], delay_ms / 1000.0, None, STEER_RELEASE_MS and STEER_RELEASE_MS / 1000.0)
         add_drift_inputs(rows, windows, u["t"], delay_ms / 1000.0)
@@ -211,7 +222,7 @@ def build_taps(delay_ms):
             ph = json.loads(line)
             if "tap" in ph.get("phase", ""):
                 planned.append(((ph["begin_ns"] - data["origin_ns"]) / 1e9, ph["intended_s"]))
-        end = cut_index(u, frames)  # the same wall and off-axis rule as for the free runs
+        end = cut_index(u, frames, key_list, origin_s)  # the same wall and off-axis rule as for the free runs
         for tap in tt.taps(RUN, label):
             if not any(b - 0.1 <= tap["press_s"] <= b + 0.3 for b, _ in planned):
                 continue  # a closed-loop alignment press, not a planned tap
@@ -233,10 +244,12 @@ def build(delay_ms, tag, kinds):
         frames = fc.load(RUN, label)
         if len(frames) != len(u["t"]):
             raise SystemExit(f"{label}: update counts differ")
-        end = cut_index(u, frames)
+        key_list = sl.key_windows(RUN, label, data["origin_ns"])
+        origin_s = data["origin_ns"] / 1e9
+        end = cut_index(u, frames, key_list, origin_s)
         heading = unwrap_heading(u["yaw"])
         windows = {}
-        for key, a, b in sl.key_windows(RUN, label, data["origin_ns"]):
+        for key, a, b in key_list:
             windows.setdefault(key, []).append((a, b))
         rows = inputs_for(windows, u["t"], delay_ms / 1000.0, STEER_DELAY_MS and STEER_DELAY_MS / 1000.0, STEER_RELEASE_MS and STEER_RELEASE_MS / 1000.0)
         add_drift_inputs(rows, windows, u["t"], delay_ms / 1000.0)
@@ -281,19 +294,19 @@ def build(delay_ms, tag, kinds):
                         kind += "_both_keys_reverse"
                     out.append(scenario(f"{label}-w{s}{suffix}", kind, label, s, e, u, frames, heading, rows, delay_ms))
         if SPLIT:
-            for a0, b0 in segments_between_events(u, frames):
+            for a0, b0 in segments_between_events(u, frames, key_list, origin_s):
                 out.append(scenario(f"{label}-seg{a0}", "stretch_free", label, max(a0, 1), b0, u, frames, heading, rows, delay_ms))
                 for s in range(max(a0, 1), b0 - MIN_UPDATES, WINDOW):
                     e = min(s + WINDOW + 1, b0)
                     if e - s > MIN_UPDATES:
                         out.append(scenario(f"{label}-seg{a0}-w{s}", "stretch_window", label, s, e, u, frames, heading, rows, delay_ms))
-            print(label, "stretches between wall contacts:", segments_between_events(u, frames))
+            print(label, "stretches between wall contacts:", segments_between_events(u, frames, key_list, origin_s))
         print(label, "updates", len(u["t"]), "cut at", end, "z", round(float(u["pos"][min(end, len(u["t"])) - 1, 2])))
     return out
 
 
 def main():
-    global RUN, LABELS, STATUS, STEER_DELAY_MS, STEER_RELEASE_MS, SURFACE_LABELS, SPLIT
+    global CUT_RULE, RUN, LABELS, STATUS, STEER_DELAY_MS, STEER_RELEASE_MS, SURFACE_LABELS, SPLIT
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--delay-ms", type=float, help="default: models/mk8dx-4.0.0-input-path.v1.json")
@@ -302,6 +315,8 @@ def main():
     ap.add_argument("--taps", action="store_true", help="export one scenario per isolated steering tap instead of free runs and windows")
     ap.add_argument("--surface-labels", action="store_true", help="label each update road or off_road from the residual signatures")
     ap.add_argument("--split-at-events", action="store_true", help="also score the free stretches between wall contacts, each seeded from the observed state")
+    ap.add_argument("--cut-rule", choices=["classes", "legacy"], default="classes",
+                    help="where a scenario ends at a contact: the classes of tools/wall_events.py, or the first speed drop or jump")
     ap.add_argument("--lag", type=int, help="integer lag in updates (N/60 s) instead of a delay")
     ap.add_argument("--sweep", action="store_true", help="also add free runs at other delays")
     ap.add_argument("--labels", default=",".join(LABELS), help="captures to export")
@@ -309,6 +324,7 @@ def main():
                     help="whether any law or the key delay was fitted on these captures")
     ap.add_argument("--run", type=Path, default=RUN, help="capture directory")
     args = ap.parse_args()
+    CUT_RULE = args.cut_rule
     STEER_DELAY_MS = args.steer_delay_ms
     STEER_RELEASE_MS = args.steer_release_delay_ms
     SURFACE_LABELS = args.surface_labels

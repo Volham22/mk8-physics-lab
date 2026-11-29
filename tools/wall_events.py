@@ -9,6 +9,7 @@ any event was inspected; they use only the movement vector, the speed and the ke
     W = updates i-3 .. i+4 around the event update i
     landing      the vertical movement changes by more than 0.3 in one update inside W, after a
                  flight (the vertical movement exceeded 0.5 in the 40 updates before i)
+    hop_landing  the same, with `h` held within 2.5 s before (the hop of a drift, which the model has)
     wall         not a landing, the horizontal movement is at least 0.3 long before or after, and
                  it turns by 10 degrees or more between update i and update i+3, or its length
                  falls to half or less (a vertical kick without a flight before it is a wall)
@@ -71,15 +72,43 @@ def labels(dirpath):
     return out
 
 
-def raw_events(frames):
-    v, m = frames.V, frames.M
+def raw_events(frames, merge=True, speed=None):
+    """Candidate update indices. `speed` replaces `frames.V` for the drop test: the exporters pass the speed of
+    `steering_law.updates`, so their candidates are those of the legacy rule and only the classes change the cut."""
+    v, m = (frames.V if speed is None else speed), frames.M
     drop = np.where(np.diff(v) < -DROP)[0]
     jump = np.where(np.linalg.norm(np.diff(m, axis=0)[:, [0, 2]], axis=1) > JUMP)[0]
+    found = sorted({int(x) for x in (*drop, *jump)})
+    if not merge:
+        return found
     merged = []
-    for i in sorted({int(x) for x in (*drop, *jump)}):
+    for i in found:
         if not merged or i - merged[-1] > MERGE:
             merged.append(i)
     return merged
+
+
+# Classes at which an exporter ends a scenario: the model has no law for them. A hop landing and a transient (drift
+# charge, release or Mushroom) are modelled and do not end it. A landing after a flight that no hop explains does, because
+# the model has no terrain to leave the ground from (its first check: `h2` of heldout-v1 ends at 521 and not at 659).
+CUT_CLASSES = ("wall", "lowspeed", "surface", "unknown", "landing")
+
+
+def first_contact(frames, windows, origin_s, start=0, stop=None, classes=CUT_CLASSES, speed=None):
+    """Update index of the first candidate in [start, stop) whose class is in `classes` (TODO item 37), else `stop`.
+
+    Every candidate is classified (not only the first of a merged burst), so a drop that begins as a transient and
+    ends in a wall is still cut at the wall. `windows` is the (key, press_s, release_s) list of the capture in
+    seconds from `origin_s`, the host time of the capture origin in seconds (`frames.t` is absolute host time).
+    """
+    stop = len(frames) if stop is None else stop
+    for i in raw_events(frames, merge=False, speed=speed):
+        if i < start or i >= stop:
+            continue
+        ks = key_state_at(windows, float(frames.t[i]) - origin_s)
+        if classify(frames, i, ks)[0] in classes:
+            return i
+    return stop
 
 
 def angle_between(a, b):
@@ -98,6 +127,8 @@ def classify(fr, i, key_state):
     dy = float(np.max(np.abs(np.diff(fr.M[lo : hi + 1, 1]))))
     flight = float(np.max(np.abs(fr.M[max(i - 40, 0) : i, 1]))) > FLIGHT_VY
     if dy > LAND_DY and flight:
+        if key_state["h_recent"]:
+            return "hop_landing", f"vertical movement step {dy:.2f} after a flight, `h` pressed shortly before (a modelled hop)"
         return "landing", f"vertical movement step {dy:.2f} after a flight"
     before, after = fr.M[i][[0, 2]], fr.M[i + 3][[0, 2]]
     if max(np.linalg.norm(before), np.linalg.norm(after)) < MIN_MOVE:

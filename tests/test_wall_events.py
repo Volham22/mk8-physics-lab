@@ -49,6 +49,12 @@ class WallEvents(unittest.TestCase):
     def test_vertical_step_after_a_flight_is_a_landing(self):
         self.assertEqual(we.classify(frames((0, 4), (0, 3.2), vy=-1.0), 30, NOKEYS)[0], "landing")
 
+    def test_a_landing_after_a_hop_does_not_cut(self):
+        fr = frames((0, 4), (0, 3.2), vy=-1.0)
+        self.assertEqual(we.classify(fr, 30, {**NOKEYS, "h_recent": True})[0], "hop_landing")
+        self.assertIn("landing", we.CUT_CLASSES)
+        self.assertNotIn("hop_landing", we.CUT_CLASSES)
+
     def test_slow_slide_has_no_turn_measured(self):
         self.assertEqual(we.classify(frames((0.1, 0.1), (-0.1, 0.1)), 30, NOKEYS)[0], "lowspeed")
 

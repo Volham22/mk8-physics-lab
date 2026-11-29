@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import drift_law as dl  # noqa: E402
 import frames_check as fc  # noqa: E402
 import heldout_scenarios as hs  # noqa: E402
+import wall_events as we  # noqa: E402
 import steering_law as sl  # noqa: E402
 from model_scenarios import MAIN_BUILD_ID, unwrap_heading  # noqa: E402
 
@@ -32,7 +33,11 @@ SETS = {
 PRE = 6
 
 
-def wall_event(u, frames, start, stop):
+def wall_event(u, frames, start, stop, key_list=(), origin_s=0.0):
+    """First contact in [start, stop): by the classes of tools/wall_events.py (a hop landing or a charge or boost
+    transient does not end a window), or the legacy first speed drop above 0.25 or movement jump above 0.8."""
+    if hs.CUT_RULE == "classes":
+        return we.first_contact(frames, key_list, origin_s, start, stop, speed=u["speed"])
     v = u["speed"]
     drop = np.where(np.diff(v[start:stop]) < -0.25)[0]
     jump = np.where(np.linalg.norm(np.diff(frames.M[start:stop], axis=0)[:, [0, 2]], axis=1) > 0.8)[0]
@@ -47,8 +52,10 @@ def build(run, label, kind, tail, drift):
     if len(frames) != len(u["t"]):
         return []
     heading = unwrap_heading(u["yaw"])
+    key_list = sl.key_windows(run, label, data["origin_ns"])
+    origin_s = data["origin_ns"] / 1e9
     windows = {}
-    for key, a, b in sl.key_windows(run, label, data["origin_ns"]):
+    for key, a, b in key_list:
         windows.setdefault(key, []).append((a, b))
     delay = json.loads((ROOT / "models/mk8dx-4.0.0-input-path.v1.json").read_text())["parameters"]["delay_ms"]
     rows = hs.inputs_for(windows, u["t"], delay / 1000.0)
@@ -57,7 +64,7 @@ def build(run, label, kind, tail, drift):
     out = []
     for n, w in enumerate(dl.cut(str(run), label)):
         s = max(w["i_press"] - PRE, 1)
-        e = wall_event(u, frames, w["i_press"], min(w["i_release"] + tail, len(u["t"]) - 1)) + 1
+        e = wall_event(u, frames, w["i_press"], min(w["i_release"] + tail, len(u["t"]) - 1), key_list, origin_s) + 1
         if e - s < 40:
             continue
         sc = hs.scenario(f"{label}-drift" if n == 0 else f"{label}-drift{n + 1}", kind, label, s, e, u, frames, heading, rows, delay)
@@ -74,7 +81,9 @@ def main():
     ap.add_argument("--no-drift", action="store_true")
     ap.add_argument("--tail", type=int, default=45)
     ap.add_argument("--status", default="held_out")
+    ap.add_argument("--cut-rule", choices=["classes", "legacy"], default="classes")
     args = ap.parse_args()
+    hs.CUT_RULE = args.cut_rule
     scenarios = []
     for name in ("fit", "heldout") if args.set == "all" else (() if args.set == "none" else (args.set,)):
         hs.STATUS = "in_sample" if name == "fit" else "held_out"
