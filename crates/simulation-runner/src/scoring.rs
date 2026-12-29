@@ -486,7 +486,10 @@ mod tests {
         let r = report();
         for group in r.totals.keys() {
             for channel in CHANNELS {
-                let (Some(m), Some(w)) = (r.error(group, "model", channel), r.error(group, "wall_law", channel)) else {
+                let (Some(m), Some(w)) = (
+                    r.error(group, "model", channel),
+                    r.error(group, "wall_law", channel),
+                ) else {
                     continue;
                 };
                 assert_eq!(m.rmse(), w.rmse(), "{group} {channel}");

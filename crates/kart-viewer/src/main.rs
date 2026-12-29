@@ -125,7 +125,13 @@ impl ReplayData {
                 })
                 .collect();
             let contact = v["contact"]["update"].as_u64().map(|k| {
-                (k as usize, [num(&v["contact"]["normal"][0]), num(&v["contact"]["normal"][1])])
+                (
+                    k as usize,
+                    [
+                        num(&v["contact"]["normal"][0]),
+                        num(&v["contact"]["normal"][1]),
+                    ],
+                )
             });
             return Ok(Self {
                 id: id.to_string(),
@@ -541,7 +547,10 @@ fn setup(
         commands.entity(ghost).insert(GhostVisual);
     }
 
-    if let Some(data) = replay.as_ref().and_then(|r| r.data.contact.map(|c| (c, &r.data))) {
+    if let Some(data) = replay
+        .as_ref()
+        .and_then(|r| r.data.contact.map(|c| (c, &r.data)))
+    {
         // The wall: a thin slab through the recorded kart position at the contact, 8.2 units behind it along the normal (the
         // contact distance measured against the Stadium mesh in items 38 and 40), 6 high and 80 wide.
         let ((k, n), d) = data;
@@ -559,7 +568,8 @@ fn setup(
                 base_color: Color::srgb(0.75, 0.2, 0.2),
                 ..default()
             })),
-            Transform::from_translation(centre).with_rotation(Quat::from_rotation_y((-nz).atan2(nx))),
+            Transform::from_translation(centre)
+                .with_rotation(Quat::from_rotation_y((-nz).atan2(nx))),
         ));
     }
 

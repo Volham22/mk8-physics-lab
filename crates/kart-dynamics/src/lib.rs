@@ -874,7 +874,10 @@ mod tests {
         let after = params.step(&before, Input::default());
         let hit = law.contact(&before, &after, [1.0, 0.0]);
         assert!(hit.speed < 0.0, "head on rebounds: {}", hit.speed);
-        assert!(hit.movement[0] > 0.0, "the movement points away from the wall");
+        assert!(
+            hit.movement[0] > 0.0,
+            "the movement points away from the wall"
+        );
         // Moving away from the wall: no contact.
         let mut away = before.clone();
         away.movement = [5.0, 0.0, 0.0];
@@ -900,7 +903,8 @@ mod tests {
 
     #[test]
     fn wall_law_rejects_synthetic_files() {
-        let doc = include_str!("../../../models/mk8dx-4.0.0-wall.v1.json").replace("\"synthetic\": false", "\"synthetic\": true");
+        let doc = include_str!("../../../models/mk8dx-4.0.0-wall.v1.json")
+            .replace("\"synthetic\": false", "\"synthetic\": true");
         assert!(WallLaw::from_json(&doc).is_err());
     }
     use super::*;
