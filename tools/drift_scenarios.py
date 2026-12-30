@@ -16,6 +16,7 @@ Chains and late keys (TODO item 32):
   such a window tests the key path of the session, not the drift model, and is reported apart. The inputs are never moved.
 - `--surface` labels every update "road" or "off_road" from the surface factor that the game stores (kart+1084, a memory
   block is needed). Without it the model has the kart on the road everywhere.
+- `--turns RUN:LABELS` takes the steering presses of 0.7 s or more instead of the `h` windows: runs with an automatic drift.
 - `--cut-grass` also ends a scenario at the first update on grass (surface code 6 of the local course mesh).
 
 Usage: drift_scenarios.py --out FILE --set fit|heldout|all|none [--extra RUN:LABELS] [--no-drift] [--tail 45] [--cut-grass]
@@ -46,6 +47,7 @@ RELEASE_UPDATES = 66  # the grip of drift model v2 is back after 20 + (0.98 - 0.
 LATE = 3  # updates; the undisturbed keys of drift-v3 to -v5 lie between -2 and 2
 TAKEOFF_AFTER = 1  # updates from a press to the take-off
 GRASS = 6
+STEER_KEYS, TURN_S = ("Left", "Right"), 0.7
 KART, SURFACE_SCALE = 104, 1084  # the kart object in a memory block, and the factor of the surface on the limits
 
 
@@ -145,7 +147,7 @@ def first_grass(positions, start, stop):
     return next((i for i in range(start, stop) if on(i)), stop)
 
 
-def build(run, label, kind, tail, drift, merge=True, cut_grass=False, surface=False):
+def build(run, label, kind, tail, drift, merge=True, cut_grass=False, surface=False, turns=False):
     data = sl.load(run, label)
     u = sl.updates(data)
     frames = fc.load(run, label)
@@ -165,7 +167,12 @@ def build(run, label, kind, tail, drift, merge=True, cut_grass=False, surface=Fa
         for row, name in zip(rows, surface_labels(run, label, u["t"] + origin_s)):
             row["surface"] = name
     out = []
-    windows_h = [w | {"n": n} for n, w in enumerate(dl.cut(str(run), label))]
+    if turns:
+        presses = [(a, b) for k, a, b in key_list if k in STEER_KEYS and b - a >= TURN_S]
+        at = [[int(np.searchsorted(u["t"], x + delay / 1000.0)) for x in press] for press in presses]
+        windows_h = [{"i_press": i, "i_release": j, "press_s": a, "release_s": b, "n": n} for n, ((i, j), (a, b)) in enumerate(zip(at, presses))]
+    else:
+        windows_h = [w | {"n": n} for n, w in enumerate(dl.cut(str(run), label))]
     for group in chains(windows_h) if merge else [[w] for w in windows_h]:
         w, n = group[0], group[0]["n"]
         s = max(w["i_press"] - PRE, 1)
@@ -175,9 +182,10 @@ def build(run, label, kind, tail, drift, merge=True, cut_grass=False, surface=Fa
         e = wall_event(u, frames, w["i_press"], stop, key_list, origin_s) + 1
         if e - s < 40:
             continue
-        sc = hs.scenario(f"{label}-drift" if n == 0 else f"{label}-drift{n + 1}", kind, label, s, e, u, frames, heading, rows, delay)
+        name = "turn" if turns else "drift"
+        sc = hs.scenario(f"{label}-{name}" if n == 0 else f"{label}-{name}{n + 1}", kind, label, s, e, u, frames, heading, rows, delay)
         sc["fit_status"] = {"steering": hs.STATUS, "frames": hs.STATUS, "speed_laws": hs.STATUS, "drift": kind.split("_")[-1]}
-        if merge:
+        if merge and not turns:
             inside = [g for g in group if g["i_press"] < e - 1]
             sc["windows"] = [{"n": g["n"], "press": g["i_press"] - s - 1, "release": g["i_release"] - s - 1} for g in inside]
             sc["key_lags"] = key_lags(run, label, inside, frames.M[:, 1], key_list, delay / 1000.0)
@@ -191,6 +199,7 @@ def main():
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--set", default="all", choices=["fit", "heldout", "all", "none"])
     ap.add_argument("--extra", action="append", default=[], help="RUN:LABEL,LABEL of further captures, kind 'drift_other'")
+    ap.add_argument("--turns", action="append", default=[], help="RUN:LABEL,LABEL, see above")
     ap.add_argument("--no-drift", action="store_true")
     ap.add_argument("--tail", type=int, default=45)
     ap.add_argument("--status", default="held_out")
@@ -212,6 +221,11 @@ def main():
         hs.STATUS = args.status
         for label in labels.split(","):
             scenarios += build(ROOT / run, label, "drift_other", args.tail, not args.no_drift, **options)
+    for spec in args.turns:
+        run, labels = spec.split(":")
+        hs.STATUS = args.status
+        for label in labels.split(","):
+            scenarios += build(ROOT / run, label, "turn_other", args.tail, not args.no_drift, turns=True, **options)
     header = {
         "record": "header", "version": 1, "synthetic": False, "game": "Mario Kart 8 Deluxe", "game_version": "4.0.0",
         "main_build_id": MAIN_BUILD_ID, "derived_from": ["drift captures (see the report sections of items 17.5 to 17.9)"],

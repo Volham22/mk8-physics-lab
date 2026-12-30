@@ -1987,3 +1987,37 @@ These numbers are for all of v6, not for this item alone.
 **Regression.** The 41 older scenario files score identically (none labels a surface in a drift), and the tolerance verdicts too.
 
 **Remaining discrepancies.** The labels and the movement can be one update apart, which gives speed errors of about 0.12 while the speed falls. **Assumptions.** A drift that starts on grass counts from the update after the landing (no landing on grass is recorded). A hop that starts on grass has the grip of grass from the start. After a drift that ends on grass the model stays in the drift laws until the kart is back on the road, because the ground laws have the grip of the road only; a kart that never drifted keeps those. Dirt, sand and the other surfaces were not looked at, only grass.
+
+## Evaluation of drift model v6 in a new session (2026-12-30)
+
+**Experiments.** `captures/suyu-discovery-fw225-drift-v9` (local): a new launch of game 4.0.0, `main` `2C336A9B...`, firmware 22.5.0, 15 runs with memory blocks. The model was frozen in `a5b5ee2`, and the plans, the expected outcomes and the pass criteria (`tools/plans/make_drift_eval6_plans.py`) were committed in `4c7408f` before the launch. Every run is reported.
+
+**Outcomes that came from the code only.** All as predicted:
+
+| runs | prediction | in the game |
+|---|---|---|
+| `sA`, `sA2`, `sB` | `h` let go in the hop: no drift, a fold at the landing | sum 18.5 to 19.5, no drift, keep 0.98, hold 18, swing 0.012 times the angle |
+| `sC` | Left 0.05 s, then Right: drifts Right | sum -4.5 to +4.5, drifts Right |
+| `sC2` | Right 0.05 s, then Left: drifts Left | sum 4.5 to -5.5, drifts Left |
+| `sD` | Right first, Left at the landing: drifts Right | sum 9.5, drifts Right |
+| `sF`, `sG` | plain hop: the grip loss with a hold of 2 | keep 0.98, hold 2 |
+| `sH` | the drift ends at the 12th update on grass in a row | ends with the counter at 1, no boost |
+| `sK` | a boost that enters grass is held at half its cap | speed error on grass 1.28 (v5) / 0.18 (v6) |
+
+**Rules, one step from the stored values** (criterion: median below 1e-5; met by all). Speed 1.3e-7 to 2e-7 in every state of a drift, automatic rotation 2e-10 and its limit 1e-10 (15 updates past it, all in `sJ`; 1.3e-4 without the limit), hop angle 2e-9, grass counter 3e-8, grip 1e-8, kept lateral velocity 1.3e-7.
+
+**Free runs** (`experiments/mk8dx-4.0.0-drift-eval6-scenarios.v1.ndjson`, held out, 13 windows).
+
+| | v5 | v6 |
+|---|---|---|
+| windows within the tolerances | 10 of 13 | **13 of 13** |
+| largest heading error, `sC` / `sC2`, degrees | 91.4 / 57.8 | 2.7 / 3.2 |
+| speed error in the drift, median RMSE | 0.031 | 0.027 |
+| speed error in the 45 updates after the release, median RMSE | 0.152 | 0.015 |
+| slip after a plain hop, `sF` / `sG`, RMSE in degrees | 2.37 / 1.12 | 0.28 / 0.29 |
+
+Worse than v5: `sH`, largest heading error 0.5 / 0.9 degrees and position 3.8 / 6.3; `sI`, speed in the drift 0.295 / 0.328.
+
+**One assumption was wrong.** `sI` lands on grass. The model starts the grass counter after the landing, but the stored counter was already at 0.54 there: the kart rose onto the infield, touched it 6 updates before the hop ended, and the counter ran. The drift ended 6 updates after the landing instead of 12. The window still passes the tolerances (radius 14% off). `cT1` and `cT2` of `drift-v4` show the usual case: over grass the game stores the road from the 7th update of a hop to the landing, and the counter starts on the update after it.
+
+**Not tested.** `sJ2` drove over a boost panel and started no automatic drift. In `sJ` the limit of the rotation was reached at the edge of the grass, so no free run tests it on the road.

@@ -27,7 +27,6 @@ Only open work is listed, in the order of each section: what a player is likely 
 
 Items 66 to 72, and the notes marked "Code" in the others, come from comparing drift model v4 with the game code (2026-12-30, build `2c336a9b...`). Finished ones are in the [section on drift model v6](docs/mk8dx-memory-discovery.md#drift-model-v6-the-laws-of-the-code-items-66-to-70-2026-12-30). Laws may be taken from the code, but each one must be validated against real captures. "Confirmed" means the rule reproduces the per-update block captures of `drift-v3` to `drift-v8` (126 runs, all training data); "code only" means no capture covers it yet. `kart+N` is an offset in the kart physics object, `D+N` one in the drift object at `kart+1560`. Never commit game code or assets, only addresses, offsets and constants.
 
-69. [ ] **Hop: reversed stick and early release (in the model, not yet seen in a capture).** The stick sum of the hop is in drift model v6. Two parts come from the code only: the sign of the sum at the landing gives the direction, so enough opposite stick reverses the drift; letting `h` go in the hop does not end it, the angle folds into the motion at the landing. Record both.
 71. [ ] **Other ends of a drift (code only).**
     - A release without a stage, or a failed or plain landing, while a boost runs also takes the lost speed out of the lateral part, so the total speed drops.
     - Letting the throttle go has one update of grace.
@@ -37,7 +36,7 @@ Items 66 to 72, and the notes marked "Code" in the others, come from comparing d
     - Code: in a drift the stick target is `x^2` toward the drift and `1 - (1 - |x|)^2` away from it, which gives the two fitted half-stick values (0.25 and -0.75); outside a drift it is linear.
     - Code only: the full charge step needs 0.71 of the stick toward the drift (the model needs 0.999). An automatic drift ends when the stick falls to 0.05, or 0.3 once a stage is reached, so a half stick keeps it going; the model ends it.
 29. [ ] **What the drift model does not know.** One subsystem per change.
-    - Grass: the game ends a drift without a boost after some grass updates (rule in 66) and holds a boosted kart at 4.36. The simulation has no surface input.
+    - Grass is in the model since v6, but the viewer passes no surface yet, and the ground laws keep the grip of the road on grass (the game has 0.95 there, not 0.75). Other surfaces (dirt, sand) were not looked at.
     - Walls and obstacles: the charge resets and the drift ends (see 46.5).
     - Drops and ramps: the model has no height in a drift, and the hop has a fixed length. Code: it ends when a timer passes 0.6 (0.045 per update, so 14 updates) and the kart is on the ground. 118 of 124 recorded hops last 14 or 15 updates, one 33.
     - Boost panels (speed 9.39) and coins (reference speed 7.825 to 7.875, short speed-up).
