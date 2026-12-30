@@ -1556,3 +1556,41 @@ No physics change; the model is the frozen v2. `tools/drift_scenarios.py` now do
 So `fG` drift 2 was a seed artifact, as suspected. **`eB` drift 3 was not**, against what items 25 and 31 to 32 said: the kart was in the air over a bump at the press, stayed up for over 30 updates and landed on another surface (code 32), which a flat model with a hop of fixed length cannot follow. Counted this way 15 of the 16 windows without a late key pass; the exception is `eB` drift 3.
 
 **Limits.** Runs without a memory block show only a late `h`, not a late stick. The files in `experiments/` from before this item are unchanged; `--chains split` writes that form.
+
+## Fresh evaluation of drift model v2 (item 53, live session `drift-v6`, 2026-12-30)
+
+**Session.** `captures/suyu-discovery-fw225-drift-v6/` (ignored): a fresh Suyu launch, Stadium, 150cc Time Trial, Mario, standard equipment, zero coins, the operator present. Game `main` `2C336A9B...`, bridge build `2b16baf5...+mk8lab.2`, firmware 22.5.0, the same field addresses (checked at the grid). The emulator binary is the one of the earlier sessions, but the host is now Fedora 45, which no longer has `libboost_context.so.1.90.0`: the Fedora 44 library was put in `build/deps/fc44-runtime` and found through `LD_LIBRARY_PATH`. Firmware 23.0.1 does not work with 22.5.0 keys (the game stops at "Select a Mii", because Suyu cannot decrypt the `MiiModel` archive).
+
+**Freeze.** Model v2 was frozen in `4d6fb4c` and the plans `tools/plans/drift-eval-v3.json` in `e62f0c2`, before any of these runs. `models/` and `crates/kart-dynamics` did not change in between. **Nothing here was used to fit or tune.** One control run repeats `fE` of `drift-v5`: the same 86 updates of drift and the same boost peak (8.705). It is not in the scores.
+
+**Data quality.** 19 of 19 plans recorded, 21 drifts, one restart per plan. All keys within 2 updates of the delay model, no late key, no wall contact inside a window.
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units).**
+
+| set | v2 | v1 (`b6be626`) |
+|---|---|---|
+| new conditions `gA` to `gM`, 15 drifts | **14 pass** | 10 pass |
+| repeats `fA2` to `fC4`, 6 drifts (conditions already looked at) | 6 pass | 3 pass |
+
+**Free-run RMSE, 6 updates before the press to 45 after the release.**
+
+| set | model | heading (degrees) | position x | position z | speed |
+|---|---|---|---|---|---|
+| new, all 13 runs | no drift | 29.4 | 84.9 | 51.8 | 1.324 |
+| | v1 | 10.0 | 38.0 | 12.2 | 0.976 |
+| | v2 | 9.8 | 31.9 | 10.3 | 0.945 |
+| new, without `gJ` | no drift | 29.9 | 85.4 | 49.2 | 1.091 |
+| | v1 | 4.4 | 15.9 | 8.4 | 0.210 |
+| | v2 | **1.6** | **6.9** | **2.0** | **0.084** |
+| repeats | v1 | 2.9 | 10.1 | 6.9 | 0.178 |
+| | v2 | 1.6 | 5.9 | 0.6 | 0.136 |
+
+The row "without `gJ`" was chosen after looking at the scores. It shows that one failure carries the total, it does not replace the total.
+
+- **The open questions of item 33 are answered as the model predicted:** a half stick starts the same drift (`gE`, `gF`; the largest position errors that pass, 17 and 11), and the direction stays with the first stick when the stick changes in the hop (`gG`, `gH`).
+- **The late keys were late keys.** On time, `fA` and `fC` pass in 6 of 6 repeats, with a position error of at most 13.
+- **Failure: `gJ`, entry at speed 1.9.** No drift starts in the game, the model drifts. The kart lands at speed 2.67. The angle of the hop goes into the direction of motion as at a release (`d` turns by it, swing 0.012 times the angle, grip 0.98 for 18 updates). A real gap of the model, not a tuning error: it has no minimum speed at the landing. 44 updates after the press the kart also reaches something that takes it to speed 9.39, probably a boost panel; this adds to the RMSE after the failure.
+
+**Regression.** No model change in this item.
+
+**Remaining discrepancies.** The minimum speed; stages 2 and 3; grass; the automatic drift. **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval3-*` (`-model-v1` and `-nodrift` are the two baselines). **From here on `gA` to `gM` are training data.**
