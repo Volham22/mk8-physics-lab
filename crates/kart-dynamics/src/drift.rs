@@ -145,6 +145,8 @@ struct Release {
     /// `keep_step` less per update.
     lateral_keep: f64,
     hold_updates: Vec<u32>,
+    /// The hold after a hop that lands with a stick sum of 0.
+    plain_hop_hold_updates: u32,
     keep_step: f64,
     /// The chassis swings back at `swing_per_angle` times the drift angle at the release, times `swing_keep` per update.
     swing_per_angle: f64,
@@ -489,13 +491,12 @@ impl DriftLaw {
                     // from here on the angle is toward the drift
                     d.angle *= if d.dir == 0.0 { 1.0 } else { d.dir };
                 }
-                if lands && d.dir != 0.0 && !starts {
+                if lands && (d.dir == 0.0 || !starts) {
                     self.failed_landing(&mut d, &input);
                     Self::enter(&mut d, Phase::Released);
                 } else {
                     self.hop(&mut d, &input);
                     if lands {
-                        done = d.dir == 0.0;
                         Self::enter(&mut d, Phase::Active);
                     }
                 }
@@ -748,11 +749,15 @@ impl DriftLaw {
         self.fold(d, d.dir * yaw);
     }
 
-    /// A landing below the lowest drift speed or without `h`: no drift, the angle of the hop goes into the motion as at a
-    /// release.
+    /// A landing below the lowest drift speed, without `h` or without a direction: no drift, the angle of the hop goes into
+    /// the motion as at a release.
     fn failed_landing(&self, d: &mut DriftState, input: &DriftInput<'_>) {
         let yaw = (input.ground_yaw)(d.speed).to_radians() * d.stick;
+        let plain = d.dir == 0.0;
         self.fold(d, yaw);
+        if plain {
+            d.hold = self.p.release.plain_hop_hold_updates - 1;
+        }
     }
 
     fn start_boost(&self, d: &mut DriftState) {
@@ -763,11 +768,13 @@ impl DriftLaw {
 
     fn fold(&self, d: &mut DriftState, yaw: f64) {
         let r = &self.p.release;
-        d.swing = -d.dir * r.swing_per_angle * d.angle;
+        // a hop without a direction keeps its angle toward Left
+        let side = if d.dir == 0.0 { 1.0 } else { d.dir };
+        d.swing = -side * r.swing_per_angle * d.angle;
         d.keep = r.lateral_keep;
         d.hold = r.hold_updates[d.boost.map_or(0, |(stage, _)| stage + 1)] - 1;
         let along = d.speed * d.angle.cos();
-        let yaw = yaw + d.dir * d.angle + d.swing;
+        let yaw = yaw + side * d.angle + d.swing;
         d.angle = 0.0;
         d.charge = 0.0;
         let keep = d.keep;

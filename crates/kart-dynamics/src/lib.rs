@@ -1379,9 +1379,10 @@ mod tests {
                 .drift
                 .is_some_and(|d| d.phase == drift::Phase::Active)
         );
-        assert!(
-            run(30).drift.is_none(),
-            "a stick 30 updates after h gives ordinary steering"
+        assert_eq!(
+            run(30).drift.unwrap().phase,
+            drift::Phase::Released,
+            "a stick 30 updates after h gives ordinary steering with less grip"
         );
     }
 
@@ -1759,6 +1760,24 @@ mod tests {
             assert_eq!(d.stick_sum, sum);
             assert_eq!((d.phase, d.dir), (drift::Phase::Active, sum.signum()));
         }
+    }
+
+    /// Runs `dB` and `dF` of drift-v1: a hop without a direction loses grip too, for a shorter hold (item 70).
+    #[test]
+    fn a_plain_hop_loses_grip_at_the_landing() {
+        let p = params();
+        let mut s = at_speed(6.5);
+        let mut keeps = vec![];
+        for _ in 0..80 {
+            s = p.step(&s, drift_input(0, true));
+            keeps.push(s.drift.map(|d| d.keep));
+        }
+        assert_eq!(keeps[14], Some(0.75));
+        assert_eq!(&keeps[15..17], &[Some(0.98); 2]);
+        assert!((keeps[17].unwrap() - 0.975).abs() < 1e-9);
+        // 46 steps of 0.005
+        assert!(keeps[61].is_some() && keeps[62].is_none(), "{keeps:?}");
+        assert!((s.heading_deg - 180.0).abs() < 1e-9);
     }
 
     /// Run `gI`: the stick arrives after the press, and the stored angles are those of a target of 0.2 times the sum.

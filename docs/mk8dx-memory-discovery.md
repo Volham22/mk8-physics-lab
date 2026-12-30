@@ -1918,3 +1918,24 @@ Worse: position in `drift-eval`, speed in `drift-release` (`mR1` 0.059 to 0.066;
 **Regression.** Tolerance verdicts are identical (6 of 9, 14 of 15, 9 of 9, 9 of 9, 10 of 10). 33 of 41 scenario files score identically.
 
 **Remaining discrepancies.** The game lands after 14 updates (82 hops), 15 (36), 16 (2) or more (4); the model has one fixed length. **Assumptions.** A `h` pressed again in the hop counts at the landing like one held throughout.
+
+### The grip after a plain hop (item 70)
+
+**Reading of the code** (`0x80180c64` to `0x80180cd8`). A landing without a drift always takes the same path: the extra grip of 0.23, the swing and the fold of the angle. Only the hold differs: 18 updates with a stick sum, 2 with a sum of 0. So after a plain hop the kept part of the lateral speed is 0.98 for 2 updates, then falls by 0.005 per update back to 0.75 (46 updates).
+
+**Check against captures** (`tools/plain_hop_check.py`, `drift-v1`, recorded before the code was read). The slip is the angle from the direction of travel to the chassis. RMSE over 60 updates from the landing, degrees, before / after:
+
+| hop | first stick after `h` | slip RMSE |
+|---|---|---|
+| `dB` 2nd | 32 updates | 0.77 / 0.23 |
+| `dF` 1st | 21 | 1.54 / 0.29 |
+| `dF` 2nd | 25 | 1.19 / 0.65 |
+| `dI` 2nd | 19 | 6.70 / 5.20 |
+
+In `dF` the slip peaks at 4.8 degrees in the game, 5.0 in the model and 2.0 without the rule. `dF` had suggested the rule; `dB` and `dI` had not been looked at for it. These runs have no memory blocks, so the kept part itself is not checked here.
+
+**Change.** `release.plain_hop_hold_updates` = 2; the landing without a direction no longer returns to the ground laws at once. No constant is fitted.
+
+**Regression.** All 41 scenario files score identically: none holds a hop without a stick.
+
+**Remaining discrepancies.** The heading RMSE of the same windows is slightly worse (`dB` 0.06 / 0.18, `dF` 0.13 / 0.18 and 1.63 / 1.89 degrees): after a hop the model takes the steering of the drift laws, which has no yaw delay. `dI` 2nd slips 11 degrees in the game; the rule gives 6 and the rest is unexplained. **Assumptions:** none added.

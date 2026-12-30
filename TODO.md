@@ -29,7 +29,6 @@ Items 66 to 72, and the notes marked "Code" in the others, come from comparing d
 
 66. [ ] **Off-road ends a drift (confirmed).** `kart+556` gains 0.09 per update off-road, up to a limit that depends on the surface, and goes back to 0 on the road. At 1 (the 12th update) the drift ends without a boost: 9 recorded drifts ended this way with `h` and the throttle held and enough speed. The base grip on grass is 0.95, not 0.75. The simulation needs a surface input first (see 29).
 69. [ ] **Hop: reversed stick and early release (in the model, not yet seen in a capture).** The stick sum of the hop is in drift model v6. Two parts come from the code only: the sign of the sum at the landing gives the direction, so enough opposite stick reverses the drift; letting `h` go in the hop does not end it, the angle folds into the motion at the landing. Record both.
-70. [ ] **Grip after a plain hop (code only).** A landing without a direction also raises the kept lateral speed by 0.23 for 2 updates, then it falls by 0.005 per update (about 46 updates). Indirect support: `dF` of `drift-v1` steered 0.35 s after `h` and slipped 2.5, 4.8 and 4.1 degrees; a rough calculation gives 1.3, 4.0 and 3.4 with the rule, 0.6 to 1.3 without.
 71. [ ] **Other ends of a drift (code only).**
     - A release without a stage, or a failed or plain landing, while a boost runs also takes the lost speed out of the lateral part, so the total speed drops.
     - Letting the throttle go has one update of grace.
