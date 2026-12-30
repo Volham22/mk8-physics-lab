@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Coordinate search of the drift path and yaw parameters on the FIT scenarios only (TODO 17.8).
 
-MODEL v1 ONLY: does not apply to `models/mk8dx-4.0.0-drift.v2.json`, which `kart-dynamics` uses (report section "Drift model v2").
+MODEL v1 ONLY: does not apply to drift model v2 or v3; `kart-dynamics` uses v3 (report section "Drift model v2").
 It refuses to run: the v1 file is no longer compiled in, so no trial value would change a score.
 
 Runs `simulation-runner score` on a fit-only scenario file for each trial value of one parameter of
