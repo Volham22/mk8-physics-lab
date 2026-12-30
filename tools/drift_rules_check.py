@@ -8,6 +8,7 @@ that follow a missed one are left out. Constants come from `models/mk8dx-4.0.0-d
   speed       the speed along the direction of motion, by drift state (item 68)
   automatic   the extra rotation of an automatic drift and its limit (item 67)
   hop         the stick sum, the angle, and what the landing makes of them (item 69)
+  grass       the off-road counter and the end of a drift by it, the grip and the kept lateral velocity (items 66 and 70)
 
 Usage: drift_rules_check.py RULE [--runs GLOB ...] [--labels L ...]
 """
@@ -135,11 +136,42 @@ def hop(r):
         "sum per update (0 or 1)": np.abs(total - last(total) - p["stick_sum_step"] * raw)[on].tolist(),
         "angle": np.abs(np.clip(last(angle) + step, -9, 9) - angle)[on].tolist(),
         "direction = sign of the sum": (np.where(r.state % 2 == 1, 1, -1) != np.sign(last(total)))[drift].astype(float).tolist(),
-        "folded landing, keep 0.98": np.abs(r.f(960) - MODEL["release"]["lateral_keep"])[folds & (total != 0)].tolist(),
+        "folded landing, keep 0.98": np.abs(r.f(960) - (MODEL["path"]["lateral_keep"] + MODEL["release"]["keep_gain"]))[folds & (total != 0)].tolist(),
     }
 
 
-RULES = {"speed": speed, "automatic": automatic, "hop": hop}
+def grass(r):
+    p, path = MODEL["off_road"], MODEL["path"]
+    scale, factor, counter, keep, hold = r.f(1084), r.f(1092), r.f(556), r.f(960), r.i(972)
+    off, was, down = scale < 1, last(scale) < 1, (r.b(512) > 0) & (last(r.b(512)) > 0)
+    folds = np.isin(last(r.state), (2, 4, 5)) & (r.state == 0)
+    on = r.one & down & ~folds & (r.f(892) > 1)
+    base = np.where(off, p["lateral_keep"], path["lateral_keep"])
+    step, before = MODEL["release"]["keep_step"], last(keep)
+    moved = np.where(before > base, np.maximum(before - step, base), np.minimum(before + step, base))
+    keep_error = np.abs(np.where(last(hold) > 0, before, moved) - keep)
+    lateral, d, up, s = r.f(848, 3) + r.f(860, 3), r.f(764, 3), r.f(800, 3), r.f(892)
+    raw = np.vstack([lateral[:1], lateral[:-1]]) + last(s)[:, None] * (np.vstack([d[:1], d[:-1]]) - d)
+    raw -= (raw * up).sum(1)[:, None] * up
+    part = np.minimum(keep + r.f(964), path["max_keep"]) * factor
+    lateral_error = np.abs(lateral - part[:, None] * raw).max(1)
+    slides = on & (np.abs(raw).max(1) > 0.02)
+    manual = np.isin(r.state, DRIFT) & np.isin(last(r.state), DRIFT)
+    # a drift held with `h` and the throttle that ends on grass
+    ends = np.isin(last(r.state), DRIFT) & (r.state == 0) & off & (r.b(D + 20) > 0) & (r.b(D + 22) > 0) & r.one
+    return {
+        "factors on grass (0.5 and 0.98)": (np.abs(scale - p["limit_scale"]) + np.abs(factor - p["speed_keep"]))[off].tolist(),
+        "counter, drift on grass": np.abs(np.minimum(last(counter) + p["count_step"], p["count_end"]) - counter)[on & off & was & manual].tolist(),
+        "counter in a drift that goes on < 1": (counter >= p["count_end"])[manual].astype(float).tolist(),
+        "counter at an end on grass, h held": np.abs(counter - p["count_end"])[ends].tolist(),
+        "grip, road": keep_error[on & ~off].tolist(),
+        "grip, grass": keep_error[on & off].tolist(),
+        "kept lateral velocity, road": lateral_error[slides & ~off].tolist(),
+        "kept lateral velocity, grass": lateral_error[slides & off].tolist(),
+    }
+
+
+RULES = {"speed": speed, "automatic": automatic, "hop": hop, "grass": grass}
 
 
 def work(args):

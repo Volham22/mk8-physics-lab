@@ -1939,3 +1939,51 @@ In `dF` the slip peaks at 4.8 degrees in the game, 5.0 in the model and 2.0 with
 **Regression.** All 41 scenario files score identically: none holds a hop without a stick.
 
 **Remaining discrepancies.** The heading RMSE of the same windows is slightly worse (`dB` 0.06 / 0.18, `dF` 0.13 / 0.18 and 1.63 / 1.89 degrees): after a hop the model takes the steering of the drift laws, which has no yaw delay. `dI` 2nd slips 11 degrees in the game; the rule gives 6 and the rest is unexplained. **Assumptions:** none added.
+
+### Grass in a drift (item 66)
+
+**Reading of the code** (`0x8018fd1c`, `0x80189d48`, `0x80188020`, `0x80188d34`). A counter (`kart+556`) gains 0.09 per update on grass and is 0 on the road and in the air. At 1, the 12th update, a drift with `h` ends without a boost. An automatic drift does not read it. Grass also changes:
+
+- the throttle limit and the cap of a boost: times 0.5 (`kart+1084`);
+- the speed above that limit, every gain of speed and the kept lateral velocity: times 0.98 (`kart+1092`);
+- the grip (`kart+956`): 0.95 instead of 0.75. The grip moves to the value of the surface by 0.005 per update, up or down; after a drift it is that value plus 0.23, at most 1, and the part used is at most 0.99.
+
+The lowest speed of a drift still uses the limit of the road.
+
+**Check against the captures** (`drift_rules_check.py grass`, 126 runs).
+
+| rule | updates | median difference |
+|---|---|---|
+| 0.5 and 0.98 on grass | 69421 | 2e-8 |
+| counter in a drift | 118 | 4e-9 |
+| no drift with `h` goes on at 1 | 9150 | 0 exceptions |
+| grip on grass / on the road | 9232 / 32766 | 1e-8 / 0 |
+| kept lateral velocity on grass / on the road | 4327 / 19566 | 8e-8 / 1.2e-7 |
+
+Eight drifts with `h` and the throttle held ended with the counter at 1 (`cL1`, `cL3`, `cU1`, `cU2`, `mR4`, `kA`, `kB`, `kB2`). The TODO list said nine: `cT2` ended by its speed, with the counter at 0.45. Two automatic drifts went on past 1 (`cL2`, `cT1`) until they were too slow. In `mR1` a boost enters the grass: 8.648, then 4.362 one update later, which is the halved cap.
+
+**Change.** `off_road`, `path.max_keep` and `release.keep_gain` in the model; `Input.surface` now reaches the drift laws. No constant is fitted. `drift_scenarios.py --surface` labels each update from `kart+1084`.
+
+**Metrics.** New file `experiments/mk8dx-4.0.0-drift-grass-scenarios.v1.ndjson`: 13 drifts of `drift-v3` to `drift-v6` that reach grass, **in sample**. RMSE over 60 updates from the first one on grass, v5 with the same labels / now:
+
+| run | speed | heading, degrees |
+|---|---|---|
+| `cL1` | 0.167 / 0.095 | 6.37 / 0.51 |
+| `cL3` | 0.178 / 0.073 | 4.52 / 0.81 |
+| `cU1` | 0.189 / 0.106 | 2.05 / 2.07 |
+| `cU2` | 0.147 / 0.064 | 5.60 / 1.98 |
+| `mR4` | 0.329 / 0.124 | 5.21 / 3.71 (5 off before the grass) |
+| `kA` | 0.178 / 0.066 | 4.28 / 0.21 |
+| `kB` | 0.162 / 0.061 | 4.83 / 0.24 |
+| `cL2` (automatic) | 0.146 / 0.131 | 1.21 / 0.42 |
+| `cT2` | 0.158 / 0.130 | 1.02 / 1.02 |
+| `fG` | 0.145 / 0.085 | 0.53 / 0.53 |
+| `cR1` | 0.476 / 0.279 | 7.57 / 7.58 (contact) |
+| `mR2` | 1.690 / 1.227 | 6.30 / 6.32 (contact) |
+| `jB` | 1.554 / 1.316 | 39.3 / 46.8 (already 55 off, a boost panel) |
+
+These numbers are for all of v6, not for this item alone.
+
+**Regression.** The 41 older scenario files score identically (none labels a surface in a drift), and the tolerance verdicts too.
+
+**Remaining discrepancies.** The labels and the movement can be one update apart, which gives speed errors of about 0.12 while the speed falls. **Assumptions.** A drift that starts on grass counts from the update after the landing (no landing on grass is recorded). A hop that starts on grass has the grip of grass from the start. After a drift that ends on grass the model stays in the drift laws until the kart is back on the road, because the ground laws have the grip of the road only; a kart that never drifted keeps those. Dirt, sand and the other surfaces were not looked at, only grass.

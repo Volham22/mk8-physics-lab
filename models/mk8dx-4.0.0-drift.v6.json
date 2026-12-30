@@ -8,11 +8,11 @@
  "step": {
   "update_rate_hz": 60
  },
- "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, flat road, keyboard (full and, with the d modifier, half stick). Drift: hop, entry, steady drift, charge, release, all three boost stages, the lowest drift speed, the end of a drift with the throttle, and the automatic drift of a long turn without h. Left frame: the drift direction is +1 for Left, the stick is signed toward the drift.",
+ "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, flat road and grass, keyboard (full and, with the d modifier, half stick). Drift: hop, entry, steady drift, charge, release, all three boost stages, the lowest drift speed, the end of a drift with the throttle, and the automatic drift of a long turn without h. Left frame: the drift direction is +1 for Left, the stick is signed toward the drift.",
  "fit": {
   "captures": "those of v2, and jA to mB of drift-v6 with the automatic drifts of drift-v3, drift-v4, wall-dev-v1 and wall-eval-v1",
   "session": "captures/suyu-discovery-fw225-drift-v6",
-  "note": "New in v6, read in the code of main (2C336A9B...) and checked on the block captures of drift-v3 to drift-v8, which are all training data: speed (0x80188d34, 0x80190db8), automatic.yaw_max (0x80181740), hop.stick_sum_*, hop.angle and angle.max_step (0x801820f0, 0x80180818), release.plain_hop_hold_updates (0x80180c64). v5: movement_cap, read in the code of main (0x801867e4 to 0x8018689c) and checked on the block captures of drift-v3 to drift-v8, which are all training data. v4: release.hold_updates per stage and boost.turn_drag_scale, both read in the code of main (0x80181340, 0x80188d88) and seen in captures up to drift-v7. v3, read from the per-update values of the physics block: boost (stages 1 to 3: runs fE, lD and lE, lA), speeds.*, automatic.*, the one form of the angle law. Everything else is v2. All captures up to drift-v6 are training data."
+  "note": "New in v6, read in the code of main (2C336A9B...) and checked on the block captures of drift-v3 to drift-v8, which are all training data: speed (0x80188d34, 0x80190db8), automatic.yaw_max (0x80181740), hop.stick_sum_*, hop.angle and angle.max_step (0x801820f0, 0x80180818), release.plain_hop_hold_updates (0x80180c64), off_road, path.max_keep and release.keep_gain (0x8018fd1c, 0x80189d48, 0x80188020, 0x80188d34). v5: movement_cap, read in the code of main (0x801867e4 to 0x8018689c) and checked on the block captures of drift-v3 to drift-v8, which are all training data. v4: release.hold_updates per stage and boost.turn_drag_scale, both read in the code of main (0x80181340, 0x80188d88) and seen in captures up to drift-v7. v3, read from the per-update values of the physics block: boost (stages 1 to 3: runs fE, lD and lE, lA), speeds.*, automatic.*, the one form of the angle law. Everything else is v2. All captures up to drift-v6 are training data."
  },
  "parameters": {
   "hop": {
@@ -57,7 +57,8 @@
   },
   "path": {
    "lateral_keep": 0.75,
-   "drift_keep_extra": 0.04
+   "drift_keep_extra": 0.04,
+   "max_keep": 0.99
   },
   "speed": {
    "drift_throttle_rate": 0.015,
@@ -76,7 +77,6 @@
    ]
   },
   "release": {
-   "lateral_keep": 0.98,
    "hold_updates": [
     18,
     20,
@@ -89,7 +89,8 @@
    "keep_step": 0.005,
    "swing_per_angle": 0.012,
    "swing_keep": 0.94,
-   "swing_end": 0.0001
+   "swing_end": 0.0001,
+   "keep_gain": 0.23
   },
   "boost": {
    "tested": [
@@ -141,6 +142,14 @@
    "swing_per_angle": 0.04,
    "fade_step": 0.06,
    "note": "target 0.4 is inferred from the step ratio; the largest recorded angle is 0.390"
+  },
+  "off_road": {
+   "limit_scale": 0.5,
+   "speed_keep": 0.98,
+   "lateral_keep": 0.95,
+   "count_step": 0.09,
+   "count_end": 1.0,
+   "note": "Grass. limit_scale: on the throttle limit and on the cap of a boost (not on the lowest drift speed). speed_keep (kart+1092): on the speed above that limit, on every gain and on the kept lateral velocity. lateral_keep (kart+956): the grip that the kept part moves to, 0.75 on the road. The counter (kart+556) gains count_step per update in a drift with h and is 0 on the road and in the air; at count_end the drift ends without a boost"
   }
  }
 }

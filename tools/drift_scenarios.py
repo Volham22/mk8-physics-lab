@@ -14,6 +14,8 @@ Chains and late keys (TODO item 32):
 - `key_lags` compares the update at which the game shows each key with the update the delay model expects: the take-off for
   `h`, and for the stick the filtered stick of a memory block, if the run has one. A lag of LATE or more sets `late_keys`:
   such a window tests the key path of the session, not the drift model, and is reported apart. The inputs are never moved.
+- `--surface` labels every update "road" or "off_road" from the surface factor that the game stores (kart+1084, a memory
+  block is needed). Without it the model has the kart on the road everywhere.
 - `--cut-grass` also ends a scenario at the first update on grass (surface code 6 of the local course mesh).
 
 Usage: drift_scenarios.py --out FILE --set fit|heldout|all|none [--extra RUN:LABELS] [--no-drift] [--tail 45] [--cut-grass]
@@ -44,6 +46,7 @@ RELEASE_UPDATES = 66  # the grip of drift model v2 is back after 20 + (0.98 - 0.
 LATE = 3  # updates; the undisturbed keys of drift-v3 to -v5 lie between -2 and 2
 TAKEOFF_AFTER = 1  # updates from a press to the take-off
 GRASS = 6
+KART, SURFACE_SCALE = 104, 1084  # the kart object in a memory block, and the factor of the surface on the limits
 
 
 def wall_event(u, frames, start, stop, key_list=(), origin_s=0.0):
@@ -83,6 +86,16 @@ def stick_received(q, speed, angle, ramp):
         out[on & (np.abs(x - value) < 0.05)] = key
         out[hop & (np.abs(x - key) < 0.12)] = key
     return out
+
+
+def surface_labels(run, label, times):
+    """The surface at each update, from the block read nearest in time after it (the value lasts for a whole update)."""
+    import charge_scan as cs
+
+    _, t, raw = cs.load(run, label)
+    scale = raw[:, KART + SURFACE_SCALE : KART + SURFACE_SCALE + 4].copy().view("<f4")[:, 0]
+    i = np.clip(np.searchsorted(t / 1e9, times), 0, len(t) - 1)
+    return ["off_road" if x < 1 else "road" for x in scale[i]]
 
 
 def first_match(got, want, expected, search=20):
@@ -132,7 +145,7 @@ def first_grass(positions, start, stop):
     return next((i for i in range(start, stop) if on(i)), stop)
 
 
-def build(run, label, kind, tail, drift, merge=True, cut_grass=False):
+def build(run, label, kind, tail, drift, merge=True, cut_grass=False, surface=False):
     data = sl.load(run, label)
     u = sl.updates(data)
     frames = fc.load(run, label)
@@ -148,6 +161,9 @@ def build(run, label, kind, tail, drift, merge=True, cut_grass=False):
     rows = hs.inputs_for(windows, u["t"], delay / 1000.0)
     if drift:
         hs.add_drift_inputs(rows, windows, u["t"], delay / 1000.0)
+    if surface:
+        for row, name in zip(rows, surface_labels(run, label, u["t"] + origin_s)):
+            row["surface"] = name
     out = []
     windows_h = [w | {"n": n} for n, w in enumerate(dl.cut(str(run), label))]
     for group in chains(windows_h) if merge else [[w] for w in windows_h]:
@@ -181,8 +197,9 @@ def main():
     ap.add_argument("--cut-rule", choices=["classes", "legacy"], default="classes")
     ap.add_argument("--chains", choices=["merge", "split"], default="merge")
     ap.add_argument("--cut-grass", action="store_true")
+    ap.add_argument("--surface", action="store_true")
     args = ap.parse_args()
-    options = {"merge": args.chains == "merge", "cut_grass": args.cut_grass}
+    options = {"merge": args.chains == "merge", "cut_grass": args.cut_grass, "surface": args.surface}
     hs.CUT_RULE = args.cut_rule
     scenarios = []
     for name in ("fit", "heldout") if args.set == "all" else (() if args.set == "none" else (args.set,)):

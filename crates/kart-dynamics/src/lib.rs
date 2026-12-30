@@ -578,6 +578,7 @@ impl Params {
             heading_deg: state.heading_deg,
             movement: state.movement,
             stick: state.stick,
+            off_road: input.surface == Surface::OffRoad,
         };
         let drifting = match state.drift {
             Some(d) if pressed && !matches!(d.phase, drift::Phase::Hop | drift::Phase::Active) => {
@@ -1778,6 +1779,69 @@ mod tests {
         // 46 steps of 0.005
         assert!(keeps[61].is_some() && keeps[62].is_none(), "{keeps:?}");
         assert!((s.heading_deg - 180.0).abs() < 1e-9);
+    }
+
+    /// A drift to the Left on the road for 40 updates, then `updates` with `h` held on grass.
+    fn drift_onto_grass(updates: u32) -> Vec<State> {
+        let p = params();
+        let mut s = at_speed(6.5);
+        for _ in 0..40 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        (0..updates)
+            .map(|_| {
+                s = p.step(
+                    &s,
+                    Input {
+                        surface: Surface::OffRoad,
+                        ..drift_input(1, true)
+                    },
+                );
+                s.clone()
+            })
+            .collect()
+    }
+
+    /// X ended at their 12th update on grass (item 66).
+    #[test]
+    fn grass_ends_a_drift_at_the_12th_update() {
+        let on_grass = drift_onto_grass(80);
+        assert_eq!(on_grass[10].drift.unwrap().phase, drift::Phase::Active);
+        let end = on_grass[11].drift.unwrap();
+        assert_eq!(end.phase, drift::Phase::Released);
+        assert!(end.boost.is_none());
+        assert_eq!((end.keep, end.hold), (1.0, 17));
+        // the grip of grass, and no way back to the ground laws, which have the grip of the road
+        assert!((on_grass[79].drift.unwrap().keep - 0.95).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_step_back_onto_the_road_resets_the_grass_counter() {
+        let p = params();
+        let mut s = drift_onto_grass(11).pop().unwrap();
+        s = p.step(&s, drift_input(1, true));
+        assert_eq!(s.drift.unwrap().off_road, 0.0);
+        assert_eq!(s.drift.unwrap().phase, drift::Phase::Active);
+    }
+
+    /// Run `mR1` of drift-v4: 8.648, then 4.362 on the first update on grass: the surface halves the cap of a boost.
+    #[test]
+    fn grass_cuts_a_boost_at_once() {
+        let p = params();
+        let mut s = at_speed(7.5);
+        for k in 0..120 {
+            s = p.step(&s, drift_input(i8::from(k < 95), k < 95));
+        }
+        let before = s.drift.unwrap();
+        assert!(before.boost.is_some() && before.speed > 8.0, "{before:?}");
+        s = p.step(
+            &s,
+            Input {
+                surface: Surface::OffRoad,
+                ..drift_input(0, false)
+            },
+        );
+        assert!((s.drift.unwrap().speed - 4.3624).abs() < 1e-3);
     }
 
     /// Run `gI`: the stick arrives after the press, and the stored angles are those of a target of 0.2 times the sum.
