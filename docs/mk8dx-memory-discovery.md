@@ -1601,7 +1601,7 @@ The row "without `gJ`" was chosen after looking at the scores. It shows that one
 
 ### Boost stages and the end of a drift (item 54)
 
-**Experiments.** 24 runs, `iA` to `lG`. The Stadium does have room for stage 3, but most routes failed first. `iA` to `iF` let go of the throttle, which ends the drift. `jA`, `jB`, `kA` and `kB` were driven while a route search loaded the computer, and the slower game ended the run-up 75 units early. `kA2`, `kC` and `kD` touched a boost panel (surface 10 of the course mesh; it takes the kart to 9.39 = 1.2 times 7.825). `lA`, `lD` and `lE` reached their stage and boosted on the road, after sliding along a wall in the middle of the drift. `lB` and `lC` ended in walls. All are kept.
+**Experiments.** 24 runs, `iA` to `lG`. The Stadium does have room for stage 3, but most routes failed first. `iA` to `iF` let go of the throttle, which ends the drift. `jA`, `jB`, `kA` and `kB` were driven while a route search loaded the computer, and the slower game ended the run-up 75 units early. `kA2`, `kC` and `kD` touched a boost panel (surface 10 of the course mesh; it takes the kart to 9.39 = 1.2 times 7.825). `lA`, `lD` and `lE` reached their stage and boosted on the road, after a drop in the road at z = 790 in the middle of the drift (the kart flies, and the landing sets the grip to 0.995 for 13 updates). `lB` and `lC` ended in walls. All are kept.
 
 **Observations.**
 
@@ -1622,11 +1622,11 @@ The row "without `gJ`" was chosen after looking at the scores. It shows that one
 
 **Model change.** The above, except grass, which the simulation has no surface input for. One subsystem, the drift.
 
-**Metrics.** Heading RMSE in degrees on the training windows (`experiments/mk8dx-4.0.0-drift-stage-*`), v2 to v3: `iA` 43.0 to 0.9, `iD` 27.4 to 1.2, `lF` 18.0 to 5.6, `lG` 9.2 to 8.4. `iG` stays at 4.0: it lands at 3.899, 0.013 below the limit, and the model is just above. `iC`, `jA`, `lA`, `lD` and `lE` contain walls or panels and do not test the drift. The boost lengths and the cap are unit tests.
+**Metrics.** Heading RMSE in degrees on the training windows (`experiments/mk8dx-4.0.0-drift-stage-*`), v2 to v3: `iA` 43.0 to 0.9, `iD` 27.4 to 1.2, `lF` 18.0 to 5.6, `lG` 9.2 to 8.4. `iG` stays at 4.0: it lands at 3.899, 0.013 below the limit, and the model is just above. `iC` and `jA` contain walls or panels, `lA`, `lD` and `lE` the drop; they do not test the drift. The boost lengths and the cap are unit tests.
 
 **Regression, v2 to v3 (heading RMSE).** All 12 non-drift files are byte-identical. `drift-scenarios` 1.070 to 1.068, `drift-eval` 2.323 to 2.326, `drift-eval2` 3.914 to 3.912, `drift-eval3` 9.76 to 8.12 (all of it `gJ`, whose z position gets worse, 10.3 to 25.9 over the set, because the boost panel it reaches is not modelled), repeats 1.588 to 1.588.
 
-**Remaining discrepancies.** No clean full run of a stage 2 or 3 drift: the laws of the drift and of the boost were read separately. Boost panels, grass and walls in a drift. **Assumptions.** A drift that ends by the speed gives no boost (seen only with a low charge). A throttle let go in the hop acts at the landing.
+**Remaining discrepancies.** No clean full run of a stage 2 or 3 drift: the laws of the drift and of the boost were read separately. Boost panels, grass, walls and drops in a drift. **Assumptions.** A drift that ends by the speed gives no boost (seen only with a low charge). A throttle let go in the hop acts at the landing.
 
 ### The automatic drift (item 57)
 

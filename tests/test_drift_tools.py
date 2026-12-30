@@ -179,8 +179,9 @@ class EvalPlan3Tests(unittest.TestCase):
 
     def test_the_file_is_what_the_generator_writes(self):
         sys.path.insert(0, str(self.folder))
-        tool = load_tool("make_drift_eval3_plans", self.folder)
-        self.assertEqual(json.loads((self.folder / "drift-eval-v3.json").read_text()), tool.plans)
+        for name, plans in (("make_drift_eval3_plans", "drift-eval-v3.json"), ("make_drift_stage_plans", "drift-stage-v1.json"), ("make_drift_eval4_plans", "drift-eval-v4.json")):
+            tool = load_tool(name, self.folder)
+            self.assertEqual(json.loads((self.folder / plans).read_text()), tool.plans, name)
 
     def test_the_conditions_are_new(self):
         plans = json.loads((self.folder / "drift-eval-v3.json").read_text())
