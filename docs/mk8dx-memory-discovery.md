@@ -2050,3 +2050,35 @@ Windows within the tolerances: v5 1 of 4, v6 **4 of 4** (also 4 of 4 before the 
 **Rules, one step.** All medians are below 1e-5 again (largest 2.2e-7).
 
 **Remaining discrepancies.** 17 updates of drift on grass over all sessions miss the speed rule by about 0.1. In each the position and the speed are still those of the update before: the block was read during an update, so these are reading artefacts. The model takes 15 updates from `h` to the landing; the game takes 14 or 15.
+
+## Evaluation of drift model v6 at the speed limit and in the first corner (item 73, session `drift-v11`, 2026-12-30)
+
+**Question.** The operator found that the viewer turns too much at higher speed, compared with real hardware (Mario Kart Stadium, 150cc, Mario, standard kart and wheels, stick held fully, no Mushroom).
+
+**Experiments.** `captures/suyu-discovery-fw225-drift-v11` (local): a new launch of game 4.0.0, `main` `2C336A9B...`, firmware 22.5.0, 14 runs with memory blocks. Model v6 and the plans (`tools/plans/make_drift_speed_plans.py`, commit `a0ac546`) were frozen before the launch. Every run is reported, all held out. Scenarios: `experiments/mk8dx-4.0.0-drift-speed-scenarios.v1.ndjson`. No model change.
+
+**Result: the heading follows the game at the limit and in the corner.** The turn is counted from update 19 to 75 after the press, or to the release if it is earlier. The game ran at 82 to 99% of 60 Hz during the drifts, so the holds are shorter than planned (61 to 73 updates for the planned 75); the free run uses the inputs of each game update.
+
+| run | speed at the press | turn, game / model | position error | verdict of `drift_perception.py` |
+|---|---|---|---|---|
+| `xA` | 7.69 | 42.0 / 41.8 | 1.1 | pass |
+| `xA2` | 7.72 | 51.1 / 52.5 | 8.0 | fail (timing) |
+| `xB` | 7.70 | 50.2 / 49.8 | 1.8 | fail (timing) |
+| `xC` | 7.71 | 29.8 / 31.2 | 6.0 | pass |
+| `xD` | 7.71 | 30.5 / 31.1 | 4.3 | pass |
+| `xE` | 7.73 | 1.2 / 2.7 | 1.1 | pass |
+| `xF` | 7.77 | 56.5 / 57.9 | 8.9 | pass |
+| `xG` | 7.42 | 54.3 / 53.9 | 1.4 | pass |
+| `xH` | 7.40 | 53.3 / 53.9 | 3.4 | pass |
+| `xK` (corner) | 7.80 | 62.3 / 62.0 | 16.6 | pass |
+| `xK2` (corner) | 7.79 | 62.4 / 62.0 | 25.2 | pass |
+| `xL` (corner) | 7.80 | 35.0 / 35.5 | 13.0 | pass |
+| `xI` (Mushroom) | 9.35 | 48.6 / 48.5 | 84.8 | exploratory |
+| `xJ` (Mushroom) | 9.39 | 48.1 / 49.8 | 88.3 | exploratory |
+
+- **The two failures** are the stage 1 time only (6.0 and 5.4 updates early against 4). `charge_report.py` turns host seconds into updates at 60 Hz, which is wrong when the game runs slower. The stored charge follows its rule without a difference (checked on `xB`, not on `xA2`).
+- **Rules, one step.** Medians below 1e-5 (speed 1.8e-7, hop 3.9e-9). The stored yaw terms follow their rules to 4e-9 in the six runs checked.
+
+**Remaining discrepancies.** (a) A Mushroom running at the hop goes on in the game: the radius is 415 to 420 against 360 in the model. (b) In the corner the game is faster at the release (`xK2` 7.58 against 7.00, `xK` 7.27 against 7.04). The cause is coins on the road, which the scenarios do not hold: the stored throttle limit (`kart+1056`) steps from 7.825 to 7.875 about 30 updates after the press in `xK`, `xK2` and `xL`, and to 7.925 about 75 after it in `xK2`, and the speed rises by about 0.3 within 10 updates of each step. It stays 7.825 in `xB` on the straight. The position error (13 to 25 units) follows from it; the heading does not change. (c) The report of the operator is not explained by the drift law under these conditions. Not tested: coins, a drift during a mini-turbo, hops or drifts that leave the ground, the settings and the version of the console, and the view of the viewer.
+
+**Assumptions:** none added. **From here on `drift-v11` is training data.**
