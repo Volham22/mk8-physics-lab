@@ -73,6 +73,40 @@ class ExporterTests(unittest.TestCase):
 
 
 @unittest.skipIf(np is None, "numpy is not installed")
+class ChainAndLateKeyTests(unittest.TestCase):
+    def test_a_window_seeded_in_a_release_joins_the_drift_before_it(self):
+        tool = load_tool("drift_scenarios")
+        w = lambda press, release: {"i_press": press, "i_release": release}  # noqa: E731
+        end = 100 + tool.RELEASE_UPDATES
+        windows = [w(50, 100), w(end + tool.PRE - 1, 200), w(200 + 9, 260), w(260 + tool.RELEASE_UPDATES + tool.PRE, 500)]
+        self.assertEqual([len(g) for g in tool.chains(windows)], [3, 1])
+
+    def test_the_received_stick_is_read_back_from_the_filtered_one(self):
+        tool = load_tool("drift_scenarios")
+        p = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v2.json").read_text())["parameters"]
+        keys = [1.0] * 15 + [1.0, 0.5, 0.5, -0.5, 0.0, -1.0, 1.0]
+        value = {1.0: 1, 0.5: p["yaw"]["half_stick_in"], 0.0: 0, -0.5: p["yaw"]["half_stick_out"], -1.0: -1}
+        speed, q, last = 6.0, [], 0.9
+        rate = p["hop"]["stick_rate_const"] + p["hop"]["stick_rate_per_speed"] * speed
+        for k, x in enumerate(keys):
+            last += rate * (p["hop"]["stick_scale"] * x - last) if k < 15 else p["yaw"]["stick_filter"] * (value[x] - last)
+            q.append(last)
+        ramp = np.array([0.0] * 15 + [0.05 * (k + 1) for k in range(len(keys) - 15)])
+        for side in (1, -1):  # Right, Left
+            n = len(keys)
+            got = tool.stick_received(side * np.array(q), np.full(n, speed), side * np.full(n, 0.3), ramp)
+            self.assertEqual(got[1:].tolist(), keys[1:])
+
+    def test_only_a_lag_of_three_updates_is_late(self):
+        tool = load_tool("drift_scenarios")
+        got = np.array([0, 0, 0, 0, 0, 0, 0, 1, 1])
+        self.assertEqual(tool.first_match(got, 1, 5), 2)
+        self.assertIsNone(tool.first_match(got, 0.5, 5))
+        self.assertFalse(tool.is_late([{"lag": 2}, {"lag": -1}, {"lag": None}]))
+        self.assertTrue(tool.is_late([{"lag": 0}, {"lag": 3}]))
+
+
+@unittest.skipIf(np is None, "numpy is not installed")
 class DriftLawTests(unittest.TestCase):
     def test_slip_is_heading_minus_path(self):
         law = load_tool("drift_law")

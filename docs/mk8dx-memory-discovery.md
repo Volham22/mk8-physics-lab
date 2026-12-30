@@ -1523,7 +1523,7 @@ The names are interpretations. The addresses are session-local (the resolver is 
 | `f*` | 4.45 / 3.91 | 25.9 / **27.2** | 19.0 / **20.9** | 0.372 / 0.364 |
 | `mR*` | 6.99 / 6.14 | 16.7 / 14.3 | 58.3 / 57.9 | 1.178 / 1.118 |
 
-**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units): 14 of 18 windows, the same as v1.** The four failures are the same windows in both: `eB` drift 3 and `fG` drift 2 (seeded in the middle of a release), `fA` and `fC` (late keys). In the 14 others the largest heading error is at most 3.1 (v1: 5.4), except `fH` (4.7 to 5.3, worse); the position error is at most 7 units except `eB` drift 2 (13 to 21, worse). Position on `f*` is worse because of `fC` (63 to 68) and `fG` drift 2 (73 to 86).
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units): 14 of 18 windows, the same as v1.** The four failures are the same windows in both: `fA` and `fC` (late keys), `fG` drift 2 (seeded in the middle of a release) and `eB` drift 3 (the kart was already in the air over a bump at the press; see the scoring tools below). In the 14 others the largest heading error is at most 3.1 (v1: 5.4), except `fH` (4.7 to 5.3, worse); the position error is at most 7 units except `eB` drift 2 (13 to 21, worse). Position on `f*` is worse because of `fC` (63 to 68) and `fG` drift 2 (73 to 86).
 
 **Order of the changes.** Path, yaw, hop, release. The yaw law alone made the model worse (`v*` heading 5.94, against 2.47 in v1), because the hop still handed it a state from the old kick table. Yaw and hop therefore went in together, which departs from the rule of one subsystem at a time. The intermediate scores were noted in `TODO.md` (item 49) but not saved as files.
 
@@ -1533,6 +1533,26 @@ The names are interpretations. The addresses are session-local (the resolver is 
 
 **Files.** `experiments/mk8dx-4.0.0-drift-score.v4.json`, `-drift-eval-score.v3.json`, `-drift-eval2-score.v3.json`, `-drift-release-score.v3.json`, `-drift-perception.v3.json`, `-drift-eval2-perception.v3.json`. The number at the end counts the score file, not the model: these six are model v2, every lower one is model v1. `tools/drift_fit.py`, `drift_tune.py` and `drift_fit_23_24.py` belong to v1 and are marked so.
 
-**Remaining discrepancies.** (1) Late keys and windows seeded in a release still count as model errors (item 32). (2) Grass, slopes, walls and the automatic drift are not modelled. (3) Stages 2 and 3 are untested `PRMT` values. (4) The hop is always 16 updates, whatever the terrain. (5) The chassis heading leaves out the one-update lag and the body roll.
+**Remaining discrepancies.** (1) In the files above, late keys and windows seeded in a release still count as model errors (corrected in the scoring tools below). (2) Grass, slopes, walls and the automatic drift are not modelled. (3) Stages 2 and 3 are untested `PRMT` values. (4) The hop is always 16 updates, whatever the terrain. (5) The chassis heading leaves out the one-update lag and the body roll.
 
 **Assumptions added.** The stored variables are what the game uses to move the kart, not copies made for display (they reproduce the movement, but no code was traced). The constants hold for other speeds, sticks and drift lengths than those recorded; for other karts they are unknown. The half-stick values 0.25 and -0.75 hold for the keyboard's `d` modifier only; other partial sticks are unmeasured.
+
+### Late keys and chained drifts in the scoring tools (item 32, 2026-12-30)
+
+No physics change; the model is the frozen v2. `tools/drift_scenarios.py` now does the following:
+
+- **Chains.** A window whose seed would fall in the release of the drift before it (66 updates) is merged into that drift's scenario, because the seed holds no release state. `tools/drift_perception.py` still judges each drift on its own.
+- **Late keys.** The lag of every key is measured from the data: the take-off for `h`, the stick read back from the filtered stick (+872) for stick changes, which needs a memory block. Undisturbed keys lie between -2 and 2 updates around the 22.5 ms model. A lag of 3 or more marks the scenario, and its windows are counted apart. The inputs are never moved.
+- **Grass.** `--cut-grass` ends a scenario at the first update on grass (needs the local mesh).
+
+**Result on the known runs (all in-sample).** The two late keys found by hand are the only ones marked: `fA` (press, 4 updates) and `fC` (first stick change, 8 updates).
+
+| window | alone: heading max / position | in its chain |
+|---|---|---|
+| `eB` drift 2 | 1.5 / 20.8 | 0.5 / 2.1 |
+| `eB` drift 3 | 18.2 / 35.9 | 25.1 / 21.6 |
+| `fG` drift 2 | 4.8 / 85.6 | 0.8 / 4.8 |
+
+So `fG` drift 2 was a seed artifact, as suspected. **`eB` drift 3 was not**, against what items 25 and 31 to 32 said: the kart was in the air over a bump at the press, stayed up for over 30 updates and landed on another surface (code 32), which a flat model with a hop of fixed length cannot follow. Counted this way 15 of the 16 windows without a late key pass; the exception is `eB` drift 3.
+
+**Limits.** Runs without a memory block show only a late `h`, not a late stick. The files in `experiments/` from before this item are unchanged; `--chains split` writes that form.
