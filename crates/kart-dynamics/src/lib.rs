@@ -605,6 +605,9 @@ impl Params {
                 half_stick: input.half_stick,
                 held: input.drift,
                 throttle: input.throttle,
+                brake: input.brake,
+                off_road: input.surface == Surface::OffRoad,
+                throttle_rate: self.longitudinal.rate,
                 drive: &|v| self.drive(v, input),
                 limit: self.speed_limit(),
                 ground_boost_cap: if (1..=self.boost.duration_updates).contains(&state.boost_timer)
@@ -1321,7 +1324,7 @@ mod tests {
         assert!(law.main_build_id.starts_with("2c336a9b"));
         assert!(
             DriftLaw::from_json(
-                &include_str!("../../../models/mk8dx-4.0.0-drift.v5.json")
+                &include_str!("../../../models/mk8dx-4.0.0-drift.v6.json")
                     .replace("\"synthetic\": false", "\"synthetic\": true")
             )
             .is_err()
@@ -1446,6 +1449,36 @@ mod tests {
             after_boost > before_b,
             "stage 1 boost: the path speed rises"
         );
+    }
+
+    /// The speed law of the code (item 68): 0.015 of the gap to the limit, at most 0.085, times the cosine between the
+    /// chassis of the update before and the velocity; a turn drag only with the stick toward the drift.
+    #[test]
+    fn a_drift_gains_speed_by_its_own_rate_and_the_alignment() {
+        let p = params();
+        let mut s = at_speed(6.5);
+        for _ in 0..60 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        for steer in [1, -1] {
+            let next = p.step(&s, drift_input(steer, true));
+            // two updates, so that the filtered stick has the sign of the key
+            let after = p.step(&next, drift_input(steer, true));
+            let (before, d) = (next.drift.unwrap(), after.drift.unwrap());
+            let drag = if steer > 0 {
+                0.002 * before.speed * (before.speed * d.stick * d.stick / 7.825).min(1.0)
+            } else {
+                0.0
+            };
+            let v = before.speed - drag;
+            let (dir, chassis) = (d.direction_deg.to_radians(), next.heading_deg.to_radians());
+            let velocity = [v * dir.sin() + d.lateral[0], v * dir.cos() + d.lateral[1]];
+            let cosine = (velocity[0] * chassis.sin() + velocity[1] * chassis.cos())
+                / velocity[0].hypot(velocity[1]);
+            assert!(cosine < 0.9, "sliding: {cosine}");
+            let gain = (0.015 * (7.825 - v)).min(0.085) * cosine;
+            assert!((d.speed - v - gain).abs() < 1e-9, "steer {steer}");
+        }
     }
 
     #[test]

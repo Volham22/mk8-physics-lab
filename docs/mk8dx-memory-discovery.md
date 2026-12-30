@@ -1840,3 +1840,43 @@ Tolerance verdicts are identical: `drift-steer` 10 of 10, `drift-eval5` 9 of 9, 
 **Assumptions.** At the start of a hop the cap starts from the speed of the kart. A Mushroom that is still running holds the cap at its own; no capture of a drift covers that.
 
 **Not evaluated on fresh data.** Commit v5 before recording the next session (item 72).
+
+## Drift model v6: the laws of the code (items 66 to 70, 2026-12-30)
+
+`models/mk8dx-4.0.0-drift.v6.json`, code `crates/kart-dynamics/src/drift.rs`, checks `tools/drift_rules_check.py`. The laws and constants are read in the code of `main` (build `2C336A9B...`, runtime addresses), one item at a time. **Every capture up to `drift-v8` is training data for v6; the checks of this section are not an evaluation.** The fresh session is a section of its own.
+
+Experiments of all items: offline, the 2 KB memory blocks of `drift-v3` to `drift-v8` (126 runs) and the 41 scenario files of `experiments/`.
+
+### The speed law in a drift (item 68)
+
+**Reading of the code** (`0x80188d34`, `0x80190db8`). Per update, on the speed `s` along the direction of motion, in this order:
+
+1. The turn drag, skipped while a boost runs: `0.002 s min(s q^2 / limit, 1)` in a drift with `h` while the filtered stick `q` is toward the drift, nothing with the stick away, always in an automatic drift, `0.004 s q^2` in the hop and after a release (the ground value).
+2. Above the limit (or the cap of a boost): times 0.98.
+3. The throttle: `min(k (limit - s), 0.085)` times the absolute cosine between the chassis and the velocity, at least 0.1. `k` is 0.015 in a drift with `h` and 0.0105 everywhere else.
+4. The gain of a boost, up to its cap.
+
+**Check against the captures** (`drift_rules_check.py speed`, one step from the stored values). Median difference to the stored speed: 1.6e-7 in a drift (7848 updates, 90% below 5e-7), 1.8e-7 in an automatic drift (721), 1.7e-7 in the hop (412), 1e-7 on the ground (22469). It also holds on grass, with half the limit (118 updates of drift, 2.3e-7). The 1% above 0.02 were not looked at one by one.
+
+**Change.** The law above for all phases of a drift. Five fitted constants are gone: `counter_gain`, `drag_stick_in`, `drag_stick_out`, `swing_drag` and `yaw_drag`. What they described is the cosine: a kart that slides more gains less.
+
+**Metrics (v5 / this change).** Median over the drifts of each file, error of the length of the movement (RMSE) from the press to the release, and position error at the release:
+
+| file | speed in the drift | position |
+|---|---|---|
+| `drift` | 0.0845 / 0.0528 | 9.8 / 6.0 |
+| `drift-eval` | 0.0589 / 0.0477 | 8.1 / 9.4 |
+| `drift-eval2` | 0.0363 / 0.0253 | 7.5 / 7.4 |
+| `drift-eval3` | 0.0252 / 0.0142 | 3.9 / 3.3 |
+| `drift-eval4` | 0.0581 / 0.0305 | 5.4 / 5.3 |
+| `drift-eval5` | 0.0589 / 0.0413 | 4.0 / 3.5 |
+| `drift-steer` | 0.0388 / 0.0251 | 5.3 / 4.7 |
+| `drift-release` | 0.0593 / 0.0655 | 10.9 / 9.7 |
+
+Worse: position in `drift-eval`, speed in `drift-release` (`mR1` 0.059 to 0.066; the four others improve). In `qA` the error past the hop goes from 0.02 to 0.05 down to 0.002 to 0.004. Headings change by 0.03 degrees or less, except `drift-stage` (heading RMSE 19.1 to 18.7).
+
+**Regression.** Tolerance verdicts are identical: `drift-eval2` 6 of 9, `drift-eval3` 14 of 15, `drift-eval4` 9 of 9, `drift-eval5` 9 of 9, `drift-steer` 10 of 10. Of 41 scenario files 17 score identically; the 24 others hold drifts (or turns long enough for an automatic drift).
+
+**Remaining discrepancies.** Single updates in the hop and at the ends of a boost are one update early or late, with errors of 0.05 to 0.2. During the boost of `qA` the model gains 0.0015 per update too much.
+
+**Assumptions.** The brake in a drift still uses the ground law. The limit in the turn drag is the throttle limit.
