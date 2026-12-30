@@ -1752,3 +1752,41 @@ A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`,
 **Remaining discrepancies.** Every clean boosted release has a neutral stick for about its first 30 updates, so steering early in a boost is not validated. `tools/plans/drift-steer-v1.json` (`qA` to `qK`) records it, frozen with this model. The code suggests that a Mushroom also skips the turn drag; the Mushroom law is unchanged until `qK` is recorded.
 
 **Assumptions.** The turn drag is also skipped in the boosts of stages 1 and 2 (the captures with the stick full show stage 3 only).
+
+## Evaluation of drift model v4: steering in a boost (session `drift-v8`, 2026-12-30)
+
+**Session.** `captures/suyu-discovery-fw225-drift-v8/` (ignored): a new Suyu launch, the operator present. Game 4.0.0, firmware 22.5.0, Stadium, 150cc Time Trial, Mario, standard kart and tyres, Super Glider. The kart object is at the same address (checked at the grid).
+
+**Freeze.** Model v4 and `tools/plans/drift-steer-v1.json` were committed before the launch (HEAD `d6cc38d`). Nothing was tuned on this session. The course, character and kart are those of the training data.
+
+**Data quality.** 11 plans, 12 recordings, no late key. The game stalled for about 1 s before the drift of `qH`, which moved the route into a wall 22 updates after the release; it was repeated as `qH2`. `qH` is kept and scored apart (`-stalled-`). `qF` and `qG` reach the grass 46 and 42 updates after the release.
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units), press to release.** v4 10 of 10, v3 10 of 10; the stalled `qH` passes too. The hold against the drift for 2.6 s (`qI`, `qJ`) gives a path radius of 1354 and 1346 units, model 1336 and 1334.
+
+**After the release** (this is what the session was for; the table above stops at the release). Largest error up to 45 updates, less where a contact ends the window; path and position count from the release. v3 / v4:
+
+| run | boost, stick after the release | path (degrees) | position | speed |
+|---|---|---|---|---|
+| `qA` | stage 1, neutral | 1.0 / 1.0 | 3.1 / 3.1 | 0.10 / 0.10 |
+| `qB` | stage 1, against | 2.1 / 1.4 | 12.0 / 6.3 | 0.60 / 0.31 |
+| `qC` | stage 1, with | 1.9 / 1.0 | 12.1 / 3.3 | 0.77 / 0.25 |
+| `qD` | stage 1, against after 0.25 s | 0.6 / 0.7 | 4.6 / 3.0 | 0.48 / 0.13 |
+| `qE` | none, against | 0.6 / 0.6 | 0.7 / 0.7 | 0.08 / 0.08 |
+| `qF` | stage 2, neutral | 2.8 / 1.7 | 8.8 / 5.4 | 0.08 / 0.09 |
+| `qG` (40 updates) | stage 2, against | 2.6 / 1.3 | 11.4 / 7.7 | 0.58 / 0.29 |
+| `qH2` | stage 1, mirrored, against | 2.7 / 2.0 | 9.1 / 5.2 | 0.48 / 0.54 |
+| `qI` | long hold Right | 0.7 / 0.7 | 2.0 / 2.0 | 0.52 / 0.53 |
+| `qJ` | long hold Left | 2.1 / 2.1 | 6.2 / 6.2 | 0.60 / 0.60 |
+
+- **The slow turn after a boosted release is in the game.** In `qB`, full stick against the old drift from the release on: the path still turns 22 degrees the old way (model 20) and is only 3 degrees back after 40 updates (model 3), while the chassis turns 36 degrees (model 37). The grip law read in the code holds with the stick in use.
+- **Both v4 changes hold on fresh data.** The speed errors of `qB`, `qC`, `qD` and `qG` fall by about half or more, which also covers stages 1 and 2 (an assumption of v4). The grip timer at the release is 2 updates longer for stage 1 (8 of 8 releases) than without a boost (`qE`) and for stage 2 (`qF`, `qG`).
+
+**Regression.** No model change in this item.
+
+**Remaining discrepancies.**
+- At the boost cap with the kart still sliding, the total speed of the model is up to 0.3 too high (`qG` 9.00 against 8.71). Observation: the total speed of the game stays near the cap. Hypothesis: the game limits the whole movement, the model only its forward part.
+- `qK`: steering at full stick while a Mushroom accelerates, the speed gains 0.351 to 0.370 per update, the model 0.250 to 0.319 at slightly higher speeds. At the cap both stay there. This agrees with the code reading that a Mushroom also skips the turn drag; one run, model unchanged.
+- `qK` before the Mushroom: the model is 1.2 per update too fast on the way from rest (4.92 against 3.70). The cause was not looked at.
+- A steering offset of 1 to 2 degrees exists before the drift in the stage 1 runs.
+
+**Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-steer-*`. **From here on `qA` to `qK` are training data.**
