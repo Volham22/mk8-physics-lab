@@ -17,7 +17,7 @@
 //!
 //! `--figure8` drives a flat plane with a figure-8 road painted on it, to try drifts by feel. Not a measured course.
 //!
-//! Keys: A throttle, S brake, Left/Right steer, E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, R reset.
+//! Keys: A throttle, S brake, Left/Right steer (the last one pressed wins), E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, R reset.
 //!
 //! Drift visuals (cosmetic, nothing here feeds the model back): the hop is drawn as a lift of the
 //! kart from the measured hop (vertical movement 0.95 at the press, gravity -0.1502 per update
@@ -245,6 +245,8 @@ struct Keys {
     throttle: bool,
     brake: bool,
     steer: i8,
+    /// The arrow pressed last was Left: it wins while both are down.
+    left_last: bool,
     item: bool,
     /// H: hop and drift (R in the game).
     drift: bool,
@@ -643,6 +645,21 @@ fn setup(
     ));
 }
 
+/// The stick from the arrow keys. With both down the last one pressed wins, so a player who adds the other arrow steers
+/// against the drift instead of centring the stick. A choice for the keyboard, not a rule of the game.
+fn steer(left: bool, right: bool, left_last: bool) -> i8 {
+    match (left, right) {
+        (true, true) => {
+            if left_last {
+                1
+            } else {
+                -1
+            }
+        }
+        _ => i8::from(left) - i8::from(right),
+    }
+}
+
 fn read_keys(
     input: Res<ButtonInput<KeyCode>>,
     mut keys: ResMut<Keys>,
@@ -652,8 +669,16 @@ fn read_keys(
 ) {
     keys.throttle = input.pressed(KeyCode::KeyA);
     keys.brake = input.pressed(KeyCode::KeyS);
-    keys.steer =
-        i8::from(input.pressed(KeyCode::ArrowLeft)) - i8::from(input.pressed(KeyCode::ArrowRight));
+    if input.just_pressed(KeyCode::ArrowLeft) {
+        keys.left_last = true;
+    } else if input.just_pressed(KeyCode::ArrowRight) {
+        keys.left_last = false;
+    }
+    keys.steer = steer(
+        input.pressed(KeyCode::ArrowLeft),
+        input.pressed(KeyCode::ArrowRight),
+        keys.left_last,
+    );
     keys.item |= input.just_pressed(KeyCode::KeyE);
     keys.drift = input.pressed(KeyCode::KeyH);
     keys.half = input.pressed(KeyCode::KeyD);
@@ -1066,5 +1091,14 @@ mod tests {
         assert!(camera.angle_between(chassis) > 0.4);
         kart.step(input(0, false));
         assert!(kart.state().drift.is_some_and(|d| d.boost.is_some()));
+    }
+
+    #[test]
+    fn the_last_arrow_pressed_wins_while_both_are_down() {
+        assert_eq!(steer(true, true, true), 1);
+        assert_eq!(steer(true, true, false), -1);
+        assert_eq!(steer(true, false, false), 1);
+        assert_eq!(steer(false, true, true), -1);
+        assert_eq!(steer(false, false, true), 0);
     }
 }
