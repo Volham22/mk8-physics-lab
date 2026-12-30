@@ -45,6 +45,9 @@ const BELLY: f32 = 0.9;
 /// Chase camera: distance behind the kart and height above it.
 const CAMERA_DISTANCE: f32 = 16.0;
 const CAMERA_HEIGHT: f32 = 7.0;
+/// How far the camera turns from the chassis heading (0) toward the direction of travel (1) during a drift, where the
+/// two are 45 to 51 degrees apart. A taste setting, not a measurement of the game's camera.
+const CAMERA_DRIFT_TRAVEL_BLEND: f32 = 0.7;
 
 /// The test ground: the plane plus ramps along -z (all on the x = 0 line).
 fn test_ramps() -> Vec<Ramp> {
@@ -803,6 +806,20 @@ fn drift_effects(
 /// The camera keeps a fixed distance behind the kart. Only the direction it looks along and its
 /// height above the kart are smoothed: smoothing the position would let the kart outrun the
 /// camera by speed / rate (about 60 units at top speed), which looks much faster than it is.
+/// The horizontal direction the chase camera looks along: the chassis heading, turned toward the travel in a drift.
+fn camera_forward(state: &kd::State) -> Vec3 {
+    let h = state.heading_deg.to_radians();
+    let forward = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
+    if state.drift.is_none() {
+        return forward;
+    }
+    let travel =
+        Vec3::new(state.movement[0] as f32, 0.0, state.movement[2] as f32).normalize_or(forward);
+    forward
+        .lerp(travel, CAMERA_DRIFT_TRAVEL_BLEND)
+        .normalize_or(forward)
+}
+
 fn chase_camera(
     time: Res<Time>,
     sim: Res<Sim>,
@@ -814,8 +831,7 @@ fn chase_camera(
     let (Ok(kart), Ok(mut camera)) = (kart.single(), camera.single_mut()) else {
         return;
     };
-    let h = sim.kart.state().heading_deg.to_radians();
-    let forward = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
+    let forward = camera_forward(sim.kart.state());
     let (mut dir, mut height) = smoothed.unwrap_or((forward, CAMERA_HEIGHT));
     let blend = 1.0 - (-6.0 * time.delta_secs()).exp();
     dir = dir.lerp(forward, blend).normalize_or(forward);
@@ -974,6 +990,14 @@ mod tests {
         assert!(lifted && d.phase == kd::drift::Phase::Active);
         assert!(law.stage(d.charge).is_some(), "charge {}", d.charge);
         assert!(drift_line(&law, kart.state()).starts_with("DRIFT left"));
+        // The camera sits between the chassis heading and the direction of travel, closer to the travel.
+        let s = kart.state();
+        let h = s.heading_deg.to_radians();
+        let chassis = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
+        let travel = Vec3::new(s.movement[0] as f32, 0.0, s.movement[2] as f32).normalize();
+        let camera = camera_forward(s);
+        assert!(camera.angle_between(travel) < camera.angle_between(chassis));
+        assert!(camera.angle_between(chassis) > 0.4);
         kart.step(input(0, false));
         assert!(kart.state().drift.is_some_and(|d| d.boost.is_some()));
     }
