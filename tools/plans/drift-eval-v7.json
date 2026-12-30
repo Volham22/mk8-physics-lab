@@ -1,0 +1,384 @@
+{
+ "tA": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.2
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.29
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 1.2
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "tB": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.2
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.37
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 1.2
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "tC": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.2
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.33
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Right",
+    "h"
+   ],
+   "seconds": 1.2
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "tD": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.2
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.6
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.45
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 1.2
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "tE": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 3.2
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "tE2": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.5
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 3.2
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ]
+}
