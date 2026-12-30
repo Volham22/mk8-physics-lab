@@ -15,6 +15,8 @@
 //! lane's measured height profile (`courses/excitebike-lane-profile.v1.json`), extruded flat
 //! across the lane, which has not been checked. About a quarter of its bins were interpolated.
 //!
+//! `--figure8` drives a flat plane with a figure-8 road painted on it, to try drifts by feel. Not a measured course.
+//!
 //! Keys: A throttle, S brake, Left/Right steer, E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, R reset.
 //!
 //! Drift visuals (cosmetic, nothing here feeds the model back): the hop is drawn as a lift of the
@@ -26,6 +28,8 @@
 //! not measured), and a flame shows behind the kart while a release boost runs. The motion itself is the drift
 //! model v2 of `kart-dynamics` (report section "Drift model v2"), including the chassis swing back after a release
 //! and a new hop pressed during one. Not modelled: walls, grass, slopes, and measured boosts for stages 2 and 3 (table values).
+
+mod figure8;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::PrimitiveTopology;
@@ -156,21 +160,34 @@ struct Replay {
 #[derive(Component)]
 struct GhostVisual;
 
+/// What the kart drives on.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    /// The flat plane with ramps.
+    Ramps,
+    /// The flat plane without ramps: replays.
+    Plane,
+    /// The flat plane with the painted figure-8 road.
+    Figure8,
+    /// The measured start lane of Excitebike Arena.
+    Excitebike,
+}
+
 #[derive(Resource)]
 struct Sim {
     kart: RapierKart,
     ground: Ground,
     gravity_on: bool,
     start: ([f64; 3], f64),
-    excitebike: bool,
+    place: Place,
 }
 
 impl Sim {
-    fn new(gravity_on: bool, excitebike: bool) -> Self {
-        let (ground, start) = if excitebike {
-            (Ground::excitebike_lane(60.0), EXCITEBIKE_START)
-        } else {
-            (Ground::with_ramps(&test_ramps()), TEST_START)
+    fn new(gravity_on: bool, place: Place) -> Self {
+        let (ground, start) = match place {
+            Place::Excitebike => (Ground::excitebike_lane(60.0), EXCITEBIKE_START),
+            Place::Ramps => (Ground::with_ramps(&test_ramps()), TEST_START),
+            Place::Plane | Place::Figure8 => (Ground::with_ramps(&[]), TEST_START),
         };
         let kart = Self::build(&ground, gravity_on, start);
         Self {
@@ -178,7 +195,7 @@ impl Sim {
             ground,
             gravity_on,
             start,
-            excitebike,
+            place,
         }
     }
 
@@ -191,7 +208,7 @@ impl Sim {
             ground,
             gravity_on: false,
             start,
-            excitebike: false,
+            place: Place::Plane,
         };
         sim.restart_replay(data);
         sim
@@ -306,8 +323,22 @@ fn replay_args() -> Option<ReplayData> {
     }
 }
 
+fn place_args() -> Place {
+    let has = |name: &str| std::env::args().any(|arg| arg == name);
+    match (has("--excitebike"), has("--figure8")) {
+        (true, true) => {
+            eprintln!("--excitebike and --figure8 are different places: give one");
+            std::process::exit(2);
+        }
+        (true, false) => Place::Excitebike,
+        (false, true) => Place::Figure8,
+        (false, false) => Place::Ramps,
+    }
+}
+
 fn main() {
     let replay = replay_args();
+    let place = place_args();
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
@@ -319,7 +350,7 @@ fn main() {
     .insert_resource(Time::<Fixed>::from_hz(1.0 / kd::STEP_SECONDS))
     .insert_resource(match &replay {
         Some(data) => Sim::new_replay(data),
-        None => Sim::new(true, std::env::args().any(|arg| arg == "--excitebike")),
+        None => Sim::new(true, place),
     })
     .init_resource::<Keys>()
     .insert_resource(Tilt(Quat::IDENTITY))
@@ -327,6 +358,7 @@ fn main() {
     .insert_resource(Law(
         kd::DriftLaw::checked_in().expect("checked-in drift model")
     ))
+    .insert_resource(Road(figure8::centre_line()))
     .insert_resource(ClearColor(Color::srgb(0.55, 0.72, 0.92)))
     .add_systems(Startup, setup)
     .add_systems(
@@ -452,7 +484,11 @@ fn setup(
     commands.spawn((
         Mesh3d(meshes.add(ground_mesh(
             &sim.ground,
-            if sim.excitebike { 0 } else { 40 },
+            if sim.place == Place::Excitebike {
+                0
+            } else {
+                40
+            },
         ))),
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::WHITE,
@@ -460,6 +496,10 @@ fn setup(
             ..default()
         })),
     ));
+
+    if sim.place == Place::Figure8 {
+        figure8::spawn(&mut commands, &mut meshes, &mut materials);
+    }
 
     // Posts along both sides of the line every 100 units, to see speed and distance.
     let post = meshes.add(Cuboid::new(1.0, 8.0, 1.0));
@@ -469,10 +509,15 @@ fn setup(
         sim.start.0[1] as f32,
         sim.start.0[2] as f32,
     );
-    for i in -2..=if sim.excitebike { 34 } else { 200 } {
+    let posts = match sim.place {
+        Place::Excitebike => 34,
+        Place::Figure8 => -3, // none: the road has its own
+        Place::Ramps | Place::Plane => 200,
+    };
+    for i in -2..=posts {
         let z = (first_z + 40.0 - i as f32 * 100.0).round();
         for x in [lane_x - 80.0, lane_x + 80.0] {
-            let y = if sim.excitebike {
+            let y = if sim.place == Place::Excitebike {
                 // Posts stand on the road at their z, which has no height of its own here.
                 base_y
             } else {
@@ -842,9 +887,14 @@ fn chase_camera(
     camera.look_at(base + Vec3::Y * 2.0 + dir * 8.0, Vec3::Y);
 }
 
+/// The centre line of the figure-8 road, for the HUD.
+#[derive(Resource)]
+struct Road(Vec<Vec2>);
+
 fn hud(
     sim: Res<Sim>,
     law: Res<Law>,
+    road: Res<Road>,
     replay: Option<Res<Replay>>,
     mut text: Query<&mut Text, With<Hud>>,
 ) {
@@ -888,8 +938,21 @@ fn hud(
         None => "OFF".to_string(),
     };
     let drift = drift_line(&law.0, state);
+    let road = if sim.place == Place::Figure8 {
+        let off = figure8::offset(&road.0, Vec2::new(p[0] as f32, p[2] as f32));
+        let side = if off > figure8::HALF_WIDTH {
+            "BESIDE"
+        } else {
+            "on"
+        };
+        format!(
+            "figure-8 (not a measured course): {side} the road, {off:.0} units from its centre line\n"
+        )
+    } else {
+        String::new()
+    };
     text.0 = format!(
-        "speed {:+.3} /update   heading {:.1} deg   grade {:.1} deg\n\
+        "{road}speed {:+.3} /update   heading {:.1} deg   grade {:.1} deg\n\
          x {:.0}  y {:.1}  z {:.0}   {}   boost {}\n\
          drift {}\n\
          gravity {}\n\
@@ -967,7 +1030,7 @@ mod tests {
     #[test]
     fn a_held_drift_reaches_a_stage_and_releases_a_boost() {
         let law = kd::DriftLaw::checked_in().unwrap();
-        let sim = Sim::new(true, false);
+        let sim = Sim::new(true, Place::Ramps);
         let mut kart = sim.kart;
         let input = |steer, drift| kd::Input {
             throttle: true,
