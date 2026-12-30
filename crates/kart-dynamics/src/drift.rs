@@ -75,8 +75,6 @@ struct SpeedLaw {
 
 #[derive(Debug, Clone, Deserialize)]
 struct Charge {
-    initial_updates: u32,
-    initial_step: f64,
     step_full_stick_in: f64,
     step_other: f64,
     thresholds: [f64; 3],
@@ -160,12 +158,10 @@ impl DriftLaw {
         Self::from_json(include_str!("../../../models/mk8dx-4.0.0-drift.v2.json"))
     }
 
-    /// Charge counter step at `ticks` updates after the landing, with the stick `x` toward the drift.
-    pub fn charge_step(&self, ticks: u32, x: f64) -> f64 {
+    /// Charge counter step of one update after the landing, with the stick `x` toward the drift (unfiltered).
+    pub fn charge_step(&self, x: f64) -> f64 {
         let c = &self.p.charge;
-        if ticks < c.initial_updates {
-            c.initial_step
-        } else if x >= 0.999 {
+        if x >= 0.999 {
             c.step_full_stick_in
         } else {
             c.step_other
@@ -476,7 +472,7 @@ impl DriftLaw {
         d.angle += (a.approach * left).max(a.min_step).min(left);
         let toward = f64::from(input.steer) * d.dir;
         let full = if input.half_stick { 0.5 } else { 1.0 };
-        d.charge += self.charge_step(d.k, toward * full);
+        d.charge += self.charge_step(toward * full);
         d.k += 1;
         let speed = d.speed + (input.drive)(d.speed) + ds - self.swing_drag(d);
         let keep = d.keep + self.p.path.drift_keep_extra;

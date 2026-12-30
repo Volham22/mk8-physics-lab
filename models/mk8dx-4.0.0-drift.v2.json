@@ -67,8 +67,6 @@
    "counter_gain": 0.0391
   },
   "charge": {
-   "initial_updates": 6,
-   "initial_step": 5.0,
    "step_full_stick_in": 5.0,
    "step_other": 2.0,
    "thresholds": [

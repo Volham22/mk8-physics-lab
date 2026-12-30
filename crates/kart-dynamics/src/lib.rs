@@ -1368,7 +1368,7 @@ mod tests {
         let mut charge = 0.0;
         let mut crossed = Vec::new();
         for n in 0..200u32 {
-            charge += law.charge_step(n, 1.0);
+            charge += law.charge_step(1.0);
             for (i, t) in [244.0, 518.0, 792.0].iter().enumerate() {
                 if charge >= *t && crossed.len() == i {
                     crossed.push(n + 1);
@@ -1379,9 +1379,10 @@ mod tests {
         assert_eq!(crossed, vec![49, 104, 159]);
         assert_eq!(law.stage(243.0), None);
         assert_eq!(law.stage(244.0), Some(0));
-        // other sticks charge at 2 per update after the first 6 updates
-        assert_eq!(law.charge_step(10, 0.5), 2.0);
-        assert_eq!(law.charge_step(2, 0.0), 5.0);
+        // any other stick charges at 2 per update, from the landing on (run `fA`: half out at the landing)
+        for x in [0.5, 0.0, -0.5, -1.0] {
+            assert_eq!(law.charge_step(x), 2.0);
+        }
     }
 
     #[test]

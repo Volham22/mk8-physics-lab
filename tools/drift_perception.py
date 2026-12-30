@@ -24,6 +24,7 @@ import drift_law as dl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PRESS = 5  # input index of the press in a drift scenario (seeded 6 updates before)
+HOP = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v2.json").read_text())["parameters"]["hop"]["updates_to_landing"]
 
 
 def dump(scen, sid):
@@ -77,13 +78,12 @@ def main():
             meas = None
         inp = s["inputs"]
         direction = next((inp[k]["steer"] for k in range(PRESS, PRESS + 18) if inp[k]["steer"]), 0)
-        counter, ticks, pred = 0.0, 0, None
-        for k in range(PRESS + 16, min(PRESS + w["hold_updates"], len(inp))):
+        counter, pred = 0.0, None
+        for k in range(PRESS + HOP, min(PRESS + w["hold_updates"], len(inp))):
             if not inp[k]["drift"]:
                 break
             x = inp[k]["steer"] * direction * (0.5 if inp[k].get("stick_scale") else 1)
-            counter += 5 if ticks < 6 else (5 if x >= 0.999 else 2)
-            ticks += 1
+            counter += 5 if x >= 0.999 else 2
             if counter >= 244 and pred is None:
                 pred = k - PRESS + 1
         if meas is not None and pred is not None:
