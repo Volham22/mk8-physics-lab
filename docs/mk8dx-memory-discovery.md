@@ -1856,7 +1856,7 @@ Experiments of all items: offline, the 2 KB memory blocks of `drift-v3` to `drif
 3. The throttle: `min(k (limit - s), 0.085)` times the absolute cosine between the chassis and the velocity, at least 0.1. `k` is 0.015 in a drift with `h` and 0.0105 everywhere else.
 4. The gain of a boost, up to its cap.
 
-**Check against the captures** (`drift_rules_check.py speed`, one step from the stored values). Median difference to the stored speed: 1.6e-7 in a drift (7848 updates, 90% below 5e-7), 1.8e-7 in an automatic drift (721), 1.7e-7 in the hop (412), 1e-7 on the ground (22469). It also holds on grass, with half the limit (118 updates of drift, 2.3e-7). The 1% above 0.02 were not looked at one by one.
+**Check against the captures** (`drift_rules_check.py speed`, one step from the stored values). Median difference to the stored speed: 1.6e-7 in a drift (7848 updates, 90% below 5e-7), 1.8e-7 in an automatic drift (721), 1.7e-7 in the hop (412), 1e-7 on the ground (22469). It also holds on grass, with half the limit (118 updates of drift, 2.3e-7). The 1% above 0.02 are explained for drifts on grass (reads during an update, see the second evaluation) and were not looked at one by one elsewhere.
 
 **Change.** The law above for all phases of a drift. Five fitted constants are gone: `counter_gain`, `drag_stick_in`, `drag_stick_out`, `swing_drag` and `yaw_drag`. What they described is the cosine: a kart that slides more gains less.
 
@@ -2029,3 +2029,24 @@ Worse than v5: `sH`, largest heading error 0.5 / 0.9 degrees and position 3.8 / 
 **Metrics.** `sI`, 60 updates from the first one on grass, before / after: speed RMSE 0.344 / 0.072, heading 2.22 / 1.04 degrees, largest position error 26.7 / 7.4. **In sample.**
 
 **Regression.** The 41 older scenario files, the grass file and the automatic file of `drift-v9` score identically; in the drift file of `drift-v9` only `sI` changes.
+
+## Second evaluation of drift model v6 (2026-12-30)
+
+**Experiments.** `captures/suyu-discovery-fw225-drift-v10` (local): a new launch of game 4.0.0, `main` `2C336A9B...`, firmware 22.5.0, 6 runs with memory blocks. The model was frozen in `ee7fb59` and the plans (`tools/plans/make_drift_eval7_plans.py`) in `e4b4855`, both before the launch. Every run is reported. Scenarios: `experiments/mk8dx-4.0.0-drift-eval7-scenarios.v1.ndjson` and `...-eval7-automatic-scenarios.v1.ndjson`, held out.
+
+**Hops at the edge of the grass** (`tA` to `tD`). The four drifts ended with the stored counter at 1, 9 to 12 updates after the landing. The counter runs during the hop in `tA` and `tC`.
+
+| run | stored counter at the landing / model | end, updates after `h` / model | speed RMSE on grass: v6 before the correction / v6 |
+|---|---|---|---|
+| `tA` | 0.09 / 0.18 | 26 / 25 | 0.139 / 0.062 |
+| `tB` | 0 / 0 | 27 / 27 | 0.075 / 0.075 |
+| `tC` | 0.27 / 0.36 | 24 / 23 | 0.215 / 0.072 |
+| `tD` | 0 / 0 | 27 / 27 | 0.090 / 0.096 |
+
+Windows within the tolerances: v5 1 of 4, v6 **4 of 4** (also 4 of 4 before the correction). The correction makes the heading RMSE of `tA` and `tC` slightly worse (0.19 / 0.88 and 0.40 / 0.66 degrees): the drift now ends one update early there instead of late.
+
+**The limit of the automatic rotation** (`tE`, `tE2`). The stored rotation stays at 0.012 for 80 updates, most of them on the road (difference 1e-10; 1.3e-4 per update without the limit). Free run, from the first update on grass after about 185 updates of turn, v5 / v6: heading RMSE 5.16 / 0.27 degrees in `tE` and 6.41 / 2.19 in `tE2`.
+
+**Rules, one step.** All medians are below 1e-5 again (largest 2.2e-7).
+
+**Remaining discrepancies.** 17 updates of drift on grass over all sessions miss the speed rule by about 0.1. In each the position and the speed are still those of the update before: the block was read during an update, so these are reading artefacts. The model takes 15 updates from `h` to the landing; the game takes 14 or 15.
