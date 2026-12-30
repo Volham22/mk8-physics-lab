@@ -1880,3 +1880,15 @@ Worse: position in `drift-eval`, speed in `drift-release` (`mR1` 0.059 to 0.066;
 **Remaining discrepancies.** Single updates in the hop and at the ends of a boost are one update early or late, with errors of 0.05 to 0.2. During the boost of `qA` the model gains 0.0015 per update too much.
 
 **Assumptions.** The brake in a drift still uses the ground law. The limit in the turn drag is the throttle limit.
+
+### The turn rate of a long automatic drift (item 67)
+
+**Reading of the code** (`0x80181740` to `0x80181780`). The rotation toward the drift grows by 0.000125 rad per update and is held at 0.012, so it stops growing after 96 updates. One flag selects another limit; what sets it was not looked at.
+
+**Check against the captures** (`drift_rules_check.py automatic`). 790 updates of automatic drift; 57 of them, in `cL2` and `jB`, are past the limit. There the stored rotation is the limit to 1e-10; without it the rule is 0.000125 off per update. The stored yaw is the stick's part plus this rotation less the swing (median difference 5e-10).
+
+**Change.** `automatic.yaw_max` = 0.012. v5 had no limit and turned about 10 degrees too far after 150 updates.
+
+**Regression.** 40 of 41 scenario files score identically. The other is `drift-stage`: in `jA`, heading RMSE 30.8 to 22.8 and position 232 / 168 to 258 / 182. This says nothing about the law: `jA` hits a wall 100 updates before.
+
+**Remaining discrepancies.** No existing free run tests the limit: `jB` touches a boost panel and `cL2` reaches the grass before the 97th update. The next session records one. **Assumptions:** none added.

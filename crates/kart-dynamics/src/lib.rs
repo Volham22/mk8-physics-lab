@@ -1802,6 +1802,26 @@ mod tests {
         assert!((half.stick_sum - 45.0 * (1.0 - 0.99_f64.powi(96))).abs() < 1e-9);
     }
 
+    /// The rotation of the automatic drift stops growing after 96 updates (item 67, runs `cL2` and `jB`).
+    #[test]
+    fn the_rotation_of_an_automatic_drift_has_a_limit() {
+        let p = params();
+        let mut s = at_speed(7.0);
+        let mut own = vec![];
+        for _ in 0..200 {
+            let next = p.step(&s, drift_input(1, false));
+            if let (Some(a), Some(b)) = (s.drift, next.drift) {
+                let ground =
+                    Params::rate_limit(&p.steering.forward, a.speed).to_radians() * b.stick;
+                own.push((b.direction_deg - a.direction_deg).to_radians() - ground);
+            }
+            s = next;
+        }
+        assert!((own[0] - 2.0 * 0.000125).abs() < 1e-9);
+        assert!((own[93] - 95.0 * 0.000125).abs() < 1e-9);
+        assert!(own[94..].iter().all(|x| (x - 0.012).abs() < 1e-9));
+    }
+
     /// Run `jB`: an automatic drift charges at 2 per update and gives the stage 1 boost past 244.
     #[test]
     fn an_automatic_drift_charges_a_boost() {

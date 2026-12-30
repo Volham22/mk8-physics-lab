@@ -63,8 +63,9 @@ struct Automatic {
     stick_sum_keep: f64,
     stick_sum_start: f64,
     angle: Angle,
-    /// Rotation toward the drift on top of the ground steering: this much more per update, every update.
+    /// Rotation toward the drift on top of the ground steering: this much more per update, every update, up to `yaw_max`.
     yaw_step: f64,
+    yaw_max: f64,
     charge_step: f64,
     swing_per_angle: f64,
     /// At the end the angle a goes to a (1 - sin(fade_step n)) after n updates.
@@ -736,7 +737,7 @@ impl DriftLaw {
         Self::turn(d, yaw, along, keep);
     }
 
-    /// The automatic drift: the ground steering, and a rotation toward the drift that grows with every update.
+    /// The automatic drift: the ground steering, and a rotation toward the drift that grows with every update up to a limit.
     fn automatic(&self, d: &mut DriftState, input: &DriftInput<'_>) {
         let a = &self.p.automatic;
         self.grip(d);
@@ -745,7 +746,7 @@ impl DriftLaw {
         d.charge += a.charge_step;
         d.stick = (input.ground_stick)(d.stick, d.speed, input.steer);
         let yaw = (input.ground_yaw)(d.speed).to_radians() * d.stick
-            + d.dir * a.yaw_step * f64::from(d.k)
+            + d.dir * (a.yaw_step * f64::from(d.k)).min(a.yaw_max)
             + d.swing;
         let keep = d.keep;
         Self::turn(d, yaw, d.speed, keep);

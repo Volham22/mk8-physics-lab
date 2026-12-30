@@ -6,6 +6,7 @@ difference to the stored value is reported. Offsets are from the kart object, `D
 that follow a missed one are left out. Constants come from `models/mk8dx-4.0.0-drift.v6.json`, never from a fit here.
 
   speed       the speed along the direction of motion, by drift state (item 68)
+  automatic   the extra rotation of an automatic drift and its limit (item 67)
 
 Usage: drift_rules_check.py RULE [--runs GLOB ...] [--labels L ...]
 """
@@ -101,7 +102,24 @@ def speed(r):
     return out
 
 
-RULES = {"speed": speed}
+def automatic(r):
+    p = MODEL["automatic"]
+    own, on = np.abs(r.f(D + 56)), np.isin(r.state, AUTOMATIC) & (last(r.state) == r.state) & r.one
+    free = last(own) + p["yaw_step"]
+    capped = np.minimum(free, p["yaw_max"])
+    past = on & (free > p["yaw_max"] + 1e-6)
+    # the rotation of the kart: the stored yaw less the stick's part and the swing (Left turns are positive)
+    side = np.where(r.state % 2 == 1, 1, -1)
+    turned = np.abs(r.f(940) - r.f(936) + r.f(D + 72) + side * capped)
+    return {
+        "growth and limit": np.abs(own - capped)[on].tolist(),
+        "past the limit, with it": np.abs(own - capped)[past].tolist(),
+        "past the limit, without it": np.abs(own - free)[past].tolist(),
+        "yaw = stick + rotation - swing": turned[on].tolist(),
+    }
+
+
+RULES = {"speed": speed, "automatic": automatic}
 
 
 def work(args):
