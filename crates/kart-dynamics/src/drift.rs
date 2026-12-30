@@ -140,6 +140,8 @@ struct BoostLaw {
     cap_scale: f64,
     /// Above the throttle limit after a boost the speed is multiplied by this per update.
     overspeed_keep: f64,
+    /// The turn drag of the ground laws is multiplied by this while a boost runs.
+    turn_drag_scale: f64,
     stages: Vec<BoostStage>,
 }
 
@@ -709,8 +711,13 @@ impl DriftLaw {
         self.grip(d);
         d.stick = (input.ground_stick)(d.stick, d.speed, input.steer);
         let yaw = (input.ground_yaw)(d.speed).to_radians() * d.stick + d.swing;
+        let turn_drag = if d.boost.is_some() {
+            self.p.boost.turn_drag_scale * input.turn_drag
+        } else {
+            input.turn_drag
+        };
         let speed = self.boosted(d, d.speed, input)
-            - input.turn_drag * d.speed * d.stick * d.stick
+            - turn_drag * d.speed * d.stick * d.stick
             - if d.phase == Phase::Released {
                 self.swing_drag(d)
             } else {

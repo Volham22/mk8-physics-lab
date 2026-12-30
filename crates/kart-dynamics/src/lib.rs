@@ -1585,6 +1585,22 @@ mod tests {
         }
     }
 
+    /// Runs `oE`, `oF` and `oG`: at full stick the speed gains 0.1235 per update up to the cap and stays there.
+    #[test]
+    fn steering_does_not_slow_a_boosted_kart() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        for _ in 0..180 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        for _ in 0..100 {
+            s = p.step(&s, drift_input(-1, false));
+        }
+        let d = s.drift.unwrap();
+        assert!(d.boost.is_some());
+        assert!((d.speed - 1.115 * 7.825).abs() < 1e-3, "{}", d.speed);
+    }
+
     /// The timer at kart +972 on the update of the release, all block captures: 17 without a stage and for stage 2, 19 for
     /// stages 1 and 3.
     #[test]
