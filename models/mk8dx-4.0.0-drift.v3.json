@@ -8,11 +8,11 @@
  "step": {
   "update_rate_hz": 60
  },
- "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, flat road, keyboard (full and, with the d modifier, half stick). Drift: hop, entry, steady drift, charge, release, all three boost stages, the lowest drift speed and the end of a drift with the throttle. Left frame: the drift direction is +1 for Left, the stick is signed toward the drift.",
+ "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, flat road, keyboard (full and, with the d modifier, half stick). Drift: hop, entry, steady drift, charge, release, all three boost stages, the lowest drift speed, the end of a drift with the throttle, and the automatic drift of a long turn without h. Left frame: the drift direction is +1 for Left, the stick is signed toward the drift.",
  "fit": {
-  "captures": "those of v2, and jA to lG of drift-v6",
+  "captures": "those of v2, and jA to mB of drift-v6 with the automatic drifts of drift-v3, drift-v4, wall-dev-v1 and wall-eval-v1",
   "session": "captures/suyu-discovery-fw225-drift-v6",
-  "note": "New in v3, read from the per-update values of the physics block: boost (stages 1 to 3: runs fE, lD and lE, lA), speeds.*, the one form of the angle law. Everything else is v2. All captures up to drift-v6 are training data."
+  "note": "New in v3, read from the per-update values of the physics block: boost (stages 1 to 3: runs fE, lD and lE, lA), speeds.*, automatic.*, the one form of the angle law. automatic.yaw_drag is a regression (1098 updates). Everything else is v2. All captures up to drift-v6 are training data."
  },
  "parameters": {
   "hop": {
@@ -93,7 +93,7 @@
     {
      "duration_updates": 33,
      "accel_extra": 0.1335,
-     "note": "run fE (two sessions); counted with the update of the release. PRMT group A"
+     "note": "runs fE (two sessions) and jB after an automatic drift; counted with the update of the release. PRMT group A"
     },
     {
      "duration_updates": 96,
@@ -110,6 +110,22 @@
   "speeds": {
    "reference_scale": 0.5,
    "note": "A drift needs a speed above this part of the throttle limit (3.912 of 7.825): at the landing, and at every update of a drift. Below it the angle step of a hop is smaller too (proportional to the speed: an approximation, 2% off)."
+  },
+  "automatic": {
+   "stick_sum_step": 0.9,
+   "stick_sum_keep": 0.99,
+   "stick_sum_start": 30.0,
+   "angle": {
+    "target": 0.4,
+    "approach": 0.02,
+    "min_step": 0.001
+   },
+   "yaw_step": 0.000125,
+   "yaw_drag": 0.08,
+   "charge_step": 2.0,
+   "swing_per_angle": 0.04,
+   "fade_step": 0.06,
+   "note": "target 0.4 is inferred from the step ratio; the largest recorded angle is 0.390"
   }
  }
 }

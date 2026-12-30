@@ -1627,3 +1627,23 @@ The row "without `gJ`" was chosen after looking at the scores. It shows that one
 **Regression, v2 to v3 (heading RMSE).** All 12 non-drift files are byte-identical. `drift-scenarios` 1.070 to 1.068, `drift-eval` 2.323 to 2.326, `drift-eval2` 3.914 to 3.912, `drift-eval3` 9.76 to 8.12 (all of it `gJ`, whose z position gets worse, 10.3 to 25.9 over the set, because the boost panel it reaches is not modelled), repeats 1.588 to 1.588.
 
 **Remaining discrepancies.** No clean full run of a stage 2 or 3 drift: the laws of the drift and of the boost were read separately. Boost panels, grass and walls in a drift. **Assumptions.** A drift that ends by the speed gives no boost (seen only with a low charge). A throttle let go in the hop acts at the landing.
+
+### The automatic drift (item 57)
+
+A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`, `cU1`, `mR4` (older sessions), `ang-*`, `hold-*` and `ev-*` of the wall sessions, and `jA`, `jB`, `kA`, `kB`, `kB2`, `mA`, `mB` of `drift-v6`.
+
+**Observations** (`tools/drift_boost_check.py automatic`; 11 drifts without missing updates).
+
+- **Start.** A sum of the stick at +1780: each update keeps 0.99 of it and adds 0.9 times the stick (0.45 with the half stick, `mB`). It only grows while `s` is above 3.912 and no boost or panel runs. At 30 the drift starts on the next update: 41 updates of full stick from zero, 110 of a half stick by the law (not reached in a run). A press of `h` sets it to 0.
+- **In the drift.** The angle closes 0.02 of the distance to 0.4 per update, at least 0.001 (model against the stored values: 5e-7 rad at most over 143 updates). The ground steering goes on, plus a rotation toward the drift of 0.000125 per update, times the number of updates. No counter-turn, and the lateral velocity decays by 0.75 as on the ground. The speed loses 0.080 per radian of rotation (1098 updates; 10th to 90th percentile 0.078 to 0.081) instead of the turn drag. The charge grows by 2 per update.
+- **End.** The stick away from full, the throttle let go (`mA`), or `s` below 3.912. The angle `a` does not fold into the motion: after n updates it is `a (1 - sin(0.06 n))`, zero after 27 (3e-5 rad), with a swing of 0.04 times the angle that decays by 0.94. The grip stays at 0.75.
+- **It can give a boost.** `jB` ended with 284 units and ran a stage 1 boost of 33 updates (held at 4.3624 on grass). One run.
+- `h` pressed in an automatic drift: the hop starts from the angle the kart has (`cT2`, `cU1`, `mR4`), and its first step is 0.05 of the distance to 0.8.
+
+**Model change.** The above, in the drift subsystem. The state has a new field, the stick sum.
+
+**Metrics (training data), v2 to v3.** `hold-away-a` (296 updates open loop): heading RMSE 0.83 to 0.02 degrees, maximum 6.3 to 0.1. `mA` from the turn on: 1.10 to 0.44, maximum 4.2 to 0.6. `mB` does not improve (24.3 to 24.4): it runs onto grass in the turn.
+
+**Regression.** 11 of the 12 non-drift files are byte-identical. In `wall-dev`, one window of 31 changes (`steering-v1-a8-806`, a long turn): heading 4.91 to 3.54 degrees, speed 4.25 to 4.27. The drift files are as in the section above. The `-nodrift` baselines change, because a turn without `h` now drifts by itself: heading 38.2 to 37.4, 30.2 to 29.8, 29.4 to 29.2 and 49.7 to 51.6. **Baselines written before v3 are v2 baselines.**
+
+**Remaining discrepancies.** The turn drag stops one update earlier in the game. **Assumptions.** The target 0.4 is read from the ratio of the steps and from the exact agreement; the largest angle seen is 0.390. Letting go of the throttle gives no boost here either (seen only below 244). Stages 2 and 3 of an automatic drift were never reached.

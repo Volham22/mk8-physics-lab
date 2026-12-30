@@ -998,7 +998,11 @@ fn drift_line(law: &kd::DriftLaw, state: &kd::State) -> String {
             "DRIFT {side}, slip {slip:.0} deg, charge {:.0} ({stage})",
             d.charge
         ),
-        Phase::Released => match d.boost {
+        Phase::Automatic => format!(
+            "AUTOMATIC DRIFT {side}, slip {slip:.0} deg, charge {:.0} ({stage})",
+            d.charge
+        ),
+        Phase::Released | Phase::Fading => match d.boost {
             Some((s, left)) => format!("RELEASED, stage {} boost, {left} updates left", s + 1),
             None => "RELEASED, no boost".to_string(),
         },

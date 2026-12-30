@@ -2,6 +2,7 @@
 
     python3 tools/drift_boost_check.py boosts      # length, gain and cap of the mini-turbo of each stage
     python3 tools/drift_boost_check.py ends        # what ended the drifts of drift-v6 that `h` did not end
+    python3 tools/drift_boost_check.py automatic   # the automatic drift: start, angle, extra rotation, fade
 
 Everything it reads was used to write the model, so this is a consistency check, not an evaluation. A length is counted on the
 game's own counter of updates on the ground, from the update of the release to the last one that is boosted; the end shows as the first
@@ -23,8 +24,9 @@ import steering_law as sl  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 RUN = "captures/suyu-discovery-fw225-"
 MODEL = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v3.json").read_text())["parameters"]
-GROUND_COUNT, SPEED_RATIO = 552, 896
-BOOSTS = [("drift-v5", "fE", 0), ("drift-v6", "fE", 0), ("drift-v6", "lD", 1), ("drift-v6", "lE", 1), ("drift-v6", "lA", 2)]
+STICK_SUM, GROUND_COUNT, SPEED_RATIO = 1780, 552, 896
+BOOSTS = [("drift-v5", "fE", 0), ("drift-v6", "fE", 0), ("drift-v6", "jB", 0), ("drift-v6", "lD", 1), ("drift-v6", "lE", 1), ("drift-v6", "lA", 2)]
+AUTOMATIC = [("drift-v6", x) for x in ("jA", "jB", "kA", "kB", "kB2", "mA")] + [("wall-dev-v1", x) for x in ("ang-L-1.0-s7-b", "ang-L-1.6-s7-a", "hold-away-a", "hold-into-a")] + [("wall-eval-v1", x) for x in ("ev-L-1.3-s7", "ev-R-1.3-s7")]
 
 
 def rows(run, label):
@@ -71,7 +73,35 @@ def ends():
     return out
 
 
+def automatic():
+    a = MODEL["automatic"]
+    out = []
+    for run, label in AUTOMATIC:
+        t, f, _ = rows(run, label)
+        total, angle, yaw = f(STICK_SUM), f(ds.ANGLE), np.abs(f(ds.YAW)) - np.abs(f(ds.STICK_YAW))
+        step = np.round(np.diff(t, prepend=t[0]) * 60)
+        start = next(i for i in range(1, len(t)) if abs(total[i - 1]) >= a["stick_sum_start"] and angle[i] != 0)
+        end = next(i for i in range(start, len(t)) if total[i] == 0)
+        if not np.all(step[start - 1 : end + 27] == 1):
+            print(label, "skipped: updates missing")
+            continue
+        n = end - start
+        model, x = [], 0.0
+        for _ in range(n + 1):
+            left = a["angle"]["target"] - x
+            x += min(max(a["angle"]["approach"] * left, a["angle"]["min_step"]), left)
+            model.append(x)
+        fade = abs(angle[end]) * (1 - np.sin(np.minimum(a["fade_step"] * np.arange(28), np.pi / 2)))
+        k = np.arange(1, n + 1)
+        out.append({"run": run, "label": label, "stick_sum": round(float(abs(total[start - 1])), 3), "updates": n + 1,
+                    "angle_error": float(np.abs(np.abs(angle[start : end + 1]) - model).max()),
+                    "fade_error": float(np.abs(np.abs(angle[end : end + 28]) - fade).max()),
+                    "extra_yaw_per_update": round(float(np.median(yaw[start:end] / k)), 7)})
+        print(out[-1])
+    return out
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["boosts", "ends"])
-    {"boosts": boosts, "ends": ends}[ap.parse_args().what]()
+    ap.add_argument("what", choices=["boosts", "ends", "automatic"])
+    {"boosts": boosts, "ends": ends, "automatic": automatic}[ap.parse_args().what]()

@@ -12,7 +12,9 @@
 //! Everything is in the drift frame: `dir` is +1 for a Left drift and -1 for a Right drift, the stick is signed toward the
 //! drift and angles are positive toward it. Nothing here reads the emulator.
 //!
-//! Not modelled: the automatic drift of a long turn without `h`, grass (the game ends a drift after 12 updates on it), the air other than the hop, walls, other racers
+//! A long turn at full stick without `h` starts a weaker drift by itself (the automatic drift).
+//!
+//! Not modelled: grass (the game ends a drift after 12 updates on it), the air other than the hop, walls, other racers
 //! or equipment.
 
 use serde::Deserialize;
@@ -48,6 +50,25 @@ impl Angle {
 struct Speeds {
     /// A drift needs a speed above this part of the throttle limit.
     reference_scale: f64,
+}
+
+/// The drift that a long turn at full stick starts without `h`.
+#[derive(Debug, Clone, Deserialize)]
+struct Automatic {
+    /// Per update the stick sum keeps `stick_sum_keep` and gains `stick_sum_step` times the stick; at `stick_sum_start` the
+    /// drift starts on the next update.
+    stick_sum_step: f64,
+    stick_sum_keep: f64,
+    stick_sum_start: f64,
+    angle: Angle,
+    /// Rotation toward the drift on top of the ground steering: this much more per update, every update.
+    yaw_step: f64,
+    /// Speed lost per unit of speed and radian of rotation; replaces the turn drag of the ground.
+    yaw_drag: f64,
+    charge_step: f64,
+    swing_per_angle: f64,
+    /// At the end the angle a goes to a (1 - sin(fade_step n)) after n updates.
+    fade_step: f64,
 }
 
 /// Rotation of the direction of motion in a drift, radians per update.
@@ -132,6 +153,7 @@ struct DriftParameters {
     release: Release,
     boost: BoostLaw,
     speeds: Speeds,
+    automatic: Automatic,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -208,6 +230,10 @@ pub enum Phase {
     Active,
     /// After the release: the grip comes back slowly and a boost may run.
     Released,
+    /// The automatic drift of a long turn, `k` updates since its start.
+    Automatic,
+    /// After an automatic drift: the angle closes smoothly, `k` updates since its end. A boost may run.
+    Fading,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -229,6 +255,8 @@ pub struct DriftState {
     pub hold: u32,
     /// Angle from the direction of motion to the chassis, radians toward the drift (toward Left while `dir` is 0).
     pub angle: f64,
+    /// The angle when an automatic drift ended.
+    pub fade_from: f64,
     /// Filtered stick, + is Left as in the ground laws.
     pub stick: f64,
     /// Ramp of the drift's own yaw, 0 to 1.
@@ -323,6 +351,7 @@ impl DriftLaw {
             keep: self.p.path.lateral_keep,
             hold: 0,
             angle: 0.0,
+            fade_from: 0.0,
             stick: kart.stick,
             ramp: 0.0,
             counter: 0.0,
@@ -336,15 +365,54 @@ impl DriftLaw {
             dir: 0.0,
             k: 0,
             charge: 0.0,
-            angle: 0.0,
+            // the angle of an automatic drift goes on into the hop
+            angle: if carried.dir == 0.0 {
+                carried.angle
+            } else {
+                carried.dir * carried.angle
+            },
             ramp: 0.0,
             counter: 0.0,
             ..carried
         })
     }
 
+    /// The stick sum of the automatic drift after one update: `stick` in key units (+ is Left), `counts` when the kart is
+    /// fast enough, on the ground, not boosted and in no other drift.
+    pub fn stick_sum(&self, sum: f64, stick: f64, counts: bool) -> f64 {
+        let a = &self.p.automatic;
+        a.stick_sum_keep * sum
+            + if counts {
+                a.stick_sum_step * stick
+            } else {
+                0.0
+            }
+    }
+
+    /// Whether the stick sum starts an automatic drift.
+    pub fn starts_automatic(&self, sum: f64) -> bool {
+        sum.abs() >= self.p.automatic.stick_sum_start
+    }
+
     pub fn min_drift_speed(&self, limit: f64) -> f64 {
         self.p.speeds.reference_scale * limit
+    }
+
+    /// Starts an automatic drift toward the sign of `sum`. `released` as in `press`.
+    pub fn start_automatic(
+        &self,
+        kart: &Entry,
+        sum: f64,
+        released: Option<DriftState>,
+    ) -> Option<DriftState> {
+        let start = self.press(kart, released)?;
+        let dir = sum.signum();
+        Some(DriftState {
+            phase: Phase::Automatic,
+            dir,
+            angle: dir * start.angle,
+            ..start
+        })
     }
 
     /// One update of the drift. `prev_heading_deg` is the chassis heading before it. `None` in `next` ends the drift: the
@@ -382,6 +450,25 @@ impl DriftLaw {
                 self.roll(&mut d, &input);
                 d.k += 1;
                 done = self.settled(&d, &input);
+            }
+            Phase::Automatic => {
+                let goes_on = f64::from(input.steer) * d.dir > 0.0
+                    && !input.half_stick
+                    && input.throttle
+                    && self.fast_enough(&d, &input);
+                if goes_on {
+                    self.automatic(&mut d, &input);
+                } else {
+                    self.end_automatic(&mut d, &input);
+                    Self::enter(&mut d, Phase::Fading);
+                }
+            }
+            Phase::Fading => {
+                d.k += 1;
+                let turned = self.p.automatic.fade_step * f64::from(d.k);
+                d.angle = d.fade_from * (1.0 - turned.min(std::f64::consts::FRAC_PI_2).sin());
+                self.roll(&mut d, &input);
+                done = d.swing == 0.0 && self.settled(&d, &input);
             }
         }
         let side = if d.dir == 0.0 { 1.0 } else { d.dir };
@@ -562,6 +649,36 @@ impl DriftLaw {
         d.charge = 0.0;
         let keep = d.keep;
         Self::turn(d, yaw, along, speed, keep);
+    }
+
+    /// The automatic drift: the ground steering, and a rotation toward the drift that grows with every update.
+    fn automatic(&self, d: &mut DriftState, input: &DriftInput<'_>) {
+        let a = &self.p.automatic;
+        self.grip(d);
+        d.k += 1;
+        d.angle += a.angle.step(d.angle, 1.0);
+        d.charge += a.charge_step;
+        d.stick = (input.ground_stick)(d.stick, d.speed, input.steer);
+        let yaw = (input.ground_yaw)(d.speed).to_radians() * d.stick
+            + d.dir * a.yaw_step * f64::from(d.k)
+            + d.swing;
+        let speed = d.speed + (input.drive)(d.speed) - a.yaw_drag * yaw.abs() * d.speed;
+        let keep = d.keep;
+        Self::turn(d, yaw, d.speed, speed, keep);
+    }
+
+    /// The last update of an automatic drift. The angle does not go into the motion: it closes in the updates after.
+    fn end_automatic(&self, d: &mut DriftState, input: &DriftInput<'_>) {
+        let a = &self.p.automatic;
+        d.angle += a.angle.step(d.angle, 1.0);
+        d.fade_from = d.angle;
+        if input.throttle {
+            self.start_boost(d);
+        }
+        d.charge = 0.0;
+        // `roll` applies the swing after one step of its decay
+        d.swing = d.dir * a.swing_per_angle * d.angle / self.p.release.swing_keep;
+        self.roll(d, input);
     }
 
     /// The throttle law with the boost of a release: a constant gain, and no throttle above the limit.

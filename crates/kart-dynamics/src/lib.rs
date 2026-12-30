@@ -108,6 +108,8 @@ pub struct State {
     pub drift: Option<DriftState>,
     /// `h` was held at the previous update (a press is the edge).
     pub drift_held: bool,
+    /// The stick held over the last updates, which starts the automatic drift (`DriftLaw::stick_sum`), + is Left.
+    pub stick_sum: f64,
 }
 
 impl State {
@@ -124,6 +126,7 @@ impl State {
             boost_decay: false,
             drift: None,
             drift_held: false,
+            stick_sum: 0.0,
         }
     }
 }
@@ -558,11 +561,13 @@ impl Params {
             boost_decay: false,
             drift: None,
             drift_held: false,
+            stick_sum: 0.0,
         }
     }
 
     /// Advances the kart by one game update: the ground laws, with the drift laws on top when a drift
-    /// is running, `h` goes down at speed (the hop). Otherwise the result is the ground step alone.
+    /// is running, `h` goes down at speed (the hop) or a long turn at full stick starts a drift by itself. Otherwise the
+    /// result is the ground step alone.
     pub fn step(&self, state: &State, input: Input) -> State {
         let mut next = self.step_ground(state, input);
         next.drift_held = input.drift;
@@ -579,8 +584,15 @@ impl Params {
                 self.drift.press(&entry, Some(d)).or(Some(d))
             }
             None if pressed => self.drift.press(&entry, None),
+            d if self.drift.starts_automatic(state.stick_sum)
+                && !input.airborne
+                && !d.is_some_and(|d| self.blocks_automatic(&d)) =>
+            {
+                self.drift.start_automatic(&entry, state.stick_sum, d).or(d)
+            }
             d => d,
         };
+        next.stick_sum = self.next_stick_sum(state, input, drifting);
         let Some(d) = drifting else {
             return next;
         };
@@ -612,6 +624,24 @@ impl Params {
         ];
         next.drift = out.next;
         next
+    }
+
+    /// The phases in which no automatic drift starts.
+    fn blocks_automatic(&self, d: &DriftState) -> bool {
+        d.boost.is_some() || !matches!(d.phase, drift::Phase::Released | drift::Phase::Fading)
+    }
+
+    fn next_stick_sum(&self, state: &State, input: Input, drifting: Option<DriftState>) -> f64 {
+        if drifting.is_some_and(|d| self.blocks_automatic(&d) && d.boost.is_none()) {
+            return 0.0;
+        }
+        let speed = state.drift.map_or(state.speed, |d| d.speed);
+        let counts = speed > self.drift.min_drift_speed(self.speed_limit())
+            && state.boost_timer == 0
+            && !input.airborne
+            && !drifting.is_some_and(|d| d.boost.is_some());
+        let stick = f64::from(input.steer) * if input.half_stick { 0.5 } else { 1.0 };
+        self.drift.stick_sum(state.stick_sum, stick, counts)
     }
 
     fn step_ground(&self, state: &State, input: Input) -> State {
@@ -722,6 +752,7 @@ impl Params {
             boost_decay,
             drift: state.drift,
             drift_held: state.drift_held,
+            stick_sum: state.stick_sum,
         }
     }
 }
@@ -1590,6 +1621,84 @@ mod tests {
         let d = s.drift.unwrap();
         assert_eq!(d.phase, drift::Phase::Released);
         assert_eq!((d.angle, d.charge), (0.0, 0.0));
+    }
+
+    /// Runs `hold-away-a` and `mA`: the drift starts on the 42nd update of the stick; stored angles in radians.
+    #[test]
+    fn a_long_turn_starts_a_drift_by_itself() {
+        let p = params();
+        let mut s = at_speed(5.0);
+        let mut angles = Vec::new();
+        for k in 0..85 {
+            assert_eq!(s.drift.is_some(), k > 41, "update {k}");
+            s = p.step(&s, drift_input(-1, false));
+            angles.extend(s.drift.map(|d| d.angle));
+        }
+        for (k, stored) in [(0, 0.008), (1, 0.01584), (9, 0.07317), (43, 0.23556)] {
+            assert!(
+                (angles[k] - stored).abs() < 1e-4,
+                "{k}: {} against {stored}",
+                angles[k]
+            );
+        }
+        // the stick goes back: one more step of the angle, then it closes along a sine
+        let mut fade = Vec::new();
+        while let Some(d) = {
+            s = p.step(&s, drift_input(0, false));
+            s.drift
+        } {
+            assert_eq!(d.phase, drift::Phase::Fading);
+            fade.push(d.angle);
+        }
+        for (k, stored) in [
+            (0, 0.2388),
+            (1, 0.2245),
+            (10, 0.1040),
+            (20, 0.0162),
+            (27, 0.0),
+        ] {
+            assert!(
+                (fade[k] - stored).abs() < 1.5e-4,
+                "{k}: {} against {stored}",
+                fade[k]
+            );
+        }
+    }
+
+    #[test]
+    fn a_slow_turn_or_a_half_stick_starts_no_drift_soon() {
+        let p = params();
+        let mut slow = at_speed(1.0);
+        let mut half = at_speed(5.0);
+        for _ in 0..96 {
+            if slow.speed < 3.8 {
+                slow = p.step(&slow, drift_input(1, false));
+                assert_eq!(slow.stick_sum, 0.0);
+            }
+            let input = Input {
+                half_stick: true,
+                ..drift_input(1, false)
+            };
+            half = p.step(&half, input);
+            assert!(half.drift.is_none());
+        }
+        assert!((half.stick_sum - 45.0 * (1.0 - 0.99_f64.powi(96))).abs() < 1e-9);
+    }
+
+    /// Run `jB`: an automatic drift charges at 2 per update and gives the stage 1 boost past 244.
+    #[test]
+    fn an_automatic_drift_charges_a_boost() {
+        let p = params();
+        let boost_after = |updates: u32| {
+            let mut s = at_speed(5.0);
+            for _ in 0..42 + updates {
+                s = p.step(&s, drift_input(1, false));
+            }
+            s = p.step(&s, drift_input(0, false));
+            s.drift.unwrap().boost.map(|b| b.0)
+        };
+        assert_eq!(boost_after(100), None);
+        assert_eq!(boost_after(130), Some(0));
     }
 
     #[test]
