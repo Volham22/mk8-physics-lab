@@ -23,7 +23,7 @@ import steering_law as sl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RUN = "captures/suyu-discovery-fw225-"
-MODEL = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v4.json").read_text())["parameters"]
+MODEL = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v5.json").read_text())["parameters"]
 STICK_SUM, GROUND_COUNT, SPEED_RATIO = 1780, 552, 896
 BOOSTS = [("drift-v5", "fE", 0), ("drift-v6", "fE", 0), ("drift-v6", "jB", 0), ("drift-v6", "lD", 1), ("drift-v6", "lE", 1), ("drift-v6", "lA", 2), ("drift-v6", "oE", 2), ("drift-v6", "oF", 2)]
 AUTOMATIC = [("drift-v6", x) for x in ("jA", "jB", "kA", "kB", "kB2", "mA")] + [("wall-dev-v1", x) for x in ("ang-L-1.0-s7-b", "ang-L-1.6-s7-a", "hold-away-a", "hold-into-a")] + [("wall-eval-v1", x) for x in ("ev-L-1.3-s7", "ev-R-1.3-s7")]

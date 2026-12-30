@@ -1,6 +1,6 @@
 //! The drift: hop, entry, steady drift, charge, release and the mini-turbo.
 //!
-//! Laws and constants come from `models/mk8dx-4.0.0-drift.v4.json` (report sections "Drift model v2" to "Drift model v4"). They follow the
+//! Laws and constants come from `models/mk8dx-4.0.0-drift.v5.json` (report sections "Drift model v2" to "Drift model v5"). They follow the
 //! game's own state variables, read per update from the physics object: a direction of motion `d` with a speed `s` along
 //! it, a drift angle between `d` and the chassis, and a lateral velocity that decays. In every phase
 //!
@@ -8,6 +8,8 @@
 //! heading  = direction + dir * angle
 //! movement = s * direction + lateral
 //! ```
+//!
+//! and the movement is scaled down when its part along the direction is above a cap (`MovementCap`).
 //!
 //! Everything is in the drift frame: `dir` is +1 for a Left drift and -1 for a Right drift, the stick is signed toward the
 //! drift and angles are positive toward it. Nothing here reads the emulator.
@@ -134,6 +136,14 @@ pub struct BoostStage {
     pub accel_extra: f64,
 }
 
+/// The limit on the length of the movement: the largest of the throttle limit, the cap of a running boost and `floor`. It
+/// falls by at most `fall_per_update`.
+#[derive(Debug, Clone, Deserialize)]
+struct MovementCap {
+    floor: f64,
+    fall_per_update: f64,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 struct BoostLaw {
     /// A boost stops at this multiple of the throttle limit.
@@ -142,6 +152,7 @@ struct BoostLaw {
     overspeed_keep: f64,
     /// The turn drag of the ground laws is multiplied by this while a boost runs.
     turn_drag_scale: f64,
+    movement_cap: MovementCap,
     stages: Vec<BoostStage>,
 }
 
@@ -167,7 +178,7 @@ struct Header {
     synthetic: bool,
 }
 
-/// The drift laws, from `models/mk8dx-4.0.0-drift.v4.json`.
+/// The drift laws, from `models/mk8dx-4.0.0-drift.v5.json`.
 #[derive(Debug, Clone)]
 pub struct DriftLaw {
     pub id: String,
@@ -202,7 +213,7 @@ impl DriftLaw {
     }
 
     pub fn checked_in() -> Result<Self, String> {
-        Self::from_json(include_str!("../../../models/mk8dx-4.0.0-drift.v4.json"))
+        Self::from_json(include_str!("../../../models/mk8dx-4.0.0-drift.v5.json"))
     }
 
     /// Charge counter step of one update after the landing, with the stick `x` toward the drift (unfiltered).
@@ -277,6 +288,8 @@ pub struct DriftState {
     pub path_deg: f64,
     /// Length of the movement vector.
     pub path_speed: f64,
+    /// The limit on the movement at the last update (see `MovementCap`).
+    pub cap: f64,
     /// The boost running after a release: stage and updates left.
     pub boost: Option<(usize, u32)>,
 }
@@ -313,6 +326,8 @@ pub struct DriftInput<'a> {
     /// The speed law's drive term (throttle step, coast or brake) for a given speed, from the ground law.
     pub drive: &'a dyn Fn(f64) -> f64,
     pub limit: f64,
+    /// Cap of a boost of the ground laws (a Mushroom), 0 when none runs.
+    pub ground_boost_cap: f64,
     /// The ground steering laws at a speed: yaw (degrees per update) at full stick, and the filtered stick one update later.
     pub ground_yaw: &'a dyn Fn(f64) -> f64,
     pub ground_stick: &'a dyn Fn(f64, f64, i8) -> f64,
@@ -366,6 +381,8 @@ impl DriftLaw {
             swing: 0.0,
             path_deg: 0.0,
             path_speed: 0.0,
+            // the cap is not known here; it was at least the speed
+            cap: dot(m, d),
             boost: None,
         });
         Some(DriftState {
@@ -428,6 +445,7 @@ impl DriftLaw {
     pub fn step(&self, d: DriftState, prev_heading_deg: f64, input: DriftInput<'_>) -> DriftOut {
         let mut d = d;
         let mut done = false;
+        let was_boosted = d.boost.is_some();
         match d.phase {
             Phase::Hop => {
                 let lands = d.k + 1 >= self.p.hop.updates_to_landing;
@@ -482,7 +500,14 @@ impl DriftLaw {
         let side = if d.dir == 0.0 { 1.0 } else { d.dir };
         let heading_deg = d.direction_deg + side * d.angle.to_degrees();
         let u = unit(d.direction_deg);
-        let m = [d.speed * u[0] + d.lateral[0], d.speed * u[1] + d.lateral[1]];
+        let mut m = [d.speed * u[0] + d.lateral[0], d.speed * u[1] + d.lateral[1]];
+        // A boost still counts on its last update, when `boosted` has already cleared it.
+        self.update_cap(&mut d, was_boosted, &input);
+        if dot(m, u) > d.cap {
+            // `speed` and `lateral` keep their values, as in the game: only the step of the position is shorter.
+            let scale = d.cap / m[0].hypot(m[1]);
+            m = m.map(|x| x * scale);
+        }
         d.path_speed = m[0].hypot(m[1]);
         d.path_deg = if d.path_speed > 1e-9 {
             m[0].atan2(m[1]).to_degrees()
@@ -497,6 +522,20 @@ impl DriftLaw {
             stick: d.stick,
             next: (!done).then_some(d),
         }
+    }
+
+    fn update_cap(&self, d: &mut DriftState, was_boosted: bool, input: &DriftInput<'_>) {
+        let b = &self.p.boost;
+        let boost_cap = if was_boosted || d.boost.is_some() {
+            b.cap_scale * input.limit
+        } else {
+            0.0
+        };
+        d.cap = (d.cap - b.movement_cap.fall_per_update)
+            .max(b.movement_cap.floor)
+            .max(input.limit)
+            .max(boost_cap)
+            .max(input.ground_boost_cap);
     }
 
     fn enter(d: &mut DriftState, phase: Phase) {

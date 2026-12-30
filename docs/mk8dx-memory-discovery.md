@@ -1796,3 +1796,47 @@ A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`,
 The free runs of `drift-eval4` and `drift-eval5` (`-automatic-`) have the same fault. With the grass marked, the speed RMSE of the 8 runs falls from 0.40 to 0.44 down to 0.01 to 0.06, and position z from 25 to 36 units down to 2 to 6. Heading improves or stays in all but `nI` (2.68 to 3.18). Those files are left as they are. The drift windows are not affected: they are seeded at the hop, on the road. **Export free runs with `--surface-labels`.** The labels come from the speed residuals, but the course mesh agrees independently: the ground under the kart has code 134 up to 56 updates into the pull (z 2052), where the speed gain of the game doubles.
 
 **New: mesh code 134 is grass too.** 134 is 6 + 128, and 2028 triangles have it against 163 with code 6. Observation: the grass law fits on it. Hypothesis: the low 5 bits are the surface and 128 is a flag. `tools/drift_scenarios.py --cut-grass` tests for 6 only, so it can miss grass; not changed yet.
+
+## Drift model v5: the cap limits the whole movement (item 62, 2026-12-30)
+
+**Question.** After a boosted release v4 is up to 0.5 too fast while the kart still slides at the boost cap: it caps the speed along the direction of motion and adds the lateral velocity on top.
+
+**Reading of the code** (`main` build `2C336A9B...`, runtime addresses `0x801867e4` to `0x8018689c`). `kart+1080` is the largest of the throttle limit (`kart+1068`), the boost cap (`kart+1076`, 0 without a boost) and 7.6, and falls by at most 0.2 per update. When the component of the movement along the direction of motion is above it, the whole vector is scaled to that length. Only the step of the position is scaled: the stored speed and lateral velocity are not. Two flag tests can skip this or replace the cap; what sets them was not looked at.
+
+**Checks on existing captures (observation, 126 runs of `drift-v3` to `drift-v8`, all training data).**
+- The rule for `kart+1080` holds within 2e-7 on 99.9% of 171114 consecutive updates.
+- A movement belongs to the velocity stored one update before. Where the component is above the cap by more than 0.005 (455 updates), the length of the recorded movement is the cap, with a median error of 0.0012 to 0.0016 for release boosts, boost panels and the falling cap alike.
+- The boost cap is set for 33, 96 and 159 updates from the release on, the lengths of the model.
+
+**Change.** `boost.movement_cap` in `models/mk8dx-4.0.0-drift.v5.json`, nothing else. Constants from the code, nothing fitted.
+
+**Metrics (v4 / v5). Every capture here is training data for v5, `drift-v8` included.** On the 113 updates of 13 drifts that change, the median error of the movement length goes from 0.231 to 0.125, and the share within 0.05 from 2% to 31%.
+
+| run | updates changed | median error of the movement length |
+|---|---|---|
+| `qH2` | 6 | 0.398 / 0.001 |
+| `qI` | 2 | 0.502 / 0.003 |
+| `qJ` | 10 | 0.357 / 0.002 |
+| `gK` | 4 | 0.190 / 0.002 |
+| `qA` | 6 | 0.152 / 0.004 |
+| `qB` | 9 | 0.147 / 0.019 |
+| `qG` | 16 | 0.423 / 0.238 |
+| `pA`, `nB` | 13, 13 | 0.252 / 0.171, 0.238 / 0.172 |
+| `qF`, `nA` | 12, 12 | 0.142 / 0.121, 0.151 / 0.119 |
+
+| file | speed RMSE | position x | position z |
+|---|---|---|---|
+| `drift-steer` | 0.2008 / 0.1931 | 3.767 / 3.685 | 2.287 / 2.288 |
+| `drift-release` | 1.1076 / 1.1000 | 14.231 / 14.185 | 57.779 / 57.716 |
+| `drift-eval5` | 0.7553 / 0.7550 | 9.807 / 9.804 | 12.595 / 12.595 |
+| `drift-eval4` | 0.4479 / 0.4476 | 6.269 / 6.267 | 9.234 / 9.235 |
+
+Tolerance verdicts are identical: `drift-steer` 10 of 10, `drift-eval5` 9 of 9, `drift-eval4` 9 of 9, `drift-eval3` 14 of 15, `drift-eval2` 6 of 9. They stop at the release, before the cap acts. Headings do not change.
+
+**Regression.** Of 41 scenario files, 39 can be scored: 10 with drifts change and 29 score identically. The two `lane-segments` files replay identically. The workspace tests, `cargo fmt` and `clippy` pass.
+
+**Remaining discrepancies.** In `qF`, `qG`, `nA`, `nB` and `pA` most of the changed updates are still off by 0.1 or more, and `qG`, `nB` and `pA` end with errors above 4.5 (v4 the same). `qF` and `qG` reach the grass, which the model does not know in a drift (item 29); the causes in the other three were not checked for each. The ground laws need no cap for this: there the movement along the heading is the speed.
+
+**Assumptions.** At the start of a hop the cap starts from the speed of the kart. A Mushroom that is still running holds the cap at its own; no capture of a drift covers that.
+
+**Not evaluated on fresh data.** Commit v5 before recording the next session (item 72).

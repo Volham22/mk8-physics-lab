@@ -26,7 +26,7 @@
 //! threshold (blue, orange, purple: only the first stage was seen in the game, the other two
 //! colours are a choice), grey smoke puffs leave the rear wheels during the steady drift (a choice,
 //! not measured), and a flame shows behind the kart while a release boost runs. The motion itself is the drift
-//! model v4 of `kart-dynamics` (report sections "Drift model v2" to "Drift model v4"), including the chassis swing back after a release
+//! model v5 of `kart-dynamics` (report sections "Drift model v2" to "Drift model v5"), including the chassis swing back after a release
 //! and a new hop pressed during one. Not modelled: walls, grass, slopes and boost panels in a drift.
 
 mod figure8;

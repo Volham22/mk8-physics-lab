@@ -607,6 +607,12 @@ impl Params {
                 throttle: input.throttle,
                 drive: &|v| self.drive(v, input),
                 limit: self.speed_limit(),
+                ground_boost_cap: if (1..=self.boost.duration_updates).contains(&state.boost_timer)
+                {
+                    self.boost.cap_scale * self.speed_limit()
+                } else {
+                    0.0
+                },
                 ground_yaw: &|v| Self::rate_limit(forward, v),
                 ground_stick: &|stick, v, steer| Self::filtered_stick(forward, stick, v, steer),
                 turn_drag: self.steering.turn_drag.c,
@@ -1315,7 +1321,7 @@ mod tests {
         assert!(law.main_build_id.starts_with("2c336a9b"));
         assert!(
             DriftLaw::from_json(
-                &include_str!("../../../models/mk8dx-4.0.0-drift.v4.json")
+                &include_str!("../../../models/mk8dx-4.0.0-drift.v5.json")
                     .replace("\"synthetic\": false", "\"synthetic\": true")
             )
             .is_err()
@@ -1599,6 +1605,46 @@ mod tests {
         let d = s.drift.unwrap();
         assert!(d.boost.is_some());
         assert!((d.speed - 1.115 * 7.825).abs() < 1e-3, "{}", d.speed);
+    }
+
+    /// Run `qG`: at the boost cap the kart still slides, and the whole movement stays at the cap (8.725), not only its forward
+    /// part. The speed along the direction of motion and the lateral velocity are not changed by it.
+    #[test]
+    fn the_whole_movement_stays_below_the_cap_of_a_boost() {
+        let p = params();
+        let mut s = at_speed(6.5);
+        for _ in 0..125 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        let cap = 1.115 * 7.825;
+        let mut sliding = 0;
+        for _ in 0..95 {
+            s = p.step(&s, drift_input(-1, false));
+            let d = s.drift.unwrap();
+            let u = [
+                d.direction_deg.to_radians().sin(),
+                d.direction_deg.to_radians().cos(),
+            ];
+            let along = d.speed + d.lateral[0] * u[0] + d.lateral[1] * u[1];
+            // the length alone may be above the cap: the game tests the part along the direction
+            let moved = s.movement[0] * u[0] + s.movement[2] * u[1];
+            assert!(moved < cap + 1e-9, "{moved}");
+            if along > cap + 0.05 {
+                sliding += 1;
+                assert!((d.path_speed - cap).abs() < 1e-9);
+            }
+        }
+        assert!(sliding > 0, "the cap never acted");
+        // after the boost the cap falls by 0.2 per update to the throttle limit
+        let mut caps = Vec::new();
+        for _ in 0..8 {
+            s = p.step(&s, drift_input(0, false));
+            caps.extend(s.drift.map(|d| d.cap));
+        }
+        assert!((caps[0] - cap).abs() < 1e-9, "the last boosted update");
+        for (k, want) in [(1, cap - 0.2), (4, cap - 0.8), (5, 7.825)] {
+            assert!((caps[k] - want).abs() < 1e-9, "{k}: {}", caps[k]);
+        }
     }
 
     /// The timer at kart +972 on the update of the release, all block captures: 17 without a stage and for stage 2, 19 for
