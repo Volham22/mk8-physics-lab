@@ -487,6 +487,15 @@ impl Params {
         interp(&dir.knots, &dir.rate_limit, speed.abs())
     }
 
+    /// The filtered stick one update later: a fast approach while a key is down, a slow release.
+    fn filtered_stick(dir: &DirectionSteering, stick: f64, speed: f64, steer: i8) -> f64 {
+        if steer != 0 {
+            stick + dir.a_on * (f64::from(steer) - stick)
+        } else {
+            stick * (1.0 - (dir.a_off_intercept + dir.a_off_slope * speed.abs()))
+        }
+    }
+
     /// Speed change from the drive law before turn drag, from the speed of the last update.
     fn drive(&self, v: f64, input: Input) -> f64 {
         let off = input.surface == Surface::OffRoad;
@@ -559,44 +568,39 @@ impl Params {
         next.drift_held = input.drift;
         let pressed = input.drift && !state.drift_held && !input.airborne;
         // A new press during the release (and its boost) starts a new hop from the current state.
+        let entry = drift::Entry {
+            speed: state.speed,
+            heading_deg: state.heading_deg,
+            movement: state.movement,
+            stick: state.stick,
+        };
         let drifting = match state.drift {
-            Some(d) if d.phase == drift::Phase::Released && pressed => self
-                .drift
-                .press(state.speed, state.heading_deg, state.movement)
-                .or(Some(d)),
+            Some(d) if d.phase == drift::Phase::Released && pressed => {
+                self.drift.press(&entry, Some(d)).or(Some(d))
+            }
             Some(d) => Some(d),
-            None if pressed => self
-                .drift
-                .press(state.speed, state.heading_deg, state.movement),
+            None if pressed => self.drift.press(&entry, None),
             None => None,
         };
         let Some(d) = drifting else {
             return next;
         };
-        let prev = drift::Frame {
-            speed: state.speed,
-            yaw_rate: state.yaw_rate,
-            heading_deg: state.heading_deg,
-            movement: state.movement,
-        };
-        let ground = drift::Frame {
-            speed: next.speed,
-            yaw_rate: next.yaw_rate,
-            heading_deg: next.heading_deg,
-            movement: next.movement,
-        };
+        let forward = &self.steering.forward;
         let out = self.drift.step(
             d,
-            &prev,
-            &ground,
+            state.heading_deg,
             drift::DriftInput {
                 steer: input.steer,
                 half_stick: input.half_stick,
                 held: input.drift,
                 drive: &|v| self.drive(v, input),
                 limit: self.speed_limit(),
+                ground_yaw: &|v| Self::rate_limit(forward, v),
+                ground_stick: &|stick, v, steer| Self::filtered_stick(forward, stick, v, steer),
+                turn_drag: self.steering.turn_drag.c,
             },
         );
+        next.stick = out.stick;
         next.speed = out.speed;
         next.yaw_rate = out.yaw_rate;
         next.heading_deg = out.heading_deg;
@@ -613,7 +617,6 @@ impl Params {
     fn step_ground(&self, state: &State, input: Input) -> State {
         let turn = &self.steering.turn_drag;
         let steering = input.steer != 0;
-        let u = f64::from(input.steer);
 
         // Turn drag state, then speed from the previous speed.
         let turn_loss = if steering {
@@ -673,13 +676,11 @@ impl Params {
             1.0
         };
         let dir = self.direction(sign);
-        let (stick, b) = if steering {
-            (state.stick + dir.a_on * (u - state.stick), dir.b_on)
+        let stick = Self::filtered_stick(dir, state.stick, speed, input.steer);
+        let b = if steering {
+            dir.b_on
         } else {
-            (
-                state.stick * (1.0 - (dir.a_off_intercept + dir.a_off_slope * speed.abs())),
-                dir.b_off_intercept + dir.b_off_slope * speed.abs(),
-            )
+            dir.b_off_intercept + dir.b_off_slope * speed.abs()
         };
         let target = sign * Self::rate_limit(dir, speed) * stick;
         let yaw_rate = state.yaw_rate + b * (target - state.yaw_rate);
@@ -1283,7 +1284,7 @@ mod tests {
         assert!(law.main_build_id.starts_with("2c336a9b"));
         assert!(
             DriftLaw::from_json(
-                &include_str!("../../../models/mk8dx-4.0.0-drift.v1.json")
+                &include_str!("../../../models/mk8dx-4.0.0-drift.v2.json")
                     .replace("\"synthetic\": false", "\"synthetic\": true")
             )
             .is_err()
@@ -1410,24 +1411,66 @@ mod tests {
     }
 
     #[test]
-    fn a_stick_change_in_a_drift_jumps_the_yaw_rate_before_it_relaxes() {
+    fn a_stick_change_in_a_drift_turns_the_kart_less_within_two_updates() {
         let p = params();
         let mut s = at_speed(5.5);
-        for _ in 0..40 {
+        for _ in 0..60 {
             s = p.step(&s, drift_input(1, true));
         }
         let before = s.yaw_rate;
-        s = p.step(&s, drift_input(-1, true));
-        // 0.65 per unit of stick change, and the relaxation toward the new target on top
-        assert!(
-            before - s.yaw_rate > 1.0,
-            "yaw rate {before} -> {}",
-            s.yaw_rate
-        );
+        for _ in 0..2 {
+            s = p.step(&s, drift_input(-1, true));
+        }
+        // toward 0.0097 and away 0.0092 radians per update at full stick, with a filter that covers 99% in two updates
+        let change = before - s.yaw_rate;
+        assert!((1.0..1.2).contains(&change), "yaw rate change {change}");
+    }
+
+    /// The recurrences read from the game's memory (report section "Drift model v2"), against the values it stored in run `fG`.
+    #[test]
+    fn the_drift_angle_follows_the_recorded_values() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        let mut angles = Vec::new();
+        for _ in 0..90 {
+            s = p.step(&s, drift_input(1, true));
+            angles.push(s.drift.unwrap().angle);
+        }
+        // update after the press (0 is the press itself): stored angle in radians
+        for (k, stored) in [
+            (1, 0.04),
+            (8, 0.26926),
+            (15, 0.42937),
+            (16, 0.46643),
+            (30, 0.72369),
+        ] {
+            assert!(
+                (angles[k] - stored).abs() < 2e-4,
+                "update {k}: {} against {stored}",
+                angles[k]
+            );
+        }
+        assert_eq!(*angles.last().unwrap(), 0.8, "the angle stops at 0.8 rad");
     }
 
     #[test]
-    fn a_stick_change_inside_the_entry_table_acts_too() {
+    fn a_release_turns_the_motion_to_the_chassis_and_keeps_the_movement() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        for _ in 0..60 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        let (h, m) = (s.heading_deg, s.movement);
+        s = p.step(&s, drift_input(0, false));
+        let d = s.drift.unwrap();
+        assert_eq!(d.phase, drift::Phase::Released);
+        assert_eq!(d.angle, 0.0);
+        assert!((s.heading_deg - h).abs() < 1.5, "the chassis does not jump");
+        assert!((s.movement[0] - m[0]).hypot(s.movement[2] - m[2]) < 0.3);
+    }
+
+    #[test]
+    fn a_stick_change_right_after_the_landing_acts_too() {
         let p = params();
         let yaw_at_32 = |change_at: usize| {
             let mut s = at_speed(5.5);
@@ -1436,7 +1479,7 @@ mod tests {
             }
             s.yaw_rate
         };
-        // a change 5 updates after the landing (inside the 20-update table) and one 10 updates later both end below the no-change yaw
+        // a change 5 updates after the landing and one 10 updates later both end below the no-change yaw
         let none = yaw_at_32(99);
         assert!(yaw_at_32(18) < none - 0.5, "{} vs {none}", yaw_at_32(18));
         assert!(yaw_at_32(28) < none - 0.5);
