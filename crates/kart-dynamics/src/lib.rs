@@ -62,6 +62,7 @@ pub struct Input {
     pub brake: bool,
     /// +1 Left, -1 Right, 0 straight. Full deflection only.
     pub steer: i8,
+    /// What the game stores: `Road` while the kart is in the air (from the 7th update of a hop, in `cT1` and `cT2`).
     pub surface: Surface,
     /// The Mushroom is used at this update (the key press as it reaches the game).
     pub item: bool,
@@ -1813,6 +1814,32 @@ mod tests {
         assert_eq!((end.keep, end.hold), (1.0, 17));
         // the grip of grass, and no way back to the ground laws, which have the grip of the road
         assert!((on_grass[79].drift.unwrap().keep - 0.95).abs() < 1e-9);
+    }
+
+    /// Run `sI` of drift-v9: the kart touches grass for the last 6 updates of the hop, and the drift ends 6 updates after the
+    /// landing.
+    #[test]
+    fn grass_touched_in_the_hop_counts() {
+        let p = params();
+        let mut s = at_speed(7.0);
+        let mut phases = vec![];
+        for k in 0..30 {
+            let surface = if k >= 10 {
+                Surface::OffRoad
+            } else {
+                Surface::Road
+            };
+            s = p.step(
+                &s,
+                Input {
+                    surface,
+                    ..drift_input(1, true)
+                },
+            );
+            phases.push(s.drift.unwrap().phase);
+        }
+        assert_eq!(phases[15..21], [drift::Phase::Active; 6]);
+        assert_eq!(phases[21], drift::Phase::Released);
     }
 
     #[test]

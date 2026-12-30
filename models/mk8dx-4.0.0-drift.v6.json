@@ -149,7 +149,7 @@
    "lateral_keep": 0.95,
    "count_step": 0.09,
    "count_end": 1.0,
-   "note": "Grass. limit_scale: on the throttle limit and on the cap of a boost (not on the lowest drift speed). speed_keep (kart+1092): on the speed above that limit, on every gain and on the kept lateral velocity. lateral_keep (kart+956): the grip that the kept part moves to, 0.75 on the road. The counter (kart+556) gains count_step per update in a drift with h and is 0 on the road and in the air; at count_end the drift ends without a boost"
+   "note": "Grass. limit_scale: on the throttle limit and on the cap of a boost (not on the lowest drift speed). speed_keep (kart+1092): on the speed above that limit, on every gain and on the kept lateral velocity. lateral_keep (kart+956): the grip that the kept part moves to, 0.75 on the road. The counter (kart+556) gains count_step per update in a hop or a drift with h and is 0 on the road and in the air; at count_end the drift ends without a boost"
   }
  }
 }

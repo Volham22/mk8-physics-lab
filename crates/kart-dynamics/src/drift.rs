@@ -131,7 +131,7 @@ struct OffRoad {
     speed_keep: f64,
     /// The grip on grass, in place of `PathLaw::lateral_keep`.
     lateral_keep: f64,
-    /// A counter gains this per update on grass in a drift with `h`; at `count_end` the drift ends without a boost.
+    /// A counter gains this per update on grass in a hop or a drift with `h`; at `count_end` the drift ends without a boost.
     count_step: f64,
     count_end: f64,
 }
@@ -316,7 +316,7 @@ pub struct DriftState {
     /// Part of the lateral velocity kept per update, and the updates before it starts to fall back.
     pub keep: f64,
     pub hold: u32,
-    /// Counter of the updates on grass in a drift with `h` (see `OffRoad`).
+    /// Counter of the updates on grass in a hop or a drift with `h` (see `OffRoad`).
     pub off_road: f64,
     /// Angle from the direction of motion to the chassis, radians toward the drift (toward Left while `dir` is 0).
     pub angle: f64,
@@ -371,7 +371,7 @@ pub struct DriftInput<'a> {
     pub held: bool,
     pub throttle: bool,
     pub brake: bool,
-    /// The kart is on grass.
+    /// The kart is on grass. In a hop this is false while the kart is in the air.
     pub off_road: bool,
     /// Rate of the ground throttle law.
     pub throttle_rate: f64,
@@ -501,7 +501,7 @@ impl DriftLaw {
     pub fn step(&self, d: DriftState, prev_heading_deg: f64, input: DriftInput<'_>) -> DriftOut {
         let mut d = d;
         let mut done = false;
-        d.off_road = if input.off_road && d.phase == Phase::Active {
+        d.off_road = if input.off_road && matches!(d.phase, Phase::Hop | Phase::Active) {
             d.off_road + self.p.off_road.count_step
         } else {
             0.0
@@ -511,7 +511,7 @@ impl DriftLaw {
         match d.phase {
             Phase::Hop => {
                 let lands = d.k + 1 >= self.p.hop.updates_to_landing;
-                let starts = input.held && self.fast_enough(&d, &input);
+                let starts = input.held && on_course && self.fast_enough(&d, &input);
                 self.hop_state(&mut d, &input);
                 if lands {
                     d.dir = match d.stick_sum {

@@ -2021,3 +2021,11 @@ Worse than v5: `sH`, largest heading error 0.5 / 0.9 degrees and position 3.8 / 
 **One assumption was wrong.** `sI` lands on grass. The model starts the grass counter after the landing, but the stored counter was already at 0.54 there: the kart rose onto the infield, touched it 6 updates before the hop ended, and the counter ran. The drift ended 6 updates after the landing instead of 12. The window still passes the tolerances (radius 14% off). `cT1` and `cT2` of `drift-v4` show the usual case: over grass the game stores the road from the 7th update of a hop to the landing, and the counter starts on the update after it.
 
 **Not tested.** `sJ2` drove over a boost panel and started no automatic drift. In `sJ` the limit of the rotation was reached at the edge of the grass, so no free run tests it on the road.
+
+### Correction after the evaluation: grass touched in the hop
+
+**Change.** The grass counter of drift model v6 also runs in a hop when the surface input is grass, and a landing with the counter at 1 starts no drift. `Input.surface` is now defined as what the game stores: the road while the kart is in the air. No constant changes. `drift-v9` is training data for this change.
+
+**Metrics.** `sI`, 60 updates from the first one on grass, before / after: speed RMSE 0.344 / 0.072, heading 2.22 / 1.04 degrees, largest position error 26.7 / 7.4. **In sample.**
+
+**Regression.** The 41 older scenario files, the grass file and the automatic file of `drift-v9` score identically; in the drift file of `drift-v9` only `sI` changes.
