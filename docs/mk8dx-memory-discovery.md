@@ -1718,3 +1718,37 @@ A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`,
 **Regression.** No model change in this item.
 
 **Remaining discrepancies.** Drops, panels, grass, walls and coins during a drift; half stick on the ground (item 16). **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval5-*`. **From here on `pA` to `pM` are training data.**
+
+## Drift model v4: steering during a boost (2026-12-30)
+
+**Question.** The operator drove v3 and reported two things: a drift with the stick held against it should go nearly straight, and the kart is hard to steer while a release boost runs.
+
+**Reading of the code (hypotheses until a capture confirms them).** `main` build `2C336A9B...`, runtime base `0x80004000`, runtime addresses. Yaw and lateral velocity `0x80188020`, stick filter `0x801905fc`, speed `0x80188d34`, grip helper (extra keep, updates) `0x80189d48`, end of a drift `0x801812e4`.
+- The grip after a release is the base plus 0.23 for 20 updates, or 18 without a stage and for stage 2. Neither the stick nor the boost enters. The boost starts that were read either leave the grip alone or belong to other boost types.
+- While the boost object is active (byte +16 of the object at kart +280), the turn drag is skipped (`0x80188d88`).
+- The steering gains are pairs for high and low speed: 0.653 and 1.031 degrees per update normally, 1.106 and 1.146 in a drift. Another pair (0.716) applies under flags `0x800080`, which position tests set (hypothesis: water), not a boost.
+
+**Checks on existing captures (observation, `drift-v1` to `drift-v7`).**
+- Hold timer on the update of the release: 17 in 41 of 41 releases without a stage, 19 in 13 of 16 of stage 1, 17 in 5 of 5 of stage 2, 19 in 9 of 10 of stage 3. The four others read 17; the cause was not checked for each.
+- Boost with the stick full: the speed gains 0.1235 per update below the cap and stays at 8.725 (`oE`, `oF`, `oG`), as with a neutral stick. v3 took off about 0.03 per update.
+- Stick against a drift: the stored stick yaw agrees with the model within 0.005 degrees per update in 16 stretches, 728 updates, the longest 83.
+
+**Changes, both in the release.** `release.hold_updates` is one value per stage (18, 20, 18, 20), and `boost.turn_drag_scale` is 0. Neither changes the slow turn of the path after a release.
+
+**Metrics (v3 / v4). Every capture here is training data for v4, `drift-v7` included.**
+
+| file | speed RMSE | position x | position z |
+|---|---|---|---|
+| `drift-eval4` | 0.4480 / 0.4479 | 6.298 / 6.269 | 9.267 / 9.234 |
+| `drift-eval5` | 0.7554 / 0.7553 | 9.846 / 9.807 | 12.599 / 12.595 |
+| `drift-stage` | 1.8563 / 1.8572 | 117.13 / 117.18 | 101.46 / 101.58 |
+
+`drift-stage` is slightly worse; its runs cross the drop at z = 790. Tolerance verdicts do not change: `drift-eval5` 9 of 9, `drift-eval4` 9 of 9, `drift-eval3` 14 of 15, `drift-eval2` 6 of 9.
+
+**Regression.** Of 36 scenario files, the 25 without a changed drift score identically. The workspace tests, `cargo fmt` and `clippy` pass.
+
+**Viewer (not physics).** With both arrows down the last one pressed wins; before, the two cancelled to a neutral stick, which may be the first complaint (unconfirmed). C switches what the camera follows. The default still turns it 70% toward the travel after a release, which hides the chassis rotation (hypothesis for the second complaint).
+
+**Remaining discrepancies.** Every clean boosted release has a neutral stick for about its first 30 updates, so steering early in a boost is not validated. `tools/plans/drift-steer-v1.json` (`qA` to `qK`) records it, frozen with this model. The code suggests that a Mushroom also skips the turn drag; the Mushroom law is unchanged until `qK` is recorded.
+
+**Assumptions.** The turn drag is also skipped in the boosts of stages 1 and 2 (the captures with the stick full show stage 3 only).
