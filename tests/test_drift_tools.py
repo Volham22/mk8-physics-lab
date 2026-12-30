@@ -158,6 +158,43 @@ class EvalPlanTests(unittest.TestCase):
             self.assertTrue(any("h" in p.get("keys", []) for p in phases))
 
 
+def stick_order(phases):
+    """The sticks of the `h` phases in order, toward the first stick, "|" for a gap without `h`."""
+    out, first = [], None
+    for p in phases:
+        keys = set(p.get("keys", []))
+        stick = keys & {"Left", "Right"}
+        first = first or (stick if stick and "h" in keys else None)
+        size = 0.5 if "d" in keys else 1.0
+        now = "|" if "h" not in keys else (size if stick == first else -size) if stick else 0.0
+        if now != "|" or out:
+            out += [now] if not out or out[-1] != now else []
+    return tuple(out[:-1]) if out and out[-1] == "|" else tuple(out)
+
+
+class EvalPlan3Tests(unittest.TestCase):
+    """The plans of item 52, for the fresh evaluation of drift model v2."""
+
+    folder = ROOT / "tools/plans"
+
+    def test_the_file_is_what_the_generator_writes(self):
+        sys.path.insert(0, str(self.folder))
+        tool = load_tool("make_drift_eval3_plans", self.folder)
+        self.assertEqual(json.loads((self.folder / "drift-eval-v3.json").read_text()), tool.plans)
+
+    def test_the_conditions_are_new(self):
+        plans = json.loads((self.folder / "drift-eval-v3.json").read_text())
+        names = ("drift-v1", "drift-steady-v1", "drift-charge-v1", "drift-eval-v1", "drift-eval-v2")
+        old = {stick_order(p) for n in names for p in json.loads((self.folder / f"{n}.json").read_text()).values()}
+        self.assertIn((1.0, -0.5, 1.0), old)  # fA
+        for name in ("gA", "gB", "gC", "gD", "gE", "gF"):
+            self.assertNotIn(stick_order(plans[name]), old, name)
+        stick_s = {n: next(p["seconds"] for p in plans[n] if "h" in p["keys"]) for n in ("gG", "gH", "gI")}
+        self.assertTrue(all(s < 0.25 for s in stick_s.values()), "the change falls in the hop")
+        repeats = json.loads((self.folder / "drift-eval-v2.json").read_text())
+        self.assertTrue(all(plans[f"{n}{k}"] == repeats[n] for n in ("fA", "fC") for k in (2, 3, 4)))
+
+
 class PredictionTests(unittest.TestCase):
     def test_committed_predictions_are_rate_free_and_consistent(self):
         data = json.loads((ROOT / "experiments/mk8dx-4.0.0-drift-predictions.v1.json").read_text())

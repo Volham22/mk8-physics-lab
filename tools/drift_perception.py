@@ -99,7 +99,7 @@ def main():
         direction = next((inp[k]["steer"] for k in range(press, min(press + 18, len(inp))) if inp[k]["steer"]), 0)
         counter, pred = 0.0, None
         for k in range(press + args.hop_updates, min(press + w["hold_updates"], len(inp))):
-            if not inp[k]["drift"]:
+            if not inp[k].get("drift"):
                 break
             x = inp[k]["steer"] * direction * (0.5 if inp[k].get("stick_scale") else 1)
             counter += 5 if x >= 0.999 else 2
