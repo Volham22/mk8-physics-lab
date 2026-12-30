@@ -2082,3 +2082,40 @@ Windows within the tolerances: v5 1 of 4, v6 **4 of 4** (also 4 of 4 before the 
 **Remaining discrepancies.** (a) A Mushroom running at the hop goes on in the game: the radius is 415 to 420 against 360 in the model. (b) In the corner the game is faster at the release (`xK2` 7.58 against 7.00, `xK` 7.27 against 7.04). The cause is coins on the road, which the scenarios do not hold: the stored throttle limit (`kart+1056`) steps from 7.825 to 7.875 about 30 updates after the press in `xK`, `xK2` and `xL`, and to 7.925 about 75 after it in `xK2`, and the speed rises by about 0.3 within 10 updates of each step. It stays 7.825 in `xB` on the straight. The position error (13 to 25 units) follows from it; the heading does not change. (c) The report of the operator is not explained by the drift law under these conditions. Not tested: coins, a drift during a mini-turbo, hops or drifts that leave the ground, the settings and the version of the console, and the view of the viewer.
 
 **Assumptions:** none added. **From here on `drift-v11` is training data.**
+
+## Evaluation of drift model v6: a boosted release with the stick kept toward the drift (item 77, session `drift-v12`, 2026-12-30)
+
+**Question.** The operator, in `kart-racer` against real hardware: drift to one side at full speed, release with a boost, keep the stick on that side; it is harder to steer than in the real game.
+
+**Experiments.** `captures/suyu-discovery-fw225-drift-v12` (local): a new launch of game 4.0.0, `main` `2C336A9B...`, firmware 22.5.0, Stadium, 150cc, Mario, standard parts. Model v6 was not changed. The first plans (`a94ebdf`) gave one run, `yA`, that touched a wall in the hop and has no boosted release; the routes were replaced (`b7c3042`) before anything else was recorded, with the same criteria. Then 8 runs, all held out and all listed. `zBc` and `zDc` repeat `zB` and `zD` with a video.
+
+**Turn since the last update with `h`, degrees toward the drift, game / frozen prediction** (`zE`: since the stick goes in). The turn is judged up to the first contact or grass.
+
+| run | after 15 | 30 | 45 | 60 | 90 | ends |
+|---|---|---|---|---|---|---|
+| `zA2` nose | 7.1 / 6.4 | 14.6 / 14.1 | | | | wall at 42 |
+| `zA2` path | 21.6 / 21.8 | 42.5 / 43.3 | | | | |
+| `zB` nose | 7.2 / 6.4 | 14.9 / 14.0 | 23.9 / 23.0 | 33.6 / 32.4 | 59.7 / 59.5 | |
+| `zB` path | 21.2 / 21.6 | 41.7 / 43.0 | 65.1 / 66.0 | 80.6 / 80.6 | 101.6 / 101.8 | |
+| `zB2` nose | 7.3 / 6.4 | 14.9 / 14.0 | 24.0 / 23.0 | 33.7 / 32.4 | 59.8 / 59.5 | |
+| `zB2` path | 21.3 / 21.6 | 41.7 / 43.0 | 65.1 / 66.0 | 80.6 / 80.6 | 101.7 / 101.8 | |
+| `zC` (stage 2) nose | 7.2 / 6.7 | 14.5 / 14.3 | | | | contact or grass at 34 |
+| `zC` path | 21.3 / 21.5 | 45.3 / 46.3 | | | | |
+| `zC2` (stage 2) nose | 7.1 / 6.7 | | | | | contact or grass at 27 |
+| `zC2` path | 21.0 / 21.5 | | | | | |
+| `zD` (neutral after) nose | -2.9 / -4.2 | -5.0 / -6.4 | -5.8 / -7.3 | -6.0 / -7.6 | -6.0 / -7.7 | |
+| `zD` path | 19.5 / 19.4 | 32.9 / 32.9 | 42.2 / 41.8 | 44.2 / 43.4 | 44.1 / 43.4 | |
+| `zE` (no drift) nose | 8.8 / 9.4 | 18.6 / 19.3 | 29.1 / 29.4 | 46.1 / 44.9 | 80.9 / 79.6 | |
+| `zE` path | 6.9 / 7.5 | 16.6 / 17.3 | 26.7 / 27.4 | 37.6 / 38.1 | 64.2 / 63.8 | |
+
+**Result: all judged values are inside the criteria.** The largest difference is 1.7 degrees. The stored stick yaw at full stick is 0.6532 degrees per update in the boost above speed 7.4, the ground gain of the model. `zA` is not judged: it brushed a wall in the drift, 50 updates before the release (speed 7.4 to 6.4, grip to 0.995). Its path is 4.1 degrees over the prediction at 30 and 45 updates, which would fail.
+
+**The stiffness exists in the game.** The nose turns 1.4 degrees per update in the drift and about 0.5 after the release. In the first 30 updates of the boost a held stick turns it less than a plain turn does (14.9 against 18.6).
+
+**View (exploratory, no criterion was written before).** The far background in the video of `zDc` and `zBc` was tracked to get the yaw of the camera; the scale (11.4 pixels per degree) comes from `zDc`, where the total turn must be that of the kart. The camera rule of `kart-racer` (70% toward the travel, 6 per second), driven by the recorded motion, is 3.2 degrees RMS from it in `zDc` and 3.8 in `zBc`. A fit on `zDc` alone (80%, 15 per second) is worse on `zBc` (6.0). There is no evidence for changing it. Parallax and the delay of the video are not corrected. The scale suggests a wider view in the game (about 58 degrees vertical on this estimate) than the default of Bevy that `kart-racer` uses (45): a hypothesis, to be measured on its own.
+
+**Remaining discrepancies.** Not covered: stage 3, stage 2 after 34 updates, a release from a stick that is not full, a real console and controller. `kart-racer` was compared through the model, not by recording its window.
+
+**Regression.** No model change. **Assumptions:** none added. **From here on `drift-v12` is training data.**
+
+**Driven by hand (session `drift-v14`, 2026-12-31).** The operator drove Stadium in Suyu with a Switch Pro Controller for four minutes (`captures/suyu-discovery-fw225-drift-v14`, local; the pad was logged through evdev). Their judgement: it looks close to the simulation. The recorded pad inputs were run through the kart of `kart-racer` (flat road) from 5 updates before each hop. Of 15 drifts that ended with a charge of 244 or more, 13 were releases, stages 1 to 3, most with the stick held against the old drift. After those, up to the first contact, the nose is within 2.8 degrees of the game and the path within 3.1 at 15, 30 and 45 updates. The input delay, 17 ms, was the best of four values tried on these runs, so this is not a fully held-out result. In the other two (199.7 s, 203.8 s) `h` was still down: a contact ended the drift. The angle built up before the release differs more, up to 10 degrees in one run (178.1 s); not looked into (slopes, contacts and partial stick are possible). The stored stick yaw in a boost is 0.6532 again (653 updates). `drift-v13` holds no driving: the pad was not mapped.
