@@ -1647,3 +1647,38 @@ A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`,
 **Regression.** 11 of the 12 non-drift files are byte-identical. In `wall-dev`, one window of 31 changes (`steering-v1-a8-806`, a long turn): heading 4.91 to 3.54 degrees, speed 4.25 to 4.27. The drift files are as in the section above. The `-nodrift` baselines change, because a turn without `h` now drifts by itself: heading 38.2 to 37.4, 30.2 to 29.8, 29.4 to 29.2 and 49.7 to 51.6. **Baselines written before v3 are v2 baselines.**
 
 **Remaining discrepancies.** The turn drag stops one update earlier in the game. **Assumptions.** The target 0.4 is read from the ratio of the steps and from the exact agreement; the largest angle seen is 0.390. Letting go of the throttle gives no boost here either (seen only below 244). Stages 2 and 3 of an automatic drift were never reached.
+
+## Fresh evaluation of drift model v3 (item 59, session `drift-v6`, 2026-12-30)
+
+**Session.** The same Suyu session as the evaluation of v2 (game `main` `2C336A9B...`, bridge build `2b16baf5...+mk8lab.2`, firmware 22.5.0, Stadium, 150cc Time Trial, Mario, standard equipment), after a restart of the race.
+
+**Freeze.** Model v3 was frozen in `77b8c6c` and the plans `tools/plans/drift-eval-v4.json` in `bbb165d`, before any of these runs. `models/` and `crates/` did not change in between, and nothing was tuned afterwards. It is the same session, course and kart as part of the training data; the conditions are new, not the environment.
+
+**Data quality.** 13 of 13 plans recorded, one attempt each. All `h` and stick keys of the `h` windows within 1 update of the delay model. Windows end at the first grass update. `nC` and `nC2` hit a wall before stage 3 (below).
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units).**
+
+| set | v3 | v2 |
+|---|---|---|
+| new conditions, 9 drifts with `h` | **9 pass** | 6 pass |
+| `nC`, `nC2` (conditions already looked at) | 0 of 2 | 0 of 2 |
+
+**Free-run RMSE of the 9 drifts, 6 updates before the press to 45 after the release.**
+
+| model | heading (degrees) | position x | position z | speed |
+|---|---|---|---|---|
+| no drift | 19.5 | 88.0 | 53.3 | 1.227 |
+| v2 | 7.2 | 25.4 | 24.2 | 0.810 |
+| v3 | **2.0** | **6.3** | **9.3** | **0.448** |
+
+- **The gain is in what v3 added.** Heading RMSE v2 to v3: throttle let go 17.7 to 0.3 (`nD`) and 8.1 to 0.9 (`nE`, past stage 1 and still no boost); landing below 3.912 3.8 to 0.4 (`nF`). `nG`, just above it, drifts as predicted. The ordinary parts (`nA`, `nB`, `nJ`, `nK`, `nL`) are the same in both models.
+- **Automatic drift.** It starts on the update the stick sum predicts in 4 of 4 runs (sum 30.39 or 30.42 on the update before). Maximum heading error in the windows from about the turn on: `nH` 3.6 to 0.5 degrees, `nK` 2.8 to 0.2. In the free runs from rest the gain is small (heading RMSE 1.01 to 0.96 in both), because other errors dominate.
+- **Stage 2:** gain and cap as in the model (`nA`, `nB`). Grass ends both about 40 updates into the boost, so its length still comes from `lD`.
+- **Failure: `nC`, `nC2`.** They crossed the drop at z = 790 18 to 27 units to the right of `lA` and hit a wall there. This tests no drift law; the plan was too close to the wall.
+- **Miss: `nI`** (half stick, then full), heading off by 6.8 degrees at most in the window, 14 in the free run (13 in v2). The drift starts on time. The error is made before it: the game turns about 0.44 degrees per update with the half stick, the model 0.90, its full-stick rate. **The ground steering has no half-stick law (item 16)**; `mB` has the same fault, besides the grass.
+
+**Stage 3 repeats, planned after the scores** (`tools/plans/drift-stage3-repeat-v1.json`, `oA` to `oG`, not part of the evaluation). All seven reach stage 3 with the gain and the cap of `lA`. `oA` to `oD` and `oG` touch a boost panel before the end. **`oE` and `oF` run to the end: 159 updates, as `lA`.** The stage 3 length now rests on three runs. `oE` takes a coin on the way (hypothesis) and its cap goes to 8.7806 = 1.115 times 7.875.
+
+**Regression.** No model change in this item.
+
+**Remaining discrepancies.** Half stick on the ground; grass, boost panels, walls and drops, which the simulation has no input for (`nK` reaches a panel in its tail: position z 29); every stage 3 drift crosses the drop. **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval4-*`. **From here on `nA` to `nL` and `oA` to `oG` are training data.**
