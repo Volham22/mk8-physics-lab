@@ -1648,7 +1648,9 @@ A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`,
 
 **Remaining discrepancies.** The turn drag stops one update earlier in the game. **Assumptions.** The target 0.4 is read from the ratio of the steps and from the exact agreement; the largest angle seen is 0.390. Letting go of the throttle gives no boost here either (seen only below 244). Stages 2 and 3 of an automatic drift were never reached.
 
-## Fresh evaluation of drift model v3 (item 59, session `drift-v6`, 2026-12-30)
+## New runs of the training session against drift model v3 (item 59, session `drift-v6`, 2026-12-30)
+
+**Correction: this is not an independent evaluation.** The runs were recorded after the freeze and nothing was tuned on them, but they come from `drift-v6`, the session v3 was fitted on. The rules of this repository ask for a new session. That evaluation is item 60, below.
 
 **Session.** The same Suyu session as the evaluation of v2 (game `main` `2C336A9B...`, bridge build `2b16baf5...+mk8lab.2`, firmware 22.5.0, Stadium, 150cc Time Trial, Mario, standard equipment), after a restart of the race.
 
