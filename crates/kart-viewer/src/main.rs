@@ -17,7 +17,7 @@
 //!
 //! `--figure8` drives a flat plane with a figure-8 road painted on it, to try drifts by feel. Not a measured course.
 //!
-//! Keys: A throttle, S brake, Left/Right steer (the last one pressed wins), E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, C camera mode, R reset.
+//! Keys: A throttle, S brake, Left/Right steer (the last one pressed wins), E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, R reset.
 //!
 //! Drift visuals (cosmetic, nothing here feeds the model back): the hop is drawn as a lift of the
 //! kart from the measured hop (vertical movement 0.95 at the press, gravity -0.1502 per update
@@ -50,37 +50,8 @@ const CAMERA_DISTANCE: f32 = 16.0;
 const CAMERA_HEIGHT: f32 = 7.0;
 /// How far the camera turns from the chassis heading (0) toward the direction of travel (1) during a drift, where the
 /// two are 45 to 51 degrees apart. A taste setting, not a measurement of the game's camera.
+/// It also holds after a release: going back to the chassis heading there moves the camera suddenly.
 const CAMERA_DRIFT_TRAVEL_BLEND: f32 = 0.7;
-
-/// What the chase camera follows, switched with C to compare by feel. None is a measurement of the game's camera.
-#[derive(Resource, Default, Clone, Copy, PartialEq, Debug)]
-enum CameraMode {
-    /// Toward the travel from the hop until the grip is back after the release.
-    #[default]
-    Travel,
-    /// Toward the travel in the hop and the drift, the chassis heading from the release on.
-    TravelInDrift,
-    /// Always the chassis heading.
-    Chassis,
-}
-
-impl CameraMode {
-    fn next(self) -> Self {
-        match self {
-            Self::Travel => Self::TravelInDrift,
-            Self::TravelInDrift => Self::Chassis,
-            Self::Chassis => Self::Travel,
-        }
-    }
-
-    fn label(self) -> &'static str {
-        match self {
-            Self::Travel => "toward the travel, also after a release",
-            Self::TravelInDrift => "toward the travel in a drift, the chassis after a release",
-            Self::Chassis => "the chassis heading",
-        }
-    }
-}
 
 /// The test ground: the plane plus ramps along -z (all on the x = 0 line).
 fn test_ramps() -> Vec<Ramp> {
@@ -385,7 +356,6 @@ fn main() {
         None => Sim::new(true, place),
     })
     .init_resource::<Keys>()
-    .init_resource::<CameraMode>()
     .insert_resource(Tilt(Quat::IDENTITY))
     .init_resource::<Lift>()
     .insert_resource(Law(
@@ -696,7 +666,6 @@ fn read_keys(
     mut keys: ResMut<Keys>,
     mut sim: ResMut<Sim>,
     mut tilt: ResMut<Tilt>,
-    mut camera: ResMut<CameraMode>,
     mut replay: Option<ResMut<Replay>>,
 ) {
     keys.throttle = input.pressed(KeyCode::KeyA);
@@ -711,9 +680,6 @@ fn read_keys(
         input.pressed(KeyCode::ArrowRight),
         keys.left_last,
     );
-    if input.just_pressed(KeyCode::KeyC) {
-        *camera = camera.next();
-    }
     keys.item |= input.just_pressed(KeyCode::KeyE);
     keys.drift = input.pressed(KeyCode::KeyH);
     keys.half = input.pressed(KeyCode::KeyD);
@@ -911,18 +877,10 @@ fn drift_effects(
 /// height above the kart are smoothed: smoothing the position would let the kart outrun the
 /// camera by speed / rate (about 60 units at top speed), which looks much faster than it is.
 /// The horizontal direction the chase camera looks along: the chassis heading, turned toward the travel in a drift.
-fn camera_forward(state: &kd::State, mode: CameraMode) -> Vec3 {
+fn camera_forward(state: &kd::State) -> Vec3 {
     let h = state.heading_deg.to_radians();
     let forward = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
-    let follows_travel = state.drift.is_some_and(|d| match mode {
-        CameraMode::Travel => true,
-        CameraMode::TravelInDrift => !matches!(
-            d.phase,
-            kd::drift::Phase::Released | kd::drift::Phase::Fading
-        ),
-        CameraMode::Chassis => false,
-    });
-    if !follows_travel {
+    if state.drift.is_none() {
         return forward;
     }
     let travel =
@@ -936,7 +894,6 @@ fn chase_camera(
     time: Res<Time>,
     sim: Res<Sim>,
     lift: Res<Lift>,
-    mode: Res<CameraMode>,
     kart: Query<&Transform, (With<KartVisual>, Without<Camera3d>)>,
     mut camera: Query<&mut Transform, With<Camera3d>>,
     mut smoothed: Local<Option<(Vec3, f32)>>,
@@ -944,7 +901,7 @@ fn chase_camera(
     let (Ok(kart), Ok(mut camera)) = (kart.single(), camera.single_mut()) else {
         return;
     };
-    let forward = camera_forward(sim.kart.state(), *mode);
+    let forward = camera_forward(sim.kart.state());
     let (mut dir, mut height) = smoothed.unwrap_or((forward, CAMERA_HEIGHT));
     let blend = 1.0 - (-6.0 * time.delta_secs()).exp();
     dir = dir.lerp(forward, blend).normalize_or(forward);
@@ -964,7 +921,6 @@ fn hud(
     sim: Res<Sim>,
     law: Res<Law>,
     road: Res<Road>,
-    camera: Res<CameraMode>,
     replay: Option<Res<Replay>>,
     mut text: Query<&mut Text, With<Hud>>,
 ) {
@@ -1026,8 +982,7 @@ fn hud(
          x {:.0}  y {:.1}  z {:.0}   {}   boost {}\n\
          drift {}\n\
          gravity {}\n\
-         camera follows {}\n\
-         A throttle  S brake  Left/Right steer  E mushroom  G gravity  C camera  R reset\n\
+         A throttle  S brake  Left/Right steer  E mushroom  G gravity  R reset\n\
          H hop and drift (hold H, press a stick direction within 0.25 s of the press to drift; D = half stick; release H for the mini-turbo)\n\
          Ground laws are measured; gravity and the air law are fitted to Excitebike Arena flights (Mario, one lane); the take-off rule is a choice.",
         state.speed,
@@ -1044,7 +999,6 @@ fn hud(
         if state.boost_timer > 0 { "ON" } else { "off" },
         drift,
         gravity,
-        camera.label(),
     );
 }
 
@@ -1133,20 +1087,11 @@ mod tests {
         let h = s.heading_deg.to_radians();
         let chassis = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
         let travel = Vec3::new(s.movement[0] as f32, 0.0, s.movement[2] as f32).normalize();
-        let camera = camera_forward(s, CameraMode::Travel);
+        let camera = camera_forward(s);
         assert!(camera.angle_between(travel) < camera.angle_between(chassis));
         assert!(camera.angle_between(chassis) > 0.4);
         kart.step(input(0, false));
         assert!(kart.state().drift.is_some_and(|d| d.boost.is_some()));
-        // After the release only the first mode still turns the camera toward the travel.
-        let angle = |mode| {
-            let h = kart.state().heading_deg.to_radians();
-            let chassis = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
-            camera_forward(kart.state(), mode).angle_between(chassis)
-        };
-        assert!(angle(CameraMode::Travel) > 0.4);
-        assert!(angle(CameraMode::TravelInDrift) < 1e-3);
-        assert!(angle(CameraMode::Chassis) < 1e-3);
     }
 
     #[test]

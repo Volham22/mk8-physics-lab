@@ -1747,7 +1747,7 @@ A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`,
 
 **Regression.** Of 36 scenario files, the 25 without a changed drift score identically. The workspace tests, `cargo fmt` and `clippy` pass.
 
-**Viewer (not physics).** With both arrows down the last one pressed wins; before, the two cancelled to a neutral stick, which may be the first complaint (unconfirmed). C switches what the camera follows. The default still turns it 70% toward the travel after a release, which hides the chassis rotation (hypothesis for the second complaint).
+**Viewer (not physics).** With both arrows down the last one pressed wins; before, the two cancelled to a neutral stick, which may be the first complaint (unconfirmed). The camera still turns 70% toward the travel in a drift and after a release. The operator compared it with two others (the chassis heading from the release on, and always the chassis heading) and kept it: switching at the release moves the camera suddenly, which they say the game does not do. This is a judgement by feel, not a measurement; the two others were removed. It speaks against the camera as the cause of the second complaint.
 
 **Remaining discrepancies.** Every clean boosted release has a neutral stick for about its first 30 updates, so steering early in a boost is not validated. `tools/plans/drift-steer-v1.json` (`qA` to `qK`) records it, frozen with this model. The code suggests that a Mushroom also skips the turn drag; the Mushroom law is unchanged until `qK` is recorded.
 
