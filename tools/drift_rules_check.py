@@ -7,6 +7,7 @@ that follow a missed one are left out. Constants come from `models/mk8dx-4.0.0-d
 
   speed       the speed along the direction of motion, by drift state (item 68)
   automatic   the extra rotation of an automatic drift and its limit (item 67)
+  hop         the stick sum, the angle, and what the landing makes of them (item 69)
 
 Usage: drift_rules_check.py RULE [--runs GLOB ...] [--labels L ...]
 """
@@ -119,7 +120,26 @@ def automatic(r):
     }
 
 
-RULES = {"speed": speed, "automatic": automatic}
+def hop(r):
+    p, a = MODEL["hop"], MODEL["hop"]["angle"]
+    total, angle, slow = r.f(D + 108), r.f(D + 36), np.minimum(r.f(896) / MODEL["speeds"]["reference_scale"], 1)
+    first = (r.state == 2) & (last(r.state) != 2) & r.one
+    on = (r.state == 2) & (last(r.state) == 2) & r.one
+    raw = np.sign(np.round(total - last(total)))
+    most = a["max_target"] * (a["slow_scale"] + (1 - a["slow_scale"]) * slow)
+    step = a["approach"] * (np.clip(a["per_stick_sum"] * total, -most, most) - last(angle))
+    lands = (last(r.state) == 2) & (r.state != 2) & r.one
+    drift, folds = lands & np.isin(r.state, DRIFT), lands & (r.state == 0)
+    return {
+        "sum at the press (0 or 4.5)": np.minimum(np.abs(total), np.abs(np.abs(total) - p["stick_sum_press"]))[first].tolist(),
+        "sum per update (0 or 1)": np.abs(total - last(total) - p["stick_sum_step"] * raw)[on].tolist(),
+        "angle": np.abs(np.clip(last(angle) + step, -9, 9) - angle)[on].tolist(),
+        "direction = sign of the sum": (np.where(r.state % 2 == 1, 1, -1) != np.sign(last(total)))[drift].astype(float).tolist(),
+        "folded landing, keep 0.98": np.abs(r.f(960) - MODEL["release"]["lateral_keep"])[folds & (total != 0)].tolist(),
+    }
+
+
+RULES = {"speed": speed, "automatic": automatic, "hop": hop}
 
 
 def work(args):

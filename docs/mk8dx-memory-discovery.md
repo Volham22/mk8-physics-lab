@@ -1892,3 +1892,29 @@ Worse: position in `drift-eval`, speed in `drift-release` (`mR1` 0.059 to 0.066;
 **Regression.** 40 of 41 scenario files score identically. The other is `drift-stage`: in `jA`, heading RMSE 30.8 to 22.8 and position 232 / 168 to 258 / 182. This says nothing about the law: `jA` hits a wall 100 updates before.
 
 **Remaining discrepancies.** No existing free run tests the limit: `jB` touches a boost panel and `cL2` reaches the grass before the 97th update. The next session records one. **Assumptions:** none added.
+
+### The stick sum of the hop (item 69)
+
+**Reading of the code** (`0x801820f0`, `0x80180818`). `D+108` is a signed sum of the raw stick. At the press it is 4.5 toward a stick beyond 0.1, else 0; every later hop update adds 1 toward the stick (a half stick counts as a full one). The angle closes 5% of the distance to `0.2 sum` per update, at most 0.07 rad. The target is at most 0.8, times `0.3 + 0.7 s / s_min` below the lowest drift speed `s_min`. At the landing the sign of the sum is the direction. `h` is read only there: without it, or when too slow, the angle folds into the motion with the swing and the grip of a release.
+
+**Check against the captures** (`drift_rules_check.py hop`, 126 runs).
+
+| rule | updates | difference |
+|---|---|---|
+| sum at the press is 0 or 4.5 | 116 | 0 |
+| sum per update is 0 or 1 | 1666 | 0 |
+| angle | 1666 | median 4e-9 rad, 90% 3e-4, 99% 0.033 |
+| direction is the sign of the sum | 112 | 0 |
+| folded landing keeps 0.98 (all too slow, `h` held) | 8 | 2e-8 |
+
+**Not seen in any capture, code only until the next session:** a stick reversed in the hop, and `h` let go in the hop.
+
+**Change.** `hop.stick_sum_press`, `hop.stick_sum_step`, `hop.angle` and `angle.max_step`; `hop.direction_window_updates` is gone. v5 took the first deflection as the direction, always aimed at 0.8, and ended the hop when `h` went up.
+
+**Metrics (before / after).** Heading RMSE, degrees: `pE` 1.07 / 0.79, `gH` 2.62 / 2.43 (better); `gI` 1.08 / 1.31, `nF` 0.32 / 0.37, `gJ` 28.0 / 28.6 (worse; `gJ` was far off already).
+
+`gI` is the one recorded late stick, so its result was looked at. In the capture the stick acts one update before the key delay of the model. With the stick one update earlier (a diagnostic, not stored) the largest error falls from 3.3 to 1.9 degrees with the new law and from 2.7 to 1.3 with the old one. So the key timing explains most of the error, but in this run the new law still scores slightly worse in the free run although its angle is exact per update.
+
+**Regression.** Tolerance verdicts are identical (6 of 9, 14 of 15, 9 of 9, 9 of 9, 10 of 10). 33 of 41 scenario files score identically.
+
+**Remaining discrepancies.** The game lands after 14 updates (82 hops), 15 (36), 16 (2) or more (4); the model has one fixed length. **Assumptions.** A `h` pressed again in the hop counts at the landing like one held throughout.

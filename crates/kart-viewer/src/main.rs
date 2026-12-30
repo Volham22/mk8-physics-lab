@@ -1008,7 +1008,12 @@ fn drift_line(law: &kd::DriftLaw, state: &kd::State) -> String {
     let Some(d) = state.drift else {
         return "none".to_string();
     };
-    let side = match d.dir {
+    // in a hop the stick sum so far is what a landing now would take
+    let side = match if d.phase == Phase::Hop {
+        d.stick_sum
+    } else {
+        d.dir
+    } {
         x if x > 0.0 => "left",
         x if x < 0.0 => "right",
         _ => "no direction yet",

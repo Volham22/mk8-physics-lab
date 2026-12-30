@@ -1740,6 +1740,58 @@ mod tests {
         assert_eq!((d.angle, d.charge), (0.0, 0.0));
     }
 
+    /// The drift state after 16 updates (the landing), with the stick `steer(k)` and `h` held for `held` updates.
+    fn landing(steer: impl Fn(u32) -> i8, held: u32) -> DriftState {
+        let p = params();
+        let mut s = at_speed(6.5);
+        for k in 0..16 {
+            s = p.step(&s, drift_input(steer(k), k < held));
+        }
+        s.drift.unwrap()
+    }
+
+    /// The sign of the stick sum (4.5 at the press, 1 per update after it) gives the direction (item 69).
+    #[test]
+    fn enough_opposite_stick_in_the_hop_reverses_the_drift() {
+        // 4.5 + 6 - 9 and 4.5 + 5 - 10
+        for (left_updates, sum) in [(7, 1.5), (6, -0.5)] {
+            let d = landing(|k| if k < left_updates { 1 } else { -1 }, 16);
+            assert_eq!(d.stick_sum, sum);
+            assert_eq!((d.phase, d.dir), (drift::Phase::Active, sum.signum()));
+        }
+    }
+
+    /// Run `gI`: the stick arrives after the press, and the stored angles are those of a target of 0.2 times the sum.
+    #[test]
+    fn a_late_stick_builds_the_hop_angle_slowly() {
+        let p = params();
+        let mut s = at_speed(5.7);
+        let mut angles = vec![];
+        for k in 0..15 {
+            s = p.step(&s, drift_input(if k >= 6 { -1 } else { 0 }, true));
+            angles.push(-s.drift.unwrap().angle.to_degrees());
+        }
+        for (got, want) in angles[6..]
+            .iter()
+            .zip([0.57, 1.69, 3.32, 5.45, 7.47, 9.39, 11.21, 12.94])
+        {
+            assert!((got - want).abs() < 0.01, "{got} {want}");
+        }
+    }
+
+    /// `h` counts only at the landing: without it the angle folds into the motion, with the grip loss of a release.
+    #[test]
+    fn letting_go_of_h_in_the_hop_folds_the_angle_at_the_landing() {
+        let held = landing(|_| 1, 16);
+        assert_eq!(held.phase, drift::Phase::Active);
+        let d = landing(|_| 1, 3);
+        assert_eq!((d.phase, d.angle), (drift::Phase::Released, 0.0));
+        assert_eq!((d.keep, d.hold), (0.98, 17));
+        assert!(d.boost.is_none());
+        assert!((d.swing + 0.012 * held.angle).abs() < 1e-9);
+        assert!(d.speed < held.speed);
+    }
+
     /// Runs `hold-away-a` and `mA`: the drift starts on the 42nd update of the stick; stored angles in radians.
     #[test]
     fn a_long_turn_starts_a_drift_by_itself() {
