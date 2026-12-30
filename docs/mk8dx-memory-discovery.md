@@ -1684,3 +1684,37 @@ A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`,
 **Regression.** No model change in this item.
 
 **Remaining discrepancies.** Half stick on the ground; grass, boost panels, walls and drops, which the simulation has no input for (`nK` reaches a panel in its tail: position z 29); every stage 3 drift crosses the drop. **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval4-*`. **From here on `nA` to `nL` and `oA` to `oG` are training data.**
+
+## Evaluation of drift model v3 in a new session (item 60, session `drift-v7`, 2026-12-30)
+
+**Session.** `captures/suyu-discovery-fw225-drift-v7/` (ignored): a new Suyu launch, the operator present. Game 4.0.0, the same emulator binary (`2b16baf5...+mk8lab.2`) and firmware 22.5.0, Stadium, 150cc Time Trial, Mario, standard kart and tyres, Super Glider. The kart object is at the same address (checked at the grid).
+
+**Freeze.** Model `77b8c6c`, plans `067a655` (`tools/plans/drift-eval-v5.json`), both committed before the session was launched. **No capture of this session was used to fit, and nothing was tuned on it.** The course, character and kart are those of the training data.
+
+**Data quality.** 12 of 12 plans recorded, one attempt each; keys within 2 updates of the delay model, none late.
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units).**
+
+| set | v3 | v2 |
+|---|---|---|
+| new conditions, 9 drifts in 8 runs | **9 pass** | 8 pass |
+| `pM`, stage 3 repeat (conditions already looked at) | fails | fails |
+
+**Free-run RMSE of the 8 runs with `h`, 6 updates before the press to 45 after the release.**
+
+| model | heading (degrees) | position x | position z | speed |
+|---|---|---|---|---|
+| no drift | 20.5 | 83.0 | 51.9 | 1.365 |
+| v2 | 4.7 | 24.4 | 15.5 | 1.008 |
+| v3 | **1.7** | **9.8** | **12.6** | **0.755** |
+
+- **Throttle let go:** `pC` heading RMSE 6.8 (v2) to 0.5. In the hop (`pD`) 9.1 to 0.7: the assumption that it acts at the landing holds in this run. v2 passes `pD` and `pE` in the tolerance table because that table stops at the release; its error comes after it.
+- **Lowest drift speed:** no drift in `pE`, a drift in `pF`, as predicted; `pE` 7.4 to 1.1.
+- **Automatic drift:** it starts at a sum of 30.37 to 30.39 in the three runs that reach 30 (`pH`, `pI`, `pL`). Maximum heading error in the window around the turn: `pH` 2.3 to 0.5, `pL` 1.8 to 0.5, **`pI` 1.5 to 2.5, worse**: a steering offset of 1.5 degrees exists before the drift, and the model starts it 1 to 2 updates early at the end of the window. The free runs from rest hardly change (heading RMSE about 0.9 in both models).
+- **`pG` does not test the start.** The kart takes a coin (reference 7.825 to 7.875). While the coin's short speed-up lasts, about 11 updates, the sum only decays, and it peaks at 29.96. No drift starts, which agrees with the rule. The simulation does not know about coins on the road.
+- **`pL`** passes with the largest errors (5.9 degrees, 29 units), the same in v2: its window is seeded inside the automatic drift, and a scenario seed holds no drift angle. Its tail ends at a wall.
+- **Failure: `pM`** (position error 218 units, heading 10.9 degrees). The kart flies over the drop at z = 790 during the drift, and the model has no height. A stage 3 drift on a flat road was not recorded in any session, so **the whole path of a stage 3 drift is not validated**. Its boost shows the gain and the cap, then a panel.
+
+**Regression.** No model change in this item.
+
+**Remaining discrepancies.** Drops, panels, grass, walls and coins during a drift; half stick on the ground (item 16). **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval5-*`. **From here on `pA` to `pM` are training data.**
