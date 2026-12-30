@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Fit the drift laws of `models/mk8dx-4.0.0-drift.v1.json` on the FIT set only (TODO 17.8).
 
+MODEL v1 ONLY: does not apply to `models/mk8dx-4.0.0-drift.v2.json`, which `kart-dynamics` uses (report section "Drift model v2").
+
 SUPERSEDED for the path, yaw and release laws by items 23 and 24 (`tools/drift_fit_23_24.py`, report section "Drift stick
 response and release"): `--out` would write the old schema (one slip offset, no jump, no release template) that the
 Rust model no longer reads, so it is refused. The printed fit values remain the 17.8 results.

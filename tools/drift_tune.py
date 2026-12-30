@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Coordinate search of the drift path and yaw parameters on the FIT scenarios only (TODO 17.8).
 
+MODEL v1 ONLY: does not apply to `models/mk8dx-4.0.0-drift.v2.json`, which `kart-dynamics` uses (report section "Drift model v2").
+It refuses to run: the v1 file is no longer compiled in, so no trial value would change a score.
+
 Runs `simulation-runner score` on a fit-only scenario file for each trial value of one parameter of
 `models/mk8dx-4.0.0-drift.v1.json` (the checked-in file is rewritten at the end; the model is compiled in, so every
 trial rebuilds). The objective is the mean of the fit group's heading, movement_x and movement_z RMSE, each divided by its value at the start. The held-out
@@ -32,6 +35,7 @@ def score(scen):
 
 
 def main():
+    raise SystemExit("drift_tune.py belongs to drift model v1, which kart-dynamics no longer compiles in")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scenarios", required=True)
     ap.add_argument("--passes", type=int, default=2)

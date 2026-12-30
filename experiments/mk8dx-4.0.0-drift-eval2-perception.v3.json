@@ -1,0 +1,121 @@
+{
+ "tolerances": {
+  "scenarios": "experiments/mk8dx-4.0.0-drift-eval2-scenarios.v1.ndjson",
+  "run": "captures/suyu-discovery-fw225-drift-v5",
+  "timing_updates": 4,
+  "radius_pct": 15,
+  "heading_deg": 8,
+  "position": 40,
+  "out": null
+ },
+ "rows": [
+  {
+   "id": "fA-drift",
+   "hold_updates": 74,
+   "heading_err_max": 10.930000000000007,
+   "heading_err_rms": 6.463056343348499,
+   "position_err_max": 21.530755005588464,
+   "radius_ref": 369.26022162246096,
+   "radius_model": 340.11662074619073,
+   "radius_err_pct": -7.892429016106487,
+   "stage1_timing_err_updates": null,
+   "pass": false
+  },
+  {
+   "id": "fB-drift",
+   "hold_updates": 71,
+   "heading_err_max": 3.1499999999999773,
+   "heading_err_rms": 1.4783293768571577,
+   "position_err_max": 3.7050348238387185,
+   "radius_ref": 1038.5224117668909,
+   "radius_model": 1074.420770778947,
+   "radius_err_pct": 3.4566763899664297,
+   "stage1_timing_err_updates": null,
+   "pass": true
+  },
+  {
+   "id": "fC-drift",
+   "hold_updates": 93,
+   "heading_err_max": 9.259999999999991,
+   "heading_err_rms": 7.218316605944625,
+   "position_err_max": 67.76683625193269,
+   "radius_ref": 613.5027466702887,
+   "radius_model": 607.6723311848871,
+   "radius_err_pct": -0.9503487175967064,
+   "stage1_timing_err_updates": null,
+   "pass": false
+  },
+  {
+   "id": "fD-drift",
+   "hold_updates": 111,
+   "heading_err_max": 1.3899999999999864,
+   "heading_err_rms": 0.8314778737557923,
+   "position_err_max": 3.6415908281237344,
+   "radius_ref": 646.9706219918977,
+   "radius_model": 650.8540175720307,
+   "radius_err_pct": 0.6002429551092666,
+   "stage1_timing_err_updates": null,
+   "pass": true
+  },
+  {
+   "id": "fE-drift",
+   "hold_updates": 86,
+   "heading_err_max": 1.6200000000000045,
+   "heading_err_rms": 1.0661155310665884,
+   "position_err_max": 6.195740715974259,
+   "radius_ref": 289.0489559589168,
+   "radius_model": 297.80019596008214,
+   "radius_err_pct": 3.027597858685633,
+   "stage1_timing_err_updates": 1.0999999999999943,
+   "pass": true
+  },
+  {
+   "id": "fF-drift",
+   "hold_updates": 75,
+   "heading_err_max": 1.9399999999999977,
+   "heading_err_rms": 1.0302381601681554,
+   "position_err_max": 2.7446492527839834,
+   "radius_ref": 2056.23312109037,
+   "radius_model": 2047.109687781861,
+   "radius_err_pct": -0.4436964473984756,
+   "stage1_timing_err_updates": null,
+   "pass": true
+  },
+  {
+   "id": "fG-drift",
+   "hold_updates": 55,
+   "heading_err_max": 1.0200000000000102,
+   "heading_err_rms": 0.6026743429385101,
+   "position_err_max": 1.4251363740069696,
+   "radius_ref": null,
+   "radius_model": null,
+   "radius_err_pct": null,
+   "stage1_timing_err_updates": null,
+   "pass": true
+  },
+  {
+   "id": "fG-drift2",
+   "hold_updates": 54,
+   "heading_err_max": 4.810000000000002,
+   "heading_err_rms": 3.6303285230382647,
+   "position_err_max": 85.55587831087654,
+   "radius_ref": null,
+   "radius_model": null,
+   "radius_err_pct": null,
+   "stage1_timing_err_updates": null,
+   "pass": false
+  },
+  {
+   "id": "fH-drift",
+   "hold_updates": 53,
+   "heading_err_max": 5.299999999999983,
+   "heading_err_rms": 2.414357213569894,
+   "position_err_max": 1.8562219655042116,
+   "radius_ref": null,
+   "radius_model": null,
+   "radius_err_pct": null,
+   "stage1_timing_err_updates": null,
+   "pass": true
+  }
+ ]
+}

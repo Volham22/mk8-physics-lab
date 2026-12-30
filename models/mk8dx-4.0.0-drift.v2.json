@@ -21,7 +21,7 @@
    "fH"
   ],
   "session": "captures/suyu-discovery-fw225-drift-v5",
-  "note": "Constants read from the per-update recurrences of the game's own state variables in the physics block (tools/drift_state.py); only speed.*, release.swing_drag, the two yaw gains and the airborne stick rate are regressions. f* are training data. u*, v*, e* were not used for these constants but had been used for v1, so they are not blind."
+  "note": "Constants read from the per-update recurrences of the game's own state variables in the physics block (tools/drift_state.py); only speed.*, release.swing_drag, the two yaw gains and the airborne stick rate are regressions. The charge rule and the landing count were checked on every block run of drift-v3 to drift-v5 (item 51). All drift captures up to drift-v5 are training data. u*, v*, e* were not used for these constants but had been used for v1, so they are not blind."
  },
  "parameters": {
   "hop": {

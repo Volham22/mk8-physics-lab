@@ -1466,3 +1466,73 @@ On the plain hits the law keeps the improvement of the training contacts (in-sam
 **Regression.** The `model` candidate and the 52-stretch and held-out scenario files are unchanged (checked in item 43); the fresh session changes nothing in the model.
 
 **Remaining discrepancies.** Rebound hits (head-on, `x` above 0.8) and the heading kick (instant turn by a fixed fraction, wrong for glancing hits and at the 0.8 s taps); the drift hit is not modelled; the reverse speed law is weak (settled ratio fit rms 0.31); position error 14 to 19 units over 45 updates; a plaza wall, a right-wall drift and later contacts of a slide are not covered. **Assumptions** as in item 43. **Not done: the operator's perception check in the viewer** (`cargo run -p kart-viewer -- --replay experiments/mk8dx-4.0.0-wall-eval-scenarios.v1.ndjson wall-eval-v1-ev-L-0.42-s7-341 --wall-law`, then the same without `--wall-law`; blue = recording, red slab = wall); it needs a person to look. The fresh runs are training data from now on for any change to the law.
+
+## Drift model v2 (items 48 to 51, 2026-12-30)
+
+`models/mk8dx-4.0.0-drift.v2.json`, code `crates/kart-dynamics/src/drift.rs`, analysis `tools/drift_state.py`. v1 fitted measured curves with tables (yaw kick, yaw target and slip target per stick, release yaw template). v2 follows the state variables the game itself keeps in the kart object, and those tables are gone. Game 4.0.0, `main` build `2c336a9b...`, Mario Kart Stadium, 150cc Time Trial, Mario, standard kart, tires and glider, keyboard.
+
+**Every number in this section is in-sample. v2 has no fresh evaluation.** `u*`, `v*`, `e*`, `f*` and `mR*` were all used to build v1 or v2. The constants were read from `f*`; the charge rule and the landing were checked on all block runs of `drift-v3` to `-v5`. The fresh evaluation is item 53, with the plans of item 52.
+
+**Experiments.** Offline only, no new recording: the 2 KB memory blocks of `drift-v5` (`fA` to `fH`; the rule check leaves out `fD`, which hits an obstacle), then of `drift-v3` and `-v4`. One sample per game update, paired with the chassis matrix that the steering capture holds for the same movement value.
+
+### Field map (observation; offsets from the kart object, `0x216372CE68` in these sessions, block offset = kart offset + 104)
+
+| Offset | Field | Offset | Field |
+|---|---|---|---|
+| +764 | direction of motion `d` (vec3) | +1364 | movement (vec3) |
+| +800 | ground up (vec3) | +1592 | step of the drift angle |
+| +848, +860 | lateral velocity, two parts (vec3 each) | +1596 | drift angle, radians, negative for Left |
+| +872 | filtered stick, negative for Left | +1616 | yaw every drift has |
+| +892 | speed `s` along `d` | +1620 | its ramp, 0 to 1 |
+| +936 | yaw from the stick | +1632 | swing back after a release |
+| +940 | yaw of `d`, radians per update | +1644, +1648 | rotation away from the drift after the landing: this update, sum |
+| +960, +972 | lateral grip, hold timer | +1672 | drift charge |
+
+The names are interpretations. The addresses are session-local (the resolver is still an open item).
+
+### Rules
+
+`d` is not the direction of travel. In every phase `movement = s d + lateral` and `chassis heading = d + angle`. Per update, in the drift frame (toward the drift = +):
+
+- **Hop:** the angle grows by 0.04, then by 0.95 times the last step. The filtered stick goes to 0.35 times the stick at a rate that depends on the speed. The direction is set by the first stick within 17 updates.
+- **Drift angle:** `angle += max(0.1 (0.8 - angle), 0.001)`, up to 0.8 rad (45.8 degrees).
+- **Yaw of `d`:** `gain(s) x filtered stick + 0.015 ramp^2 - counter`. The filter is 0.9 per update, the ramp rises by 0.7/15, a half stick is worth +0.25 toward and -0.75 away. The counter is `max(0.07 (0.53 - sum), 0.001)`.
+- **Lateral velocity:** `keep (lateral + s (last d - d))`, `keep` = 0.75 + 0.04 in a drift.
+- **Release:** `d` jumps to the chassis heading. A swing of 0.012 times the angle turns the chassis back and decays by 0.94. `keep` is 0.98 for 18 updates (20 with a boost), then falls by 0.005 per update.
+- **Charge:** +5 on every update where the received stick is fully toward the drift, +2 on every other one.
+- **Boost, stage 1:** +0.1335 per update for 32 updates, then 0.98 per update above the throttle limit.
+
+**How well they hold (observation, `drift_state.py check`, seven runs).** Largest difference against the stored value: angle and hop step below 1e-7 (2.4e-4 in `fE`), ramp, base yaw, counter and total yaw below 2e-8, lateral velocity 0.006 to 0.07, chassis heading 0.6 to 2.0 degrees, charge 0. **Regressions, not read from memory:** the two yaw gains, the airborne stick rate, the three speed terms and the swing drag. **One run only (`fE`):** the boost gain, its 32 updates and the 0.98.
+
+### Offline checks (item 51, `drift_state.py drifts` and `lean`)
+
+- **Charge rule corrected.** The section on item 17.6 says "+5 for the first 6 updates in every drift". That is wrong: it was the 0.35 s entry stick of the plans, which lasts 5 or 6 updates past the landing. `fA` lands with the stick half out and charges +2 from the first update. The rule above gives 2552 of 2552 steps in 38 drifts.
+- **Landing.** 14 airborne updates in 19 hops, 15 in 11. A ballistic flight (the recorded take-off, gravity -0.1502, a straight ground line between take-off and landing) gives the exact count in 22 of 30 and within 1 in 29; flat ground gives 14. So the count is terrain. The model keeps 16 updates from the press to the first drift update: with 15 the heading RMSE of `v*` goes from 0.69 to 1.31 and one more window fails. The recorded heading belongs to `d` and the angle of the update before, so heading fits best one update later than movement.
+- **Heading offset (0.86 degrees RMS, up to 2.1 on `e*` and `f*`; samples above 3 were left out as contacts).** It follows the roll of the chassis body, up to 16 degrees with the stick out. `offset' = 0.991 offset - 0.092 roll - 0.010` (roll as a sine), fitted on `r*`, `c*` and `m*`, leaves 0.35 degrees on `e*` and `f*`. Hypothesis: body attitude outside the drift state. Not modelled.
+- **`mR4`** (heading RMSE 14.8 degrees in v1, 13.5 in v2; the other `mR*` are at most 0.9 in v2) is not a drift law error. It starts in an automatic drift, is on grass from the hop on, and the game ends the drift by itself after 27 updates while the model drifts on and boosts.
+- **New: grass ends a drift.** Six drifts ended while `h` was held and no wall was near; all six were on grass (mesh code 6) for their last 4 to 18 updates. The condition is not known.
+- **New: a drift without `h`.** After 42 to 64 updates of full stick on the ground the game starts a slower drift by itself (first step 0.008, charge +2 per update). Not modelled (item 57).
+
+### Metrics (free runs, 6 updates before the press to 45 after the release; last v1 at `b6be626` / v2)
+
+| set (all in-sample) | heading RMSE | position x | position z | speed |
+|---|---|---|---|---|
+| `u*` | 3.22 / 1.34 | 20.1 / 10.2 | 7.4 / 4.8 | 0.187 / 0.162 |
+| `v*` | 2.47 / 0.69 | 12.3 / 3.4 | 6.9 / 3.4 | 0.140 / 0.083 |
+| `e*` | 3.22 / 2.32 | 16.2 / 15.6 | 6.7 / 4.2 | 0.739 / 0.674 |
+| `f*` | 4.45 / 3.91 | 25.9 / **27.2** | 19.0 / **20.9** | 0.372 / 0.364 |
+| `mR*` | 6.99 / 6.14 | 16.7 / 14.3 | 58.3 / 57.9 | 1.178 / 1.118 |
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units): 14 of 18 windows, the same as v1.** The four failures are the same windows in both: `eB` drift 3 and `fG` drift 2 (seeded in the middle of a release), `fA` and `fC` (late keys). In the 14 others the largest heading error is at most 3.1 (v1: 5.4), except `fH` (4.7 to 5.3, worse); the position error is at most 7 units except `eB` drift 2 (13 to 21, worse). Position on `f*` is worse because of `fC` (63 to 68) and `fG` drift 2 (73 to 86).
+
+**Order of the changes.** Path, yaw, hop, release. The yaw law alone made the model worse (`v*` heading 5.94, against 2.47 in v1), because the hop still handed it a state from the old kick table. Yaw and hop therefore went in together, which departs from the rule of one subsystem at a time. The intermediate scores were noted in `TODO.md` (item 49) but not saved as files.
+
+**Correction to `docs/drift-model-plan.md`.** The plan gives the v1 path law a slip RMSE of 0.81 degrees on `u*`, where the report says 0.58. The plan's script looks for `half_stick`, but the scenario files hold `stick_scale`, so it scored the half-stick runs as full stick. Corrected, v1 gets 0.60 / 0.54 / 0.83 / 0.84 on `u*` / `v*` / `e*` / `f*` against 0.46 / 0.51 / 0.99 / 0.85 for the plan's candidate: no clear lead. The candidate was not used.
+
+**Regression.** Outputs of `simulation-runner score` compared with v1 (`cmp`): all files without a drift are byte-identical. `wall-eval` changes only in its 2 drift windows (speed 2.60 to 2.39, position x 108.7 to 95.8, heading 11.3 to 12.9, worse). The charge rule changes no score. The workspace tests, `cargo fmt` and `clippy` pass.
+
+**Files.** `experiments/mk8dx-4.0.0-drift-score.v4.json`, `-drift-eval-score.v3.json`, `-drift-eval2-score.v3.json`, `-drift-release-score.v3.json`, `-drift-perception.v3.json`, `-drift-eval2-perception.v3.json`. The number at the end counts the score file, not the model: these six are model v2, every lower one is model v1. `tools/drift_fit.py`, `drift_tune.py` and `drift_fit_23_24.py` belong to v1 and are marked so.
+
+**Remaining discrepancies.** (1) Late keys and windows seeded in a release still count as model errors (item 32). (2) Grass, slopes, walls and the automatic drift are not modelled. (3) Stages 2 and 3 are untested `PRMT` values. (4) The hop is always 16 updates, whatever the terrain. (5) The chassis heading leaves out the one-update lag and the body roll.
+
+**Assumptions added.** The stored variables are what the game uses to move the kart, not copies made for display (they reproduce the movement, but no code was traced). The constants hold for other speeds, sticks and drift lengths than those recorded; for other karts they are unknown. The half-stick values 0.25 and -0.75 hold for the keyboard's `d` modifier only; other partial sticks are unmeasured.
