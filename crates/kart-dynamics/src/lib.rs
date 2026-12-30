@@ -62,6 +62,7 @@ pub struct Input {
     pub brake: bool,
     /// +1 Left, -1 Right, 0 straight. Full deflection only.
     pub steer: i8,
+    /// What the game stores: `Road` while the kart is in the air (from the 7th update of a hop, in `cT1` and `cT2`).
     pub surface: Surface,
     /// The Mushroom is used at this update (the key press as it reaches the game).
     pub item: bool,
@@ -108,6 +109,8 @@ pub struct State {
     pub drift: Option<DriftState>,
     /// `h` was held at the previous update (a press is the edge).
     pub drift_held: bool,
+    /// The stick held over the last updates, which starts the automatic drift (`DriftLaw::stick_sum`), + is Left.
+    pub stick_sum: f64,
 }
 
 impl State {
@@ -124,6 +127,7 @@ impl State {
             boost_decay: false,
             drift: None,
             drift_held: false,
+            stick_sum: 0.0,
         }
     }
 }
@@ -487,6 +491,15 @@ impl Params {
         interp(&dir.knots, &dir.rate_limit, speed.abs())
     }
 
+    /// The filtered stick one update later: a fast approach while a key is down, a slow release.
+    fn filtered_stick(dir: &DirectionSteering, stick: f64, speed: f64, steer: i8) -> f64 {
+        if steer != 0 {
+            stick + dir.a_on * (f64::from(steer) - stick)
+        } else {
+            stick * (1.0 - (dir.a_off_intercept + dir.a_off_slope * speed.abs()))
+        }
+    }
+
     /// Speed change from the drive law before turn drag, from the speed of the last update.
     fn drive(&self, v: f64, input: Input) -> f64 {
         let off = input.surface == Surface::OffRoad;
@@ -549,54 +562,68 @@ impl Params {
             boost_decay: false,
             drift: None,
             drift_held: false,
+            stick_sum: 0.0,
         }
     }
 
     /// Advances the kart by one game update: the ground laws, with the drift laws on top when a drift
-    /// is running or `h` goes down at speed (the hop). Without `h` the result is the ground step alone.
+    /// is running, `h` goes down at speed (the hop) or a long turn at full stick starts a drift by itself. Otherwise the
+    /// result is the ground step alone.
     pub fn step(&self, state: &State, input: Input) -> State {
         let mut next = self.step_ground(state, input);
         next.drift_held = input.drift;
         let pressed = input.drift && !state.drift_held && !input.airborne;
         // A new press during the release (and its boost) starts a new hop from the current state.
-        let drifting = match state.drift {
-            Some(d) if d.phase == drift::Phase::Released && pressed => self
-                .drift
-                .press(state.speed, state.heading_deg, state.movement)
-                .or(Some(d)),
-            Some(d) => Some(d),
-            None if pressed => self
-                .drift
-                .press(state.speed, state.heading_deg, state.movement),
-            None => None,
+        let entry = drift::Entry {
+            speed: state.speed,
+            heading_deg: state.heading_deg,
+            movement: state.movement,
+            stick: state.stick,
+            off_road: input.surface == Surface::OffRoad,
         };
+        let drifting = match state.drift {
+            Some(d) if pressed && !matches!(d.phase, drift::Phase::Hop | drift::Phase::Active) => {
+                self.drift.press(&entry, Some(d)).or(Some(d))
+            }
+            None if pressed => self.drift.press(&entry, None),
+            d if self.drift.starts_automatic(state.stick_sum)
+                && !input.airborne
+                && !d.is_some_and(|d| self.blocks_automatic(&d)) =>
+            {
+                self.drift.start_automatic(&entry, state.stick_sum, d).or(d)
+            }
+            d => d,
+        };
+        next.stick_sum = self.next_stick_sum(state, input, drifting);
         let Some(d) = drifting else {
             return next;
         };
-        let prev = drift::Frame {
-            speed: state.speed,
-            yaw_rate: state.yaw_rate,
-            heading_deg: state.heading_deg,
-            movement: state.movement,
-        };
-        let ground = drift::Frame {
-            speed: next.speed,
-            yaw_rate: next.yaw_rate,
-            heading_deg: next.heading_deg,
-            movement: next.movement,
-        };
+        let forward = &self.steering.forward;
         let out = self.drift.step(
             d,
-            &prev,
-            &ground,
+            state.heading_deg,
             drift::DriftInput {
                 steer: input.steer,
                 half_stick: input.half_stick,
                 held: input.drift,
+                throttle: input.throttle,
+                brake: input.brake,
+                off_road: input.surface == Surface::OffRoad,
+                throttle_rate: self.longitudinal.rate,
                 drive: &|v| self.drive(v, input),
                 limit: self.speed_limit(),
+                ground_boost_cap: if (1..=self.boost.duration_updates).contains(&state.boost_timer)
+                {
+                    self.boost.cap_scale * self.speed_limit()
+                } else {
+                    0.0
+                },
+                ground_yaw: &|v| Self::rate_limit(forward, v),
+                ground_stick: &|stick, v, steer| Self::filtered_stick(forward, stick, v, steer),
+                turn_drag: self.steering.turn_drag.c,
             },
         );
+        next.stick = out.stick;
         next.speed = out.speed;
         next.yaw_rate = out.yaw_rate;
         next.heading_deg = out.heading_deg;
@@ -610,10 +637,27 @@ impl Params {
         next
     }
 
+    /// The phases in which no automatic drift starts.
+    fn blocks_automatic(&self, d: &DriftState) -> bool {
+        d.boost.is_some() || !matches!(d.phase, drift::Phase::Released | drift::Phase::Fading)
+    }
+
+    fn next_stick_sum(&self, state: &State, input: Input, drifting: Option<DriftState>) -> f64 {
+        if drifting.is_some_and(|d| self.blocks_automatic(&d) && d.boost.is_none()) {
+            return 0.0;
+        }
+        let speed = state.drift.map_or(state.speed, |d| d.speed);
+        let counts = speed > self.drift.min_drift_speed(self.speed_limit())
+            && state.boost_timer == 0
+            && !input.airborne
+            && !drifting.is_some_and(|d| d.boost.is_some());
+        let stick = f64::from(input.steer) * if input.half_stick { 0.5 } else { 1.0 };
+        self.drift.stick_sum(state.stick_sum, stick, counts)
+    }
+
     fn step_ground(&self, state: &State, input: Input) -> State {
         let turn = &self.steering.turn_drag;
         let steering = input.steer != 0;
-        let u = f64::from(input.steer);
 
         // Turn drag state, then speed from the previous speed.
         let turn_loss = if steering {
@@ -673,13 +717,11 @@ impl Params {
             1.0
         };
         let dir = self.direction(sign);
-        let (stick, b) = if steering {
-            (state.stick + dir.a_on * (u - state.stick), dir.b_on)
+        let stick = Self::filtered_stick(dir, state.stick, speed, input.steer);
+        let b = if steering {
+            dir.b_on
         } else {
-            (
-                state.stick * (1.0 - (dir.a_off_intercept + dir.a_off_slope * speed.abs())),
-                dir.b_off_intercept + dir.b_off_slope * speed.abs(),
-            )
+            dir.b_off_intercept + dir.b_off_slope * speed.abs()
         };
         let target = sign * Self::rate_limit(dir, speed) * stick;
         let yaw_rate = state.yaw_rate + b * (target - state.yaw_rate);
@@ -721,6 +763,7 @@ impl Params {
             boost_decay,
             drift: state.drift,
             drift_held: state.drift_held,
+            stick_sum: state.stick_sum,
         }
     }
 }
@@ -1283,7 +1326,7 @@ mod tests {
         assert!(law.main_build_id.starts_with("2c336a9b"));
         assert!(
             DriftLaw::from_json(
-                &include_str!("../../../models/mk8dx-4.0.0-drift.v1.json")
+                &include_str!("../../../models/mk8dx-4.0.0-drift.v6.json")
                     .replace("\"synthetic\": false", "\"synthetic\": true")
             )
             .is_err()
@@ -1338,9 +1381,10 @@ mod tests {
                 .drift
                 .is_some_and(|d| d.phase == drift::Phase::Active)
         );
-        assert!(
-            run(30).drift.is_none(),
-            "a stick 30 updates after h gives ordinary steering"
+        assert_eq!(
+            run(30).drift.unwrap().phase,
+            drift::Phase::Released,
+            "a stick 30 updates after h gives ordinary steering with less grip"
         );
     }
 
@@ -1367,7 +1411,7 @@ mod tests {
         let mut charge = 0.0;
         let mut crossed = Vec::new();
         for n in 0..200u32 {
-            charge += law.charge_step(n, 1.0);
+            charge += law.charge_step(1.0);
             for (i, t) in [244.0, 518.0, 792.0].iter().enumerate() {
                 if charge >= *t && crossed.len() == i {
                     crossed.push(n + 1);
@@ -1378,9 +1422,10 @@ mod tests {
         assert_eq!(crossed, vec![49, 104, 159]);
         assert_eq!(law.stage(243.0), None);
         assert_eq!(law.stage(244.0), Some(0));
-        // other sticks charge at 2 per update after the first 6 updates
-        assert_eq!(law.charge_step(10, 0.5), 2.0);
-        assert_eq!(law.charge_step(2, 0.0), 5.0);
+        // any other stick charges at 2 per update, from the landing on (run `fA`: half out at the landing)
+        for x in [0.5, 0.0, -0.5, -1.0] {
+            assert_eq!(law.charge_step(x), 2.0);
+        }
     }
 
     #[test]
@@ -1409,25 +1454,97 @@ mod tests {
         );
     }
 
+    /// The speed law of the code (item 68): 0.015 of the gap to the limit, at most 0.085, times the cosine between the
+    /// chassis of the update before and the velocity; a turn drag only with the stick toward the drift.
     #[test]
-    fn a_stick_change_in_a_drift_jumps_the_yaw_rate_before_it_relaxes() {
+    fn a_drift_gains_speed_by_its_own_rate_and_the_alignment() {
         let p = params();
-        let mut s = at_speed(5.5);
-        for _ in 0..40 {
+        let mut s = at_speed(6.5);
+        for _ in 0..60 {
             s = p.step(&s, drift_input(1, true));
         }
-        let before = s.yaw_rate;
-        s = p.step(&s, drift_input(-1, true));
-        // 0.65 per unit of stick change, and the relaxation toward the new target on top
-        assert!(
-            before - s.yaw_rate > 1.0,
-            "yaw rate {before} -> {}",
-            s.yaw_rate
-        );
+        for steer in [1, -1] {
+            let next = p.step(&s, drift_input(steer, true));
+            // two updates, so that the filtered stick has the sign of the key
+            let after = p.step(&next, drift_input(steer, true));
+            let (before, d) = (next.drift.unwrap(), after.drift.unwrap());
+            let drag = if steer > 0 {
+                0.002 * before.speed * (before.speed * d.stick * d.stick / 7.825).min(1.0)
+            } else {
+                0.0
+            };
+            let v = before.speed - drag;
+            let (dir, chassis) = (d.direction_deg.to_radians(), next.heading_deg.to_radians());
+            let velocity = [v * dir.sin() + d.lateral[0], v * dir.cos() + d.lateral[1]];
+            let cosine = (velocity[0] * chassis.sin() + velocity[1] * chassis.cos())
+                / velocity[0].hypot(velocity[1]);
+            assert!(cosine < 0.9, "sliding: {cosine}");
+            let gain = (0.015 * (7.825 - v)).min(0.085) * cosine;
+            assert!((d.speed - v - gain).abs() < 1e-9, "steer {steer}");
+        }
     }
 
     #[test]
-    fn a_stick_change_inside_the_entry_table_acts_too() {
+    fn a_stick_change_in_a_drift_turns_the_kart_less_within_two_updates() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        for _ in 0..60 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        let before = s.yaw_rate;
+        for _ in 0..2 {
+            s = p.step(&s, drift_input(-1, true));
+        }
+        // toward 0.0097 and away 0.0092 radians per update at full stick, with a filter that covers 99% in two updates
+        let change = before - s.yaw_rate;
+        assert!((1.0..1.2).contains(&change), "yaw rate change {change}");
+    }
+
+    /// The recurrences read from the game's memory (report section "Drift model v2"), against the values it stored in run `fG`.
+    #[test]
+    fn the_drift_angle_follows_the_recorded_values() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        let mut angles = Vec::new();
+        for _ in 0..90 {
+            s = p.step(&s, drift_input(1, true));
+            angles.push(s.drift.unwrap().angle);
+        }
+        // update after the press (0 is the press itself): stored angle in radians
+        for (k, stored) in [
+            (1, 0.04),
+            (8, 0.26926),
+            (15, 0.42937),
+            (16, 0.46643),
+            (30, 0.72369),
+        ] {
+            assert!(
+                (angles[k] - stored).abs() < 2e-4,
+                "update {k}: {} against {stored}",
+                angles[k]
+            );
+        }
+        assert_eq!(*angles.last().unwrap(), 0.8, "the angle stops at 0.8 rad");
+    }
+
+    #[test]
+    fn a_release_turns_the_motion_to_the_chassis_and_keeps_the_movement() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        for _ in 0..60 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        let (h, m) = (s.heading_deg, s.movement);
+        s = p.step(&s, drift_input(0, false));
+        let d = s.drift.unwrap();
+        assert_eq!(d.phase, drift::Phase::Released);
+        assert_eq!(d.angle, 0.0);
+        assert!((s.heading_deg - h).abs() < 1.5, "the chassis does not jump");
+        assert!((s.movement[0] - m[0]).hypot(s.movement[2] - m[2]) < 0.3);
+    }
+
+    #[test]
+    fn a_stick_change_right_after_the_landing_acts_too() {
         let p = params();
         let yaw_at_32 = |change_at: usize| {
             let mut s = at_speed(5.5);
@@ -1436,7 +1553,7 @@ mod tests {
             }
             s.yaw_rate
         };
-        // a change 5 updates after the landing (inside the 20-update table) and one 10 updates later both end below the no-change yaw
+        // a change 5 updates after the landing and one 10 updates later both end below the no-change yaw
         let none = yaw_at_32(99);
         assert!(yaw_at_32(18) < none - 0.5, "{} vs {none}", yaw_at_32(18));
         assert!(yaw_at_32(28) < none - 0.5);
@@ -1478,6 +1595,409 @@ mod tests {
         assert_eq!(s.drift.unwrap().phase, drift::Phase::Released);
         s = p.step(&s, drift_input(1, true));
         assert_eq!(s.drift.unwrap().phase, drift::Phase::Hop);
+    }
+
+    /// Drifts for `hold` updates from `speed`, then lets go of `h`; the speeds along the motion from the release on.
+    fn speeds_after(hold: u32, updates: u32) -> Vec<f64> {
+        let p = params();
+        let mut s = at_speed(6.0);
+        for _ in 0..hold {
+            s = p.step(&s, drift_input(1, true));
+        }
+        (0..updates)
+            .map(|_| {
+                s = p.step(&s, drift_input(0, false));
+                s.drift.map_or(s.speed, |d| d.speed)
+            })
+            .collect()
+    }
+
+    /// Runs `fE`, `lD` and `lA` (tools/drift_boost_check.py): the length counts the update of the release.
+    #[test]
+    fn each_boost_stage_has_its_length_and_they_share_a_cap() {
+        for (hold, length) in [(70, 33), (125, 96), (180, 159)] {
+            let v = speeds_after(hold, 200);
+            let end = (1..v.len())
+                .find(|&k| (v[k] / v[k - 1] - 0.98).abs() < 1e-3)
+                .unwrap();
+            assert_eq!(end, length, "held for {hold} updates");
+            let top = v.iter().copied().fold(0.0, f64::max);
+            // stage 1 ends just before the cap from this entry speed
+            assert!((8.72..8.72491).contains(&top), "top speed {top}");
+        }
+    }
+
+    /// Runs `oE`, `oF` and `oG`: at full stick the speed gains 0.1235 per update up to the cap and stays there.
+    #[test]
+    fn steering_does_not_slow_a_boosted_kart() {
+        let p = params();
+        let mut s = at_speed(5.5);
+        for _ in 0..180 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        for _ in 0..100 {
+            s = p.step(&s, drift_input(-1, false));
+        }
+        let d = s.drift.unwrap();
+        assert!(d.boost.is_some());
+        assert!((d.speed - 1.115 * 7.825).abs() < 1e-3, "{}", d.speed);
+    }
+
+    /// Run `qG`: at the boost cap the kart still slides, and the whole movement stays at the cap (8.725), not only its forward
+    /// part. The speed along the direction of motion and the lateral velocity are not changed by it.
+    #[test]
+    fn the_whole_movement_stays_below_the_cap_of_a_boost() {
+        let p = params();
+        let mut s = at_speed(6.5);
+        for _ in 0..125 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        let cap = 1.115 * 7.825;
+        let mut sliding = 0;
+        for _ in 0..95 {
+            s = p.step(&s, drift_input(-1, false));
+            let d = s.drift.unwrap();
+            let u = [
+                d.direction_deg.to_radians().sin(),
+                d.direction_deg.to_radians().cos(),
+            ];
+            let along = d.speed + d.lateral[0] * u[0] + d.lateral[1] * u[1];
+            // the length alone may be above the cap: the game tests the part along the direction
+            let moved = s.movement[0] * u[0] + s.movement[2] * u[1];
+            assert!(moved < cap + 1e-9, "{moved}");
+            if along > cap + 0.05 {
+                sliding += 1;
+                assert!((d.path_speed - cap).abs() < 1e-9);
+            }
+        }
+        assert!(sliding > 0, "the cap never acted");
+        // after the boost the cap falls by 0.2 per update to the throttle limit
+        let mut caps = Vec::new();
+        for _ in 0..8 {
+            s = p.step(&s, drift_input(0, false));
+            caps.extend(s.drift.map(|d| d.cap));
+        }
+        assert!((caps[0] - cap).abs() < 1e-9, "the last boosted update");
+        for (k, want) in [(1, cap - 0.2), (4, cap - 0.8), (5, 7.825)] {
+            assert!((caps[k] - want).abs() < 1e-9, "{k}: {}", caps[k]);
+        }
+    }
+
+    /// The timer at kart +972 on the update of the release, all block captures: 17 without a stage and for stage 2, 19 for
+    /// stages 1 and 3.
+    #[test]
+    fn the_grip_hold_after_a_release_depends_on_the_stage() {
+        let p = params();
+        for (updates, stage, hold) in [
+            (40, None, 17),
+            (70, Some(0), 19),
+            (125, Some(1), 17),
+            (180, Some(2), 19),
+        ] {
+            let mut s = at_speed(5.5);
+            for _ in 0..updates {
+                s = p.step(&s, drift_input(1, true));
+            }
+            s = p.step(&s, drift_input(0, false));
+            let d = s.drift.unwrap();
+            assert_eq!(d.boost.map(|b| b.0), stage);
+            assert_eq!(d.hold, hold, "stage {stage:?}");
+        }
+    }
+
+    /// Run `lG`: the drift ends at once and the charge (380) gives no boost.
+    #[test]
+    fn letting_go_of_the_throttle_ends_a_drift_without_a_boost() {
+        let p = params();
+        let mut s = at_speed(6.0);
+        for _ in 0..90 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        assert!(s.drift.unwrap().charge > 244.0);
+        s = p.step(
+            &s,
+            Input {
+                throttle: false,
+                ..drift_input(1, true)
+            },
+        );
+        let d = s.drift.unwrap();
+        assert_eq!(d.phase, drift::Phase::Released);
+        assert!(d.boost.is_none());
+        for _ in 0..40 {
+            s = p.step(&s, drift_input(1, true));
+            assert!(s.drift.is_none_or(|d| d.phase != drift::Phase::Active));
+        }
+    }
+
+    /// Run `gJ`: a landing below half the reference speed starts no drift.
+    #[test]
+    fn a_slow_landing_starts_no_drift() {
+        let p = params();
+        let mut s = at_speed(1.9);
+        for _ in 0..16 {
+            s = p.step(&s, drift_input(-1, true));
+        }
+        let d = s.drift.unwrap();
+        assert_eq!(d.phase, drift::Phase::Released);
+        assert_eq!((d.angle, d.charge), (0.0, 0.0));
+    }
+
+    /// The drift state after 16 updates (the landing), with the stick `steer(k)` and `h` held for `held` updates.
+    fn landing(steer: impl Fn(u32) -> i8, held: u32) -> DriftState {
+        let p = params();
+        let mut s = at_speed(6.5);
+        for k in 0..16 {
+            s = p.step(&s, drift_input(steer(k), k < held));
+        }
+        s.drift.unwrap()
+    }
+
+    /// The sign of the stick sum (4.5 at the press, 1 per update after it) gives the direction (item 69).
+    #[test]
+    fn enough_opposite_stick_in_the_hop_reverses_the_drift() {
+        // 4.5 + 6 - 9 and 4.5 + 5 - 10
+        for (left_updates, sum) in [(7, 1.5), (6, -0.5)] {
+            let d = landing(|k| if k < left_updates { 1 } else { -1 }, 16);
+            assert_eq!(d.stick_sum, sum);
+            assert_eq!((d.phase, d.dir), (drift::Phase::Active, sum.signum()));
+        }
+    }
+
+    /// Runs `dB` and `dF` of drift-v1: a hop without a direction loses grip too, for a shorter hold (item 70).
+    #[test]
+    fn a_plain_hop_loses_grip_at_the_landing() {
+        let p = params();
+        let mut s = at_speed(6.5);
+        let mut keeps = vec![];
+        for _ in 0..80 {
+            s = p.step(&s, drift_input(0, true));
+            keeps.push(s.drift.map(|d| d.keep));
+        }
+        assert_eq!(keeps[14], Some(0.75));
+        assert_eq!(&keeps[15..17], &[Some(0.98); 2]);
+        assert!((keeps[17].unwrap() - 0.975).abs() < 1e-9);
+        // 46 steps of 0.005
+        assert!(keeps[61].is_some() && keeps[62].is_none(), "{keeps:?}");
+        assert!((s.heading_deg - 180.0).abs() < 1e-9);
+    }
+
+    /// A drift to the Left on the road for 40 updates, then `updates` with `h` held on grass.
+    fn drift_onto_grass(updates: u32) -> Vec<State> {
+        let p = params();
+        let mut s = at_speed(6.5);
+        for _ in 0..40 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        (0..updates)
+            .map(|_| {
+                s = p.step(
+                    &s,
+                    Input {
+                        surface: Surface::OffRoad,
+                        ..drift_input(1, true)
+                    },
+                );
+                s.clone()
+            })
+            .collect()
+    }
+
+    /// X ended at their 12th update on grass (item 66).
+    #[test]
+    fn grass_ends_a_drift_at_the_12th_update() {
+        let on_grass = drift_onto_grass(80);
+        assert_eq!(on_grass[10].drift.unwrap().phase, drift::Phase::Active);
+        let end = on_grass[11].drift.unwrap();
+        assert_eq!(end.phase, drift::Phase::Released);
+        assert!(end.boost.is_none());
+        assert_eq!((end.keep, end.hold), (1.0, 17));
+        // the grip of grass, and no way back to the ground laws, which have the grip of the road
+        assert!((on_grass[79].drift.unwrap().keep - 0.95).abs() < 1e-9);
+    }
+
+    /// Run `sI` of drift-v9: the kart touches grass for the last 6 updates of the hop, and the drift ends 6 updates after the
+    /// landing.
+    #[test]
+    fn grass_touched_in_the_hop_counts() {
+        let p = params();
+        let mut s = at_speed(7.0);
+        let mut phases = vec![];
+        for k in 0..30 {
+            let surface = if k >= 10 {
+                Surface::OffRoad
+            } else {
+                Surface::Road
+            };
+            s = p.step(
+                &s,
+                Input {
+                    surface,
+                    ..drift_input(1, true)
+                },
+            );
+            phases.push(s.drift.unwrap().phase);
+        }
+        assert_eq!(phases[15..21], [drift::Phase::Active; 6]);
+        assert_eq!(phases[21], drift::Phase::Released);
+    }
+
+    #[test]
+    fn a_step_back_onto_the_road_resets_the_grass_counter() {
+        let p = params();
+        let mut s = drift_onto_grass(11).pop().unwrap();
+        s = p.step(&s, drift_input(1, true));
+        assert_eq!(s.drift.unwrap().off_road, 0.0);
+        assert_eq!(s.drift.unwrap().phase, drift::Phase::Active);
+    }
+
+    /// Run `mR1` of drift-v4: 8.648, then 4.362 on the first update on grass: the surface halves the cap of a boost.
+    #[test]
+    fn grass_cuts_a_boost_at_once() {
+        let p = params();
+        let mut s = at_speed(7.5);
+        for k in 0..120 {
+            s = p.step(&s, drift_input(i8::from(k < 95), k < 95));
+        }
+        let before = s.drift.unwrap();
+        assert!(before.boost.is_some() && before.speed > 8.0, "{before:?}");
+        s = p.step(
+            &s,
+            Input {
+                surface: Surface::OffRoad,
+                ..drift_input(0, false)
+            },
+        );
+        assert!((s.drift.unwrap().speed - 4.3624).abs() < 1e-3);
+    }
+
+    /// Run `gI`: the stick arrives after the press, and the stored angles are those of a target of 0.2 times the sum.
+    #[test]
+    fn a_late_stick_builds_the_hop_angle_slowly() {
+        let p = params();
+        let mut s = at_speed(5.7);
+        let mut angles = vec![];
+        for k in 0..15 {
+            s = p.step(&s, drift_input(if k >= 6 { -1 } else { 0 }, true));
+            angles.push(-s.drift.unwrap().angle.to_degrees());
+        }
+        for (got, want) in angles[6..]
+            .iter()
+            .zip([0.57, 1.69, 3.32, 5.45, 7.47, 9.39, 11.21, 12.94])
+        {
+            assert!((got - want).abs() < 0.01, "{got} {want}");
+        }
+    }
+
+    /// `h` counts only at the landing: without it the angle folds into the motion, with the grip loss of a release.
+    #[test]
+    fn letting_go_of_h_in_the_hop_folds_the_angle_at_the_landing() {
+        let held = landing(|_| 1, 16);
+        assert_eq!(held.phase, drift::Phase::Active);
+        let d = landing(|_| 1, 3);
+        assert_eq!((d.phase, d.angle), (drift::Phase::Released, 0.0));
+        assert_eq!((d.keep, d.hold), (0.98, 17));
+        assert!(d.boost.is_none());
+        assert!((d.swing + 0.012 * held.angle).abs() < 1e-9);
+        assert!(d.speed < held.speed);
+    }
+
+    /// Runs `hold-away-a` and `mA`: the drift starts on the 42nd update of the stick; stored angles in radians.
+    #[test]
+    fn a_long_turn_starts_a_drift_by_itself() {
+        let p = params();
+        let mut s = at_speed(5.0);
+        let mut angles = Vec::new();
+        for k in 0..85 {
+            assert_eq!(s.drift.is_some(), k > 41, "update {k}");
+            s = p.step(&s, drift_input(-1, false));
+            angles.extend(s.drift.map(|d| d.angle));
+        }
+        for (k, stored) in [(0, 0.008), (1, 0.01584), (9, 0.07317), (43, 0.23556)] {
+            assert!(
+                (angles[k] - stored).abs() < 1e-4,
+                "{k}: {} against {stored}",
+                angles[k]
+            );
+        }
+        // the stick goes back: one more step of the angle, then it closes along a sine
+        let mut fade = Vec::new();
+        while let Some(d) = {
+            s = p.step(&s, drift_input(0, false));
+            s.drift
+        } {
+            assert_eq!(d.phase, drift::Phase::Fading);
+            fade.push(d.angle);
+        }
+        for (k, stored) in [
+            (0, 0.2388),
+            (1, 0.2245),
+            (10, 0.1040),
+            (20, 0.0162),
+            (27, 0.0),
+        ] {
+            assert!(
+                (fade[k] - stored).abs() < 1.5e-4,
+                "{k}: {} against {stored}",
+                fade[k]
+            );
+        }
+    }
+
+    #[test]
+    fn a_slow_turn_or_a_half_stick_starts_no_drift_soon() {
+        let p = params();
+        let mut slow = at_speed(1.0);
+        let mut half = at_speed(5.0);
+        for _ in 0..96 {
+            if slow.speed < 3.8 {
+                slow = p.step(&slow, drift_input(1, false));
+                assert_eq!(slow.stick_sum, 0.0);
+            }
+            let input = Input {
+                half_stick: true,
+                ..drift_input(1, false)
+            };
+            half = p.step(&half, input);
+            assert!(half.drift.is_none());
+        }
+        assert!((half.stick_sum - 45.0 * (1.0 - 0.99_f64.powi(96))).abs() < 1e-9);
+    }
+
+    /// The rotation of the automatic drift stops growing after 96 updates (item 67, runs `cL2` and `jB`).
+    #[test]
+    fn the_rotation_of_an_automatic_drift_has_a_limit() {
+        let p = params();
+        let mut s = at_speed(7.0);
+        let mut own = vec![];
+        for _ in 0..200 {
+            let next = p.step(&s, drift_input(1, false));
+            if let (Some(a), Some(b)) = (s.drift, next.drift) {
+                let ground =
+                    Params::rate_limit(&p.steering.forward, a.speed).to_radians() * b.stick;
+                own.push((b.direction_deg - a.direction_deg).to_radians() - ground);
+            }
+            s = next;
+        }
+        assert!((own[0] - 2.0 * 0.000125).abs() < 1e-9);
+        assert!((own[93] - 95.0 * 0.000125).abs() < 1e-9);
+        assert!(own[94..].iter().all(|x| (x - 0.012).abs() < 1e-9));
+    }
+
+    /// Run `jB`: an automatic drift charges at 2 per update and gives the stage 1 boost past 244.
+    #[test]
+    fn an_automatic_drift_charges_a_boost() {
+        let p = params();
+        let boost_after = |updates: u32| {
+            let mut s = at_speed(5.0);
+            for _ in 0..42 + updates {
+                s = p.step(&s, drift_input(1, false));
+            }
+            s = p.step(&s, drift_input(0, false));
+            s.drift.unwrap().boost.map(|b| b.0)
+        };
+        assert_eq!(boost_after(100), None);
+        assert_eq!(boost_after(130), Some(0));
     }
 
     #[test]

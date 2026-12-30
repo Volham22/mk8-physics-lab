@@ -1,0 +1,93 @@
+{
+ "tolerances": {
+  "scenarios": "experiments/mk8dx-4.0.0-drift-eval3-repeats-scenarios.v1.ndjson",
+  "run": "captures/suyu-discovery-fw225-drift-v6",
+  "timing_updates": 4,
+  "radius_pct": 15,
+  "heading_deg": 8,
+  "position": 40,
+  "runner": "simulation-runner built at b6be626",
+  "hop_updates": 15,
+  "out": null
+ },
+ "rows": [
+  {
+   "id": "fA2-drift",
+   "hold_updates": 90,
+   "heading_err_max": 3.6299999999999955,
+   "heading_err_rms": 2.5620213374078937,
+   "position_err_max": 9.536720080178906,
+   "radius_ref": 359.90026865509657,
+   "radius_model": 353.41436150603306,
+   "radius_err_pct": -1.8021401243462674,
+   "stage1_timing_err_updates": -1.0999999999999943,
+   "pass": true,
+   "late_keys": false
+  },
+  {
+   "id": "fA3-drift",
+   "hold_updates": 90,
+   "heading_err_max": 4.150000000000006,
+   "heading_err_rms": 3.016859662334697,
+   "position_err_max": 10.889271164363645,
+   "radius_ref": 356.4074339331081,
+   "radius_model": 351.93962526670947,
+   "radius_err_pct": -1.2535677544922292,
+   "stage1_timing_err_updates": -1.0,
+   "pass": true,
+   "late_keys": false
+  },
+  {
+   "id": "fA4-drift",
+   "hold_updates": 90,
+   "heading_err_max": 4.200000000000017,
+   "heading_err_rms": 3.0499635699099374,
+   "position_err_max": 10.737196431997893,
+   "radius_ref": 355.8519610631888,
+   "radius_model": 351.278044406138,
+   "radius_err_pct": -1.2853425462052208,
+   "stage1_timing_err_updates": -0.7000000000000028,
+   "pass": true,
+   "late_keys": false
+  },
+  {
+   "id": "fC2-drift",
+   "hold_updates": 92,
+   "heading_err_max": 6.650000000000006,
+   "heading_err_rms": 3.6563938934895703,
+   "position_err_max": 12.02340676969475,
+   "radius_ref": 611.4825281593853,
+   "radius_model": 507.4749101522335,
+   "radius_err_pct": -17.009090729088143,
+   "stage1_timing_err_updates": null,
+   "pass": false,
+   "late_keys": false
+  },
+  {
+   "id": "fC3-drift",
+   "hold_updates": 93,
+   "heading_err_max": 5.140000000000015,
+   "heading_err_rms": 2.8055116643715343,
+   "position_err_max": 11.92268552709155,
+   "radius_ref": 613.2682142553774,
+   "radius_model": 516.0934014039144,
+   "radius_err_pct": -15.845401831146823,
+   "stage1_timing_err_updates": null,
+   "pass": false,
+   "late_keys": false
+  },
+  {
+   "id": "fC4-drift",
+   "hold_updates": 93,
+   "heading_err_max": 5.610000000000014,
+   "heading_err_rms": 2.486475892823294,
+   "position_err_max": 16.956110880852727,
+   "radius_ref": 600.1293252690358,
+   "radius_model": 508.39328457879526,
+   "radius_err_pct": -15.286045328499089,
+   "stage1_timing_err_updates": null,
+   "pass": false,
+   "late_keys": false
+  }
+ ]
+}

@@ -73,6 +73,40 @@ class ExporterTests(unittest.TestCase):
 
 
 @unittest.skipIf(np is None, "numpy is not installed")
+class ChainAndLateKeyTests(unittest.TestCase):
+    def test_a_window_seeded_in_a_release_joins_the_drift_before_it(self):
+        tool = load_tool("drift_scenarios")
+        w = lambda press, release: {"i_press": press, "i_release": release}  # noqa: E731
+        end = 100 + tool.RELEASE_UPDATES
+        windows = [w(50, 100), w(end + tool.PRE - 1, 200), w(200 + 9, 260), w(260 + tool.RELEASE_UPDATES + tool.PRE, 500)]
+        self.assertEqual([len(g) for g in tool.chains(windows)], [3, 1])
+
+    def test_the_received_stick_is_read_back_from_the_filtered_one(self):
+        tool = load_tool("drift_scenarios")
+        p = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v6.json").read_text())["parameters"]
+        keys = [1.0] * 15 + [1.0, 0.5, 0.5, -0.5, 0.0, -1.0, 1.0]
+        value = {1.0: 1, 0.5: p["yaw"]["half_stick_in"], 0.0: 0, -0.5: p["yaw"]["half_stick_out"], -1.0: -1}
+        speed, q, last = 6.0, [], 0.9
+        rate = p["hop"]["stick_rate_const"] + p["hop"]["stick_rate_per_speed"] * speed
+        for k, x in enumerate(keys):
+            last += rate * (p["hop"]["stick_scale"] * x - last) if k < 15 else p["yaw"]["stick_filter"] * (value[x] - last)
+            q.append(last)
+        ramp = np.array([0.0] * 15 + [0.05 * (k + 1) for k in range(len(keys) - 15)])
+        for side in (1, -1):  # Right, Left
+            n = len(keys)
+            got = tool.stick_received(side * np.array(q), np.full(n, speed), side * np.full(n, 0.3), ramp)
+            self.assertEqual(got[1:].tolist(), keys[1:])
+
+    def test_only_a_lag_of_three_updates_is_late(self):
+        tool = load_tool("drift_scenarios")
+        got = np.array([0, 0, 0, 0, 0, 0, 0, 1, 1])
+        self.assertEqual(tool.first_match(got, 1, 5), 2)
+        self.assertIsNone(tool.first_match(got, 0.5, 5))
+        self.assertFalse(tool.is_late([{"lag": 2}, {"lag": -1}, {"lag": None}]))
+        self.assertTrue(tool.is_late([{"lag": 0}, {"lag": 3}]))
+
+
+@unittest.skipIf(np is None, "numpy is not installed")
 class DriftLawTests(unittest.TestCase):
     def test_slip_is_heading_minus_path(self):
         law = load_tool("drift_law")
@@ -122,6 +156,44 @@ class EvalPlanTests(unittest.TestCase):
         for phases in plans.values():
             plan.validate(phases)
             self.assertTrue(any("h" in p.get("keys", []) for p in phases))
+
+
+def stick_order(phases):
+    """The sticks of the `h` phases in order, toward the first stick, "|" for a gap without `h`."""
+    out, first = [], None
+    for p in phases:
+        keys = set(p.get("keys", []))
+        stick = keys & {"Left", "Right"}
+        first = first or (stick if stick and "h" in keys else None)
+        size = 0.5 if "d" in keys else 1.0
+        now = "|" if "h" not in keys else (size if stick == first else -size) if stick else 0.0
+        if now != "|" or out:
+            out += [now] if not out or out[-1] != now else []
+    return tuple(out[:-1]) if out and out[-1] == "|" else tuple(out)
+
+
+class EvalPlan3Tests(unittest.TestCase):
+    """The plans of item 52, for the fresh evaluation of drift model v2."""
+
+    folder = ROOT / "tools/plans"
+
+    def test_the_file_is_what_the_generator_writes(self):
+        sys.path.insert(0, str(self.folder))
+        for name, plans in (("make_drift_eval3_plans", "drift-eval-v3.json"), ("make_drift_stage_plans", "drift-stage-v1.json"), ("make_drift_eval4_plans", "drift-eval-v4.json"), ("make_drift_eval5_plans", "drift-eval-v5.json"), ("make_drift_stage3_repeat_plans", "drift-stage3-repeat-v1.json"), ("make_drift_steer_plans", "drift-steer-v1.json")):
+            tool = load_tool(name, self.folder)
+            self.assertEqual(json.loads((self.folder / plans).read_text()), tool.plans, name)
+
+    def test_the_conditions_are_new(self):
+        plans = json.loads((self.folder / "drift-eval-v3.json").read_text())
+        names = ("drift-v1", "drift-steady-v1", "drift-charge-v1", "drift-eval-v1", "drift-eval-v2")
+        old = {stick_order(p) for n in names for p in json.loads((self.folder / f"{n}.json").read_text()).values()}
+        self.assertIn((1.0, -0.5, 1.0), old)  # fA
+        for name in ("gA", "gB", "gC", "gD", "gE", "gF"):
+            self.assertNotIn(stick_order(plans[name]), old, name)
+        stick_s = {n: next(p["seconds"] for p in plans[n] if "h" in p["keys"]) for n in ("gG", "gH", "gI")}
+        self.assertTrue(all(s < 0.25 for s in stick_s.values()), "the change falls in the hop")
+        repeats = json.loads((self.folder / "drift-eval-v2.json").read_text())
+        self.assertTrue(all(plans[f"{n}{k}"] == repeats[n] for n in ("fA", "fC") for k in (2, 3, 4)))
 
 
 class PredictionTests(unittest.TestCase):

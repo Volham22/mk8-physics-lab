@@ -15,7 +15,9 @@
 //! lane's measured height profile (`courses/excitebike-lane-profile.v1.json`), extruded flat
 //! across the lane, which has not been checked. About a quarter of its bins were interpolated.
 //!
-//! Keys: A throttle, S brake, Left/Right steer, E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, R reset.
+//! `--figure8` drives a flat plane with a figure-8 road painted on it, to try drifts by feel. Not a measured course.
+//!
+//! Keys: A throttle, S brake, Left/Right steer (the last one pressed wins), E Mushroom, H hop and drift (stick toward the hop to drift, D for half stick), G gravity on/off, R reset.
 //!
 //! Drift visuals (cosmetic, nothing here feeds the model back): the hop is drawn as a lift of the
 //! kart from the measured hop (vertical movement 0.95 at the press, gravity -0.1502 per update
@@ -24,9 +26,10 @@
 //! threshold (blue, orange, purple: only the first stage was seen in the game, the other two
 //! colours are a choice), grey smoke puffs leave the rear wheels during the steady drift (a choice,
 //! not measured), and a flame shows behind the kart while a release boost runs. The motion itself is the drift
-//! model of `kart-dynamics` as of items 23 and 24: the stick response inside a drift (yaw jump, slip target by
-//! stick), the chassis swing back and the slow straightening after a release, and a new hop pressed during a release.
-//! Not drawn or not modelled: stage 2 and 3 boosts (table values only), the hop's path rotation, walls and grass.
+//! model v5 of `kart-dynamics` (report sections "Drift model v2" to "Drift model v5"), including the chassis swing back after a release
+//! and a new hop pressed during one. Not modelled: walls, grass, slopes and boost panels in a drift.
+
+mod figure8;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::PrimitiveTopology;
@@ -45,6 +48,10 @@ const BELLY: f32 = 0.9;
 /// Chase camera: distance behind the kart and height above it.
 const CAMERA_DISTANCE: f32 = 16.0;
 const CAMERA_HEIGHT: f32 = 7.0;
+/// How far the camera turns from the chassis heading (0) toward the direction of travel (1) during a drift, where the
+/// two are 45 to 51 degrees apart. A taste setting, not a measurement of the game's camera.
+/// It also holds after a release: going back to the chassis heading there moves the camera suddenly.
+const CAMERA_DRIFT_TRAVEL_BLEND: f32 = 0.7;
 
 /// The test ground: the plane plus ramps along -z (all on the x = 0 line).
 fn test_ramps() -> Vec<Ramp> {
@@ -154,21 +161,34 @@ struct Replay {
 #[derive(Component)]
 struct GhostVisual;
 
+/// What the kart drives on.
+#[derive(Clone, Copy, PartialEq)]
+enum Place {
+    /// The flat plane with ramps.
+    Ramps,
+    /// The flat plane without ramps: replays.
+    Plane,
+    /// The flat plane with the painted figure-8 road.
+    Figure8,
+    /// The measured start lane of Excitebike Arena.
+    Excitebike,
+}
+
 #[derive(Resource)]
 struct Sim {
     kart: RapierKart,
     ground: Ground,
     gravity_on: bool,
     start: ([f64; 3], f64),
-    excitebike: bool,
+    place: Place,
 }
 
 impl Sim {
-    fn new(gravity_on: bool, excitebike: bool) -> Self {
-        let (ground, start) = if excitebike {
-            (Ground::excitebike_lane(60.0), EXCITEBIKE_START)
-        } else {
-            (Ground::with_ramps(&test_ramps()), TEST_START)
+    fn new(gravity_on: bool, place: Place) -> Self {
+        let (ground, start) = match place {
+            Place::Excitebike => (Ground::excitebike_lane(60.0), EXCITEBIKE_START),
+            Place::Ramps => (Ground::with_ramps(&test_ramps()), TEST_START),
+            Place::Plane | Place::Figure8 => (Ground::with_ramps(&[]), TEST_START),
         };
         let kart = Self::build(&ground, gravity_on, start);
         Self {
@@ -176,7 +196,7 @@ impl Sim {
             ground,
             gravity_on,
             start,
-            excitebike,
+            place,
         }
     }
 
@@ -189,7 +209,7 @@ impl Sim {
             ground,
             gravity_on: false,
             start,
-            excitebike: false,
+            place: Place::Plane,
         };
         sim.restart_replay(data);
         sim
@@ -226,6 +246,8 @@ struct Keys {
     throttle: bool,
     brake: bool,
     steer: i8,
+    /// The arrow pressed last was Left: it wins while both are down.
+    left_last: bool,
     item: bool,
     /// H: hop and drift (R in the game).
     drift: bool,
@@ -304,8 +326,22 @@ fn replay_args() -> Option<ReplayData> {
     }
 }
 
+fn place_args() -> Place {
+    let has = |name: &str| std::env::args().any(|arg| arg == name);
+    match (has("--excitebike"), has("--figure8")) {
+        (true, true) => {
+            eprintln!("--excitebike and --figure8 are different places: give one");
+            std::process::exit(2);
+        }
+        (true, false) => Place::Excitebike,
+        (false, true) => Place::Figure8,
+        (false, false) => Place::Ramps,
+    }
+}
+
 fn main() {
     let replay = replay_args();
+    let place = place_args();
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
@@ -317,7 +353,7 @@ fn main() {
     .insert_resource(Time::<Fixed>::from_hz(1.0 / kd::STEP_SECONDS))
     .insert_resource(match &replay {
         Some(data) => Sim::new_replay(data),
-        None => Sim::new(true, std::env::args().any(|arg| arg == "--excitebike")),
+        None => Sim::new(true, place),
     })
     .init_resource::<Keys>()
     .insert_resource(Tilt(Quat::IDENTITY))
@@ -325,6 +361,7 @@ fn main() {
     .insert_resource(Law(
         kd::DriftLaw::checked_in().expect("checked-in drift model")
     ))
+    .insert_resource(Road(figure8::centre_line()))
     .insert_resource(ClearColor(Color::srgb(0.55, 0.72, 0.92)))
     .add_systems(Startup, setup)
     .add_systems(
@@ -450,7 +487,11 @@ fn setup(
     commands.spawn((
         Mesh3d(meshes.add(ground_mesh(
             &sim.ground,
-            if sim.excitebike { 0 } else { 40 },
+            if sim.place == Place::Excitebike {
+                0
+            } else {
+                40
+            },
         ))),
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::WHITE,
@@ -458,6 +499,10 @@ fn setup(
             ..default()
         })),
     ));
+
+    if sim.place == Place::Figure8 {
+        figure8::spawn(&mut commands, &mut meshes, &mut materials);
+    }
 
     // Posts along both sides of the line every 100 units, to see speed and distance.
     let post = meshes.add(Cuboid::new(1.0, 8.0, 1.0));
@@ -467,10 +512,15 @@ fn setup(
         sim.start.0[1] as f32,
         sim.start.0[2] as f32,
     );
-    for i in -2..=if sim.excitebike { 34 } else { 200 } {
+    let posts = match sim.place {
+        Place::Excitebike => 34,
+        Place::Figure8 => -3, // none: the road has its own
+        Place::Ramps | Place::Plane => 200,
+    };
+    for i in -2..=posts {
         let z = (first_z + 40.0 - i as f32 * 100.0).round();
         for x in [lane_x - 80.0, lane_x + 80.0] {
-            let y = if sim.excitebike {
+            let y = if sim.place == Place::Excitebike {
                 // Posts stand on the road at their z, which has no height of its own here.
                 base_y
             } else {
@@ -596,6 +646,21 @@ fn setup(
     ));
 }
 
+/// The stick from the arrow keys. With both down the last one pressed wins, so a player who adds the other arrow steers
+/// against the drift instead of centring the stick. A choice for the keyboard, not a rule of the game.
+fn steer(left: bool, right: bool, left_last: bool) -> i8 {
+    match (left, right) {
+        (true, true) => {
+            if left_last {
+                1
+            } else {
+                -1
+            }
+        }
+        _ => i8::from(left) - i8::from(right),
+    }
+}
+
 fn read_keys(
     input: Res<ButtonInput<KeyCode>>,
     mut keys: ResMut<Keys>,
@@ -605,8 +670,16 @@ fn read_keys(
 ) {
     keys.throttle = input.pressed(KeyCode::KeyA);
     keys.brake = input.pressed(KeyCode::KeyS);
-    keys.steer =
-        i8::from(input.pressed(KeyCode::ArrowLeft)) - i8::from(input.pressed(KeyCode::ArrowRight));
+    if input.just_pressed(KeyCode::ArrowLeft) {
+        keys.left_last = true;
+    } else if input.just_pressed(KeyCode::ArrowRight) {
+        keys.left_last = false;
+    }
+    keys.steer = steer(
+        input.pressed(KeyCode::ArrowLeft),
+        input.pressed(KeyCode::ArrowRight),
+        keys.left_last,
+    );
     keys.item |= input.just_pressed(KeyCode::KeyE);
     keys.drift = input.pressed(KeyCode::KeyH);
     keys.half = input.pressed(KeyCode::KeyD);
@@ -803,6 +876,20 @@ fn drift_effects(
 /// The camera keeps a fixed distance behind the kart. Only the direction it looks along and its
 /// height above the kart are smoothed: smoothing the position would let the kart outrun the
 /// camera by speed / rate (about 60 units at top speed), which looks much faster than it is.
+/// The horizontal direction the chase camera looks along: the chassis heading, turned toward the travel in a drift.
+fn camera_forward(state: &kd::State) -> Vec3 {
+    let h = state.heading_deg.to_radians();
+    let forward = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
+    if state.drift.is_none() {
+        return forward;
+    }
+    let travel =
+        Vec3::new(state.movement[0] as f32, 0.0, state.movement[2] as f32).normalize_or(forward);
+    forward
+        .lerp(travel, CAMERA_DRIFT_TRAVEL_BLEND)
+        .normalize_or(forward)
+}
+
 fn chase_camera(
     time: Res<Time>,
     sim: Res<Sim>,
@@ -814,8 +901,7 @@ fn chase_camera(
     let (Ok(kart), Ok(mut camera)) = (kart.single(), camera.single_mut()) else {
         return;
     };
-    let h = sim.kart.state().heading_deg.to_radians();
-    let forward = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
+    let forward = camera_forward(sim.kart.state());
     let (mut dir, mut height) = smoothed.unwrap_or((forward, CAMERA_HEIGHT));
     let blend = 1.0 - (-6.0 * time.delta_secs()).exp();
     dir = dir.lerp(forward, blend).normalize_or(forward);
@@ -827,9 +913,14 @@ fn chase_camera(
     camera.look_at(base + Vec3::Y * 2.0 + dir * 8.0, Vec3::Y);
 }
 
+/// The centre line of the figure-8 road, for the HUD.
+#[derive(Resource)]
+struct Road(Vec<Vec2>);
+
 fn hud(
     sim: Res<Sim>,
     law: Res<Law>,
+    road: Res<Road>,
     replay: Option<Res<Replay>>,
     mut text: Query<&mut Text, With<Hud>>,
 ) {
@@ -873,8 +964,21 @@ fn hud(
         None => "OFF".to_string(),
     };
     let drift = drift_line(&law.0, state);
+    let road = if sim.place == Place::Figure8 {
+        let off = figure8::offset(&road.0, Vec2::new(p[0] as f32, p[2] as f32));
+        let side = if off > figure8::HALF_WIDTH {
+            "BESIDE"
+        } else {
+            "on"
+        };
+        format!(
+            "figure-8 (not a measured course): {side} the road, {off:.0} units from its centre line\n"
+        )
+    } else {
+        String::new()
+    };
     text.0 = format!(
-        "speed {:+.3} /update   heading {:.1} deg   grade {:.1} deg\n\
+        "{road}speed {:+.3} /update   heading {:.1} deg   grade {:.1} deg\n\
          x {:.0}  y {:.1}  z {:.0}   {}   boost {}\n\
          drift {}\n\
          gravity {}\n\
@@ -904,7 +1008,12 @@ fn drift_line(law: &kd::DriftLaw, state: &kd::State) -> String {
     let Some(d) = state.drift else {
         return "none".to_string();
     };
-    let side = match d.dir {
+    // in a hop the stick sum so far is what a landing now would take
+    let side = match if d.phase == Phase::Hop {
+        d.stick_sum
+    } else {
+        d.dir
+    } {
         x if x > 0.0 => "left",
         x if x < 0.0 => "right",
         _ => "no direction yet",
@@ -920,7 +1029,11 @@ fn drift_line(law: &kd::DriftLaw, state: &kd::State) -> String {
             "DRIFT {side}, slip {slip:.0} deg, charge {:.0} ({stage})",
             d.charge
         ),
-        Phase::Released => match d.boost {
+        Phase::Automatic => format!(
+            "AUTOMATIC DRIFT {side}, slip {slip:.0} deg, charge {:.0} ({stage})",
+            d.charge
+        ),
+        Phase::Released | Phase::Fading => match d.boost {
             Some((s, left)) => format!("RELEASED, stage {} boost, {left} updates left", s + 1),
             None => "RELEASED, no boost".to_string(),
         },
@@ -952,7 +1065,7 @@ mod tests {
     #[test]
     fn a_held_drift_reaches_a_stage_and_releases_a_boost() {
         let law = kd::DriftLaw::checked_in().unwrap();
-        let sim = Sim::new(true, false);
+        let sim = Sim::new(true, Place::Ramps);
         let mut kart = sim.kart;
         let input = |steer, drift| kd::Input {
             throttle: true,
@@ -974,7 +1087,24 @@ mod tests {
         assert!(lifted && d.phase == kd::drift::Phase::Active);
         assert!(law.stage(d.charge).is_some(), "charge {}", d.charge);
         assert!(drift_line(&law, kart.state()).starts_with("DRIFT left"));
+        // The camera sits between the chassis heading and the direction of travel, closer to the travel.
+        let s = kart.state();
+        let h = s.heading_deg.to_radians();
+        let chassis = Vec3::new(h.sin() as f32, 0.0, h.cos() as f32);
+        let travel = Vec3::new(s.movement[0] as f32, 0.0, s.movement[2] as f32).normalize();
+        let camera = camera_forward(s);
+        assert!(camera.angle_between(travel) < camera.angle_between(chassis));
+        assert!(camera.angle_between(chassis) > 0.4);
         kart.step(input(0, false));
         assert!(kart.state().drift.is_some_and(|d| d.boost.is_some()));
+    }
+
+    #[test]
+    fn the_last_arrow_pressed_wins_while_both_are_down() {
+        assert_eq!(steer(true, true, true), 1);
+        assert_eq!(steer(true, true, false), -1);
+        assert_eq!(steer(true, false, false), 1);
+        assert_eq!(steer(false, true, true), -1);
+        assert_eq!(steer(false, false, true), 0);
     }
 }

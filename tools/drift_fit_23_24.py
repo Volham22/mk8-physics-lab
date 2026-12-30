@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Offline fits behind the drift model changes of TODO items 23 and 24 (report section "Drift stick response and release").
 
+MODEL v1 ONLY: does not apply to drift model v2 or v3; `kart-dynamics` uses v3 (report section "Drift model v2").
+
 Reads `simulation-runner dump` of the fit scenarios (`u*` of `experiments/mk8dx-4.0.0-drift-scenarios.v1.ndjson`) and fits, on
 the fit set only, each by a grid search that drives the law with the RECORDED other channels (open loop):
 

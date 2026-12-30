@@ -1,0 +1,140 @@
+{
+ "id": "mk8dx-4.0.0-drift-v5",
+ "version": 5,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "step": {
+  "update_rate_hz": 60
+ },
+ "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, flat road, keyboard (full and, with the d modifier, half stick). Drift: hop, entry, steady drift, charge, release, all three boost stages, the lowest drift speed, the end of a drift with the throttle, and the automatic drift of a long turn without h. Left frame: the drift direction is +1 for Left, the stick is signed toward the drift.",
+ "fit": {
+  "captures": "those of v2, and jA to mB of drift-v6 with the automatic drifts of drift-v3, drift-v4, wall-dev-v1 and wall-eval-v1",
+  "session": "captures/suyu-discovery-fw225-drift-v6",
+  "note": "New in v5: movement_cap, read in the code of main (0x801867e4 to 0x8018689c) and checked on the block captures of drift-v3 to drift-v8, which are all training data. New in v4: release.hold_updates per stage and boost.turn_drag_scale, both read in the code of main (0x80181340, 0x80188d88) and seen in captures up to drift-v7. New in v3, read from the per-update values of the physics block: boost (stages 1 to 3: runs fE, lD and lE, lA), speeds.*, automatic.*, the one form of the angle law. automatic.yaw_drag is a regression (1098 updates). Everything else is v2. All captures up to drift-v6 are training data."
+ },
+ "parameters": {
+  "hop": {
+   "updates_to_landing": 16,
+   "direction_window_updates": 17,
+   "min_speed": 1.0,
+   "stick_scale": 0.35,
+   "stick_rate_const": 0.0485,
+   "stick_rate_per_speed": 0.0194,
+   "angle": {
+    "target": 0.8,
+    "approach": 0.05,
+    "min_step": 0.0
+   }
+  },
+  "angle": {
+   "target": 0.8,
+   "approach": 0.1,
+   "min_step": 0.001
+  },
+  "yaw": {
+   "stick_filter": 0.9,
+   "half_stick_in": 0.25,
+   "half_stick_out": -0.75,
+   "gain_in": [
+    0.010031,
+    -5.45e-05
+   ],
+   "gain_out": [
+    0.010094,
+    -0.0001561
+   ],
+   "base": 0.015,
+   "base_ramp_per_update": 0.04666666666666666,
+   "counter_total": 0.53,
+   "counter_rate": 0.07,
+   "counter_min": 0.001
+  },
+  "path": {
+   "lateral_keep": 0.75,
+   "drift_keep_extra": 0.04
+  },
+  "speed": {
+   "drag_stick_in": 0.0017,
+   "drag_stick_out": 0.0001,
+   "counter_gain": 0.0391
+  },
+  "charge": {
+   "step_full_stick_in": 5.0,
+   "step_other": 2.0,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "release": {
+   "lateral_keep": 0.98,
+   "hold_updates": [
+    18,
+    20,
+    18,
+    20
+   ],
+   "hold_note": "without a boost, then for the boost of stage 1, 2 and 3",
+   "keep_step": 0.005,
+   "swing_per_angle": 0.012,
+   "swing_keep": 0.94,
+   "swing_drag": 0.2456,
+   "swing_end": 0.0001
+  },
+  "boost": {
+   "tested": [
+    true,
+    true,
+    true
+   ],
+   "cap_scale": 1.115,
+   "overspeed_keep": 0.98,
+   "turn_drag_scale": 0.0,
+   "movement_cap": {
+    "floor": 7.6,
+    "fall_per_update": 0.2,
+    "note": "kart+1080: the largest of the throttle limit, the cap of a running boost and the floor, falling by at most fall_per_update. When the movement along the direction of motion is above it, the whole movement is scaled to that length; the speed and the lateral velocity themselves stay as they are"
+   },
+   "stages": [
+    {
+     "duration_updates": 33,
+     "accel_extra": 0.1335,
+     "note": "runs fE (two sessions) and jB after an automatic drift; counted with the update of the release. PRMT group A"
+    },
+    {
+     "duration_updates": 96,
+     "accel_extra": 0.1235,
+     "note": "run lD (end seen on grass); lE agrees up to a wall. PRMT group B"
+    },
+    {
+     "duration_updates": 159,
+     "accel_extra": 0.1235,
+     "note": "run lA, one run (end seen on grass). Not a PRMT value: group C (28, 1.365, 0.207) is not this boost"
+    }
+   ]
+  },
+  "speeds": {
+   "reference_scale": 0.5,
+   "note": "A drift needs a speed above this part of the throttle limit (3.912 of 7.825): at the landing, and at every update of a drift. Below it the angle step of a hop is smaller too (proportional to the speed: an approximation, 2% off)."
+  },
+  "automatic": {
+   "stick_sum_step": 0.9,
+   "stick_sum_keep": 0.99,
+   "stick_sum_start": 30.0,
+   "angle": {
+    "target": 0.4,
+    "approach": 0.02,
+    "min_step": 0.001
+   },
+   "yaw_step": 0.000125,
+   "yaw_drag": 0.08,
+   "charge_step": 2.0,
+   "swing_per_angle": 0.04,
+   "fade_step": 0.06,
+   "note": "target 0.4 is inferred from the step ratio; the largest recorded angle is 0.390"
+  }
+ }
+}

@@ -1,0 +1,635 @@
+{
+ "oA": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.8
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.48
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.9
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n4",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n5",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 3.08
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "oB": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.8
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.46
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.9
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n4",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n5",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 3.08
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "oC": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.8
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.47
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.9
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n4",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n5",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 3.08
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "oD": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.8
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.45
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.9
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n4",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n5",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 3.08
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 3.0
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "oE": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.8
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.47
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.9
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n4",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n5",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 3.08
+  },
+  {
+   "phase": "n6",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n7",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.1
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.6
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "oF": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.8
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.47
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.9
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n4",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n5",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 3.08
+  },
+  {
+   "phase": "n6",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n7",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.6
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ],
+ "oG": [
+  {
+   "phase": "rest",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "reverse_runup",
+   "keys": [
+    "s"
+   ],
+   "seconds": 9.5
+  },
+  {
+   "phase": "reverse_coast",
+   "keys": [],
+   "seconds": 4.0
+  },
+  {
+   "phase": "pre_pull",
+   "keys": [],
+   "seconds": 0.8
+  },
+  {
+   "phase": "n0",
+   "keys": [
+    "a"
+   ],
+   "seconds": 1.8
+  },
+  {
+   "phase": "n1",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.48
+  },
+  {
+   "phase": "n2",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.9
+  },
+  {
+   "phase": "n3",
+   "keys": [
+    "a",
+    "Left"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n4",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n5",
+   "keys": [
+    "a",
+    "Left",
+    "h"
+   ],
+   "seconds": 3.08
+  },
+  {
+   "phase": "n6",
+   "keys": [
+    "a"
+   ],
+   "seconds": 0.5
+  },
+  {
+   "phase": "n7",
+   "keys": [
+    "a",
+    "Right"
+   ],
+   "seconds": 0.2
+  },
+  {
+   "phase": "n_release",
+   "keys": [
+    "a"
+   ],
+   "seconds": 2.6
+  },
+  {
+   "phase": "end",
+   "keys": [
+    "s"
+   ],
+   "seconds": 1.5
+  }
+ ]
+}

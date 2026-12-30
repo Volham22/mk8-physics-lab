@@ -1,0 +1,115 @@
+{
+ "id": "mk8dx-4.0.0-drift-v2",
+ "version": 2,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "step": {
+  "update_rate_hz": 60
+ },
+ "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, flat road, keyboard (full and, with the d modifier, half stick). Drift: hop, entry, steady drift, charge, release. Left frame: the drift direction is +1 for Left, the stick is signed toward the drift.",
+ "fit": {
+  "captures": [
+   "fA",
+   "fB",
+   "fC",
+   "fD",
+   "fE",
+   "fF",
+   "fG",
+   "fH"
+  ],
+  "session": "captures/suyu-discovery-fw225-drift-v5",
+  "note": "Constants read from the per-update recurrences of the game's own state variables in the physics block (tools/drift_state.py); only speed.*, release.swing_drag, the two yaw gains and the airborne stick rate are regressions. The charge rule and the landing count were checked on every block run of drift-v3 to drift-v5 (item 51). All drift captures up to drift-v5 are training data. u*, v*, e* were not used for these constants but had been used for v1, so they are not blind."
+ },
+ "parameters": {
+  "hop": {
+   "updates_to_landing": 16,
+   "direction_window_updates": 17,
+   "min_speed": 1.0,
+   "angle_step": 0.04,
+   "angle_step_keep": 0.95,
+   "stick_scale": 0.35,
+   "stick_rate_const": 0.0485,
+   "stick_rate_per_speed": 0.0194
+  },
+  "angle": {
+   "target": 0.8,
+   "approach": 0.1,
+   "min_step": 0.001
+  },
+  "yaw": {
+   "stick_filter": 0.9,
+   "half_stick_in": 0.25,
+   "half_stick_out": -0.75,
+   "gain_in": [
+    0.010031,
+    -5.45e-05
+   ],
+   "gain_out": [
+    0.010094,
+    -0.0001561
+   ],
+   "base": 0.015,
+   "base_ramp_per_update": 0.04666666666666666,
+   "counter_total": 0.53,
+   "counter_rate": 0.07,
+   "counter_min": 0.001
+  },
+  "path": {
+   "lateral_keep": 0.75,
+   "drift_keep_extra": 0.04
+  },
+  "speed": {
+   "drag_stick_in": 0.0017,
+   "drag_stick_out": 0.0001,
+   "counter_gain": 0.0391
+  },
+  "charge": {
+   "step_full_stick_in": 5.0,
+   "step_other": 2.0,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "release": {
+   "lateral_keep": 0.98,
+   "hold_updates": [
+    18,
+    20
+   ],
+   "keep_step": 0.005,
+   "swing_per_angle": 0.012,
+   "swing_keep": 0.94,
+   "swing_drag": 0.2456
+  },
+  "boost": {
+   "tested": [
+    true,
+    false,
+    false
+   ],
+   "overspeed_keep": 0.98,
+   "stages": [
+    {
+     "duration_updates": 32,
+     "accel_extra": 0.1335,
+     "note": "stage 1, one run (fE): a constant gain while the throttle law stops at the limit; 32 updates, top speed 8.78, no cap reached"
+    },
+    {
+     "duration_updates": 96,
+     "accel_extra": 0.1235,
+     "note": "PRMT group B, untested"
+    },
+    {
+     "duration_updates": 28,
+     "accel_extra": 0.207,
+     "note": "PRMT group C, untested"
+    }
+   ]
+  }
+ }
+}

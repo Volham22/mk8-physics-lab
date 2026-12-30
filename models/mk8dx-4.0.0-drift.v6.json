@@ -1,0 +1,155 @@
+{
+ "id": "mk8dx-4.0.0-drift-v6",
+ "version": 6,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "step": {
+  "update_rate_hz": 60
+ },
+ "scope": "Mario Kart Stadium Time Trial, 150cc, Mario, standard kart, tires and glider, zero coins, flat road and grass, keyboard (full and, with the d modifier, half stick). Drift: hop, entry, steady drift, charge, release, all three boost stages, the lowest drift speed, the end of a drift with the throttle, and the automatic drift of a long turn without h. Left frame: the drift direction is +1 for Left, the stick is signed toward the drift.",
+ "fit": {
+  "captures": "those of v2, and jA to mB of drift-v6 with the automatic drifts of drift-v3, drift-v4, wall-dev-v1 and wall-eval-v1",
+  "session": "captures/suyu-discovery-fw225-drift-v6",
+  "note": "New in v6, read in the code of main (2C336A9B...) and checked on the block captures of drift-v3 to drift-v8, which are all training data: speed (0x80188d34, 0x80190db8), automatic.yaw_max (0x80181740), hop.stick_sum_*, hop.angle and angle.max_step (0x801820f0, 0x80180818), release.plain_hop_hold_updates (0x80180c64), off_road, path.max_keep and release.keep_gain (0x8018fd1c, 0x80189d48, 0x80188020, 0x80188d34). v5: movement_cap, read in the code of main (0x801867e4 to 0x8018689c) and checked on the block captures of drift-v3 to drift-v8, which are all training data. v4: release.hold_updates per stage and boost.turn_drag_scale, both read in the code of main (0x80181340, 0x80188d88) and seen in captures up to drift-v7. v3, read from the per-update values of the physics block: boost (stages 1 to 3: runs fE, lD and lE, lA), speeds.*, automatic.*, the one form of the angle law. Everything else is v2. All captures up to drift-v6 are training data."
+ },
+ "parameters": {
+  "hop": {
+   "updates_to_landing": 16,
+   "stick_sum_press": 4.5,
+   "stick_sum_step": 1.0,
+   "min_speed": 1.0,
+   "stick_scale": 0.35,
+   "stick_rate_const": 0.0485,
+   "stick_rate_per_speed": 0.0194,
+   "angle": {
+    "per_stick_sum": 0.2,
+    "max_target": 0.8,
+    "approach": 0.05,
+    "slow_scale": 0.3
+   },
+   "note": "Sum of the raw stick (+ is Left; a half stick counts as a full one): stick_sum_press at the press, stick_sum_step per later update. The angle closes approach of the distance to per_stick_sum times the sum, at most max_target. Below the lowest drift speed max_target is scaled by a line from slow_scale at rest to 1. The sign of the sum at the landing is the direction of the drift; h counts only at the landing"
+  },
+  "angle": {
+   "target": 0.8,
+   "approach": 0.1,
+   "min_step": 0.001,
+   "max_step": 0.07
+  },
+  "yaw": {
+   "stick_filter": 0.9,
+   "half_stick_in": 0.25,
+   "half_stick_out": -0.75,
+   "gain_in": [
+    0.010031,
+    -5.45e-05
+   ],
+   "gain_out": [
+    0.010094,
+    -0.0001561
+   ],
+   "base": 0.015,
+   "base_ramp_per_update": 0.04666666666666666,
+   "counter_total": 0.53,
+   "counter_rate": 0.07,
+   "counter_min": 0.001
+  },
+  "path": {
+   "lateral_keep": 0.75,
+   "drift_keep_extra": 0.04,
+   "max_keep": 0.99
+  },
+  "speed": {
+   "drift_throttle_rate": 0.015,
+   "max_gain": 0.085,
+   "min_alignment": 0.1,
+   "turn_drag": 0.002,
+   "note": "Per update, in this order: the turn drag (not while a boost runs), 0.98 above the limit (boost.overspeed_keep), the throttle, the boost. drift_throttle_rate replaces the ground rate in a drift with h. The gain is at most max_gain and is multiplied by the absolute cosine between the chassis and the velocity, at least min_alignment. turn_drag: s times min(s q^2 / limit, 1) is lost in a drift, with h only while the filtered stick q is toward the drift. Outside a drift the turn drag is that of the ground"
+  },
+  "charge": {
+   "step_full_stick_in": 5.0,
+   "step_other": 2.0,
+   "thresholds": [
+    244.0,
+    518.0,
+    792.0
+   ]
+  },
+  "release": {
+   "hold_updates": [
+    18,
+    20,
+    18,
+    20
+   ],
+   "hold_note": "without a boost, then for the boost of stage 1, 2 and 3",
+   "plain_hop_hold_updates": 2,
+   "plain_hop_note": "the hold after a landing with a stick sum of 0; every other part of that landing is as for one without a drift",
+   "keep_step": 0.005,
+   "swing_per_angle": 0.012,
+   "swing_keep": 0.94,
+   "swing_end": 0.0001,
+   "keep_gain": 0.23
+  },
+  "boost": {
+   "tested": [
+    true,
+    true,
+    true
+   ],
+   "cap_scale": 1.115,
+   "overspeed_keep": 0.98,
+   "movement_cap": {
+    "floor": 7.6,
+    "fall_per_update": 0.2,
+    "note": "kart+1080: the largest of the throttle limit, the cap of a running boost and the floor, falling by at most fall_per_update. When the movement along the direction of motion is above it, the whole movement is scaled to that length; the speed and the lateral velocity themselves stay as they are"
+   },
+   "stages": [
+    {
+     "duration_updates": 33,
+     "accel_extra": 0.1335,
+     "note": "runs fE (two sessions) and jB after an automatic drift; counted with the update of the release. PRMT group A"
+    },
+    {
+     "duration_updates": 96,
+     "accel_extra": 0.1235,
+     "note": "run lD (end seen on grass); lE agrees up to a wall. PRMT group B"
+    },
+    {
+     "duration_updates": 159,
+     "accel_extra": 0.1235,
+     "note": "run lA, one run (end seen on grass). Not a PRMT value: group C (28, 1.365, 0.207) is not this boost"
+    }
+   ]
+  },
+  "speeds": {
+   "reference_scale": 0.5,
+   "note": "A drift needs a speed above this part of the throttle limit (3.912 of 7.825): at the landing, and at every update of a drift."
+  },
+  "automatic": {
+   "stick_sum_step": 0.9,
+   "stick_sum_keep": 0.99,
+   "stick_sum_start": 30.0,
+   "angle": {
+    "target": 0.4,
+    "approach": 0.02,
+    "min_step": 0.001
+   },
+   "yaw_step": 0.000125,
+   "yaw_max": 0.012,
+   "charge_step": 2.0,
+   "swing_per_angle": 0.04,
+   "fade_step": 0.06,
+   "note": "target 0.4 is inferred from the step ratio; the largest recorded angle is 0.390"
+  },
+  "off_road": {
+   "limit_scale": 0.5,
+   "speed_keep": 0.98,
+   "lateral_keep": 0.95,
+   "count_step": 0.09,
+   "count_end": 1.0,
+   "note": "Grass. limit_scale: on the throttle limit and on the cap of a boost (not on the lowest drift speed). speed_keep (kart+1092): on the speed above that limit, on every gain and on the kept lateral velocity. lateral_keep (kart+956): the grip that the kept part moves to, 0.75 on the road. The counter (kart+556) gains count_step per update in a hop or a drift with h and is 0 on the road and in the air; at count_end the drift ends without a boost"
+  }
+ }
+}

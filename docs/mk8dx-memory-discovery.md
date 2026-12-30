@@ -1466,3 +1466,587 @@ On the plain hits the law keeps the improvement of the training contacts (in-sam
 **Regression.** The `model` candidate and the 52-stretch and held-out scenario files are unchanged (checked in item 43); the fresh session changes nothing in the model.
 
 **Remaining discrepancies.** Rebound hits (head-on, `x` above 0.8) and the heading kick (instant turn by a fixed fraction, wrong for glancing hits and at the 0.8 s taps); the drift hit is not modelled; the reverse speed law is weak (settled ratio fit rms 0.31); position error 14 to 19 units over 45 updates; a plaza wall, a right-wall drift and later contacts of a slide are not covered. **Assumptions** as in item 43. **Not done: the operator's perception check in the viewer** (`cargo run -p kart-viewer -- --replay experiments/mk8dx-4.0.0-wall-eval-scenarios.v1.ndjson wall-eval-v1-ev-L-0.42-s7-341 --wall-law`, then the same without `--wall-law`; blue = recording, red slab = wall); it needs a person to look. The fresh runs are training data from now on for any change to the law.
+
+## Drift model v2 (items 48 to 51, 2026-12-30)
+
+`models/mk8dx-4.0.0-drift.v2.json`, code `crates/kart-dynamics/src/drift.rs`, analysis `tools/drift_state.py`. v1 fitted measured curves with tables (yaw kick, yaw target and slip target per stick, release yaw template). v2 follows the state variables the game itself keeps in the kart object, and those tables are gone. Game 4.0.0, `main` build `2c336a9b...`, Mario Kart Stadium, 150cc Time Trial, Mario, standard kart, tires and glider, keyboard.
+
+**Every number in this section is in-sample. v2 has no fresh evaluation.** `u*`, `v*`, `e*`, `f*` and `mR*` were all used to build v1 or v2. The constants were read from `f*`; the charge rule and the landing were checked on all block runs of `drift-v3` to `-v5`. The fresh evaluation is item 53, with the plans of item 52.
+
+**Experiments.** Offline only, no new recording: the 2 KB memory blocks of `drift-v5` (`fA` to `fH`; the rule check leaves out `fD`, which hits an obstacle), then of `drift-v3` and `-v4`. One sample per game update, paired with the chassis matrix that the steering capture holds for the same movement value.
+
+### Field map (observation; offsets from the kart object, `0x216372CE68` in these sessions, block offset = kart offset + 104)
+
+| Offset | Field | Offset | Field |
+|---|---|---|---|
+| +764 | direction of motion `d` (vec3) | +1364 | movement (vec3) |
+| +800 | ground up (vec3) | +1592 | step of the drift angle |
+| +848, +860 | lateral velocity, two parts (vec3 each) | +1596 | drift angle, radians, negative for Left |
+| +872 | filtered stick, negative for Left | +1616 | yaw every drift has |
+| +892 | speed `s` along `d` | +1620 | its ramp, 0 to 1 |
+| +936 | yaw from the stick | +1632 | swing back after a release |
+| +940 | yaw of `d`, radians per update | +1644, +1648 | rotation away from the drift after the landing: this update, sum |
+| +960, +972 | lateral grip, hold timer | +1672 | drift charge |
+
+The names are interpretations. The addresses are session-local (the resolver is still an open item).
+
+### Rules
+
+`d` is not the direction of travel. In every phase `movement = s d + lateral` and `chassis heading = d + angle`. Per update, in the drift frame (toward the drift = +):
+
+- **Hop:** the angle grows by 0.04, then by 0.95 times the last step. The filtered stick goes to 0.35 times the stick at a rate that depends on the speed. The direction is set by the first stick within 17 updates.
+- **Drift angle:** `angle += max(0.1 (0.8 - angle), 0.001)`, up to 0.8 rad (45.8 degrees).
+- **Yaw of `d`:** `gain(s) x filtered stick + 0.015 ramp^2 - counter`. The filter is 0.9 per update, the ramp rises by 0.7/15, a half stick is worth +0.25 toward and -0.75 away. The counter is `max(0.07 (0.53 - sum), 0.001)`.
+- **Lateral velocity:** `keep (lateral + s (last d - d))`, `keep` = 0.75 + 0.04 in a drift.
+- **Release:** `d` jumps to the chassis heading. A swing of 0.012 times the angle turns the chassis back and decays by 0.94. `keep` is 0.98 for 18 updates (20 with a boost), then falls by 0.005 per update.
+- **Charge:** +5 on every update where the received stick is fully toward the drift, +2 on every other one.
+- **Boost, stage 1:** +0.1335 per update for 32 updates, then 0.98 per update above the throttle limit.
+
+**How well they hold (observation, `drift_state.py check`, seven runs).** Largest difference against the stored value: angle and hop step below 1e-7 (2.4e-4 in `fE`), ramp, base yaw, counter and total yaw below 2e-8, lateral velocity 0.006 to 0.07, chassis heading 0.6 to 2.0 degrees, charge 0. **Regressions, not read from memory:** the two yaw gains, the airborne stick rate, the three speed terms and the swing drag. **One run only (`fE`):** the boost gain, its 32 updates and the 0.98.
+
+### Offline checks (item 51, `drift_state.py drifts` and `lean`)
+
+- **Charge rule corrected.** The section on item 17.6 says "+5 for the first 6 updates in every drift". That is wrong: it was the 0.35 s entry stick of the plans, which lasts 5 or 6 updates past the landing. `fA` lands with the stick half out and charges +2 from the first update. The rule above gives 2552 of 2552 steps in 38 drifts.
+- **Landing.** 14 airborne updates in 19 hops, 15 in 11. A ballistic flight (the recorded take-off, gravity -0.1502, a straight ground line between take-off and landing) gives the exact count in 22 of 30 and within 1 in 29; flat ground gives 14. So the count is terrain. The model keeps 16 updates from the press to the first drift update: with 15 the heading RMSE of `v*` goes from 0.69 to 1.31 and one more window fails. The recorded heading belongs to `d` and the angle of the update before, so heading fits best one update later than movement.
+- **Heading offset (0.86 degrees RMS, up to 2.1 on `e*` and `f*`; samples above 3 were left out as contacts).** It follows the roll of the chassis body, up to 16 degrees with the stick out. `offset' = 0.991 offset - 0.092 roll - 0.010` (roll as a sine), fitted on `r*`, `c*` and `m*`, leaves 0.35 degrees on `e*` and `f*`. Hypothesis: body attitude outside the drift state. Not modelled.
+- **`mR4`** (heading RMSE 14.8 degrees in v1, 13.5 in v2; the other `mR*` are at most 0.9 in v2) is not a drift law error. It starts in an automatic drift, is on grass from the hop on, and the game ends the drift by itself after 27 updates while the model drifts on and boosts.
+- **New: grass ends a drift.** Six drifts ended while `h` was held and no wall was near; all six were on grass (mesh code 6) for their last 4 to 18 updates. The condition is not known.
+- **New: a drift without `h`.** After 42 to 64 updates of full stick on the ground the game starts a slower drift by itself (first step 0.008, charge +2 per update). Not modelled (item 57).
+
+### Metrics (free runs, 6 updates before the press to 45 after the release; last v1 at `b6be626` / v2)
+
+| set (all in-sample) | heading RMSE | position x | position z | speed |
+|---|---|---|---|---|
+| `u*` | 3.22 / 1.34 | 20.1 / 10.2 | 7.4 / 4.8 | 0.187 / 0.162 |
+| `v*` | 2.47 / 0.69 | 12.3 / 3.4 | 6.9 / 3.4 | 0.140 / 0.083 |
+| `e*` | 3.22 / 2.32 | 16.2 / 15.6 | 6.7 / 4.2 | 0.739 / 0.674 |
+| `f*` | 4.45 / 3.91 | 25.9 / **27.2** | 19.0 / **20.9** | 0.372 / 0.364 |
+| `mR*` | 6.99 / 6.14 | 16.7 / 14.3 | 58.3 / 57.9 | 1.178 / 1.118 |
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units): 14 of 18 windows, the same as v1.** The four failures are the same windows in both: `fA` and `fC` (late keys), `fG` drift 2 (seeded in the middle of a release) and `eB` drift 3 (the kart was already in the air over a bump at the press; see the scoring tools below). In the 14 others the largest heading error is at most 3.1 (v1: 5.4), except `fH` (4.7 to 5.3, worse); the position error is at most 7 units except `eB` drift 2 (13 to 21, worse). Position on `f*` is worse because of `fC` (63 to 68) and `fG` drift 2 (73 to 86).
+
+**Order of the changes.** Path, yaw, hop, release. The yaw law alone made the model worse (`v*` heading 5.94, against 2.47 in v1), because the hop still handed it a state from the old kick table. Yaw and hop therefore went in together, which departs from the rule of one subsystem at a time. The intermediate scores were noted in `TODO.md` (item 49) but not saved as files.
+
+**Correction to `docs/drift-model-plan.md`.** The plan gives the v1 path law a slip RMSE of 0.81 degrees on `u*`, where the report says 0.58. The plan's script looks for `half_stick`, but the scenario files hold `stick_scale`, so it scored the half-stick runs as full stick. Corrected, v1 gets 0.60 / 0.54 / 0.83 / 0.84 on `u*` / `v*` / `e*` / `f*` against 0.46 / 0.51 / 0.99 / 0.85 for the plan's candidate: no clear lead. The candidate was not used.
+
+**Regression.** Outputs of `simulation-runner score` compared with v1 (`cmp`): all files without a drift are byte-identical. `wall-eval` changes only in its 2 drift windows (speed 2.60 to 2.39, position x 108.7 to 95.8, heading 11.3 to 12.9, worse). The charge rule changes no score. The workspace tests, `cargo fmt` and `clippy` pass.
+
+**Files.** `experiments/mk8dx-4.0.0-drift-score.v4.json`, `-drift-eval-score.v3.json`, `-drift-eval2-score.v3.json`, `-drift-release-score.v3.json`, `-drift-perception.v3.json`, `-drift-eval2-perception.v3.json`. The number at the end counts the score file, not the model: these six are model v2, every lower one is model v1. `tools/drift_fit.py`, `drift_tune.py` and `drift_fit_23_24.py` belong to v1 and are marked so.
+
+**Remaining discrepancies.** (1) In the files above, late keys and windows seeded in a release still count as model errors (corrected in the scoring tools below). (2) Grass, slopes, walls and the automatic drift are not modelled. (3) Stages 2 and 3 are untested `PRMT` values. (4) The hop is always 16 updates, whatever the terrain. (5) The chassis heading leaves out the one-update lag and the body roll.
+
+**Assumptions added.** The stored variables are what the game uses to move the kart, not copies made for display (they reproduce the movement, but no code was traced). The constants hold for other speeds, sticks and drift lengths than those recorded; for other karts they are unknown. The half-stick values 0.25 and -0.75 hold for the keyboard's `d` modifier only; other partial sticks are unmeasured.
+
+### Late keys and chained drifts in the scoring tools (item 32, 2026-12-30)
+
+No physics change; the model is the frozen v2. `tools/drift_scenarios.py` now does the following:
+
+- **Chains.** A window whose seed would fall in the release of the drift before it (66 updates) is merged into that drift's scenario, because the seed holds no release state. `tools/drift_perception.py` still judges each drift on its own.
+- **Late keys.** The lag of every key is measured from the data: the take-off for `h`, the stick read back from the filtered stick (+872) for stick changes, which needs a memory block. Undisturbed keys lie between -2 and 2 updates around the 22.5 ms model. A lag of 3 or more marks the scenario, and its windows are counted apart. The inputs are never moved.
+- **Grass.** `--cut-grass` ends a scenario at the first update on grass (needs the local mesh).
+
+**Result on the known runs (all in-sample).** The two late keys found by hand are the only ones marked: `fA` (press, 4 updates) and `fC` (first stick change, 8 updates).
+
+| window | alone: heading max / position | in its chain |
+|---|---|---|
+| `eB` drift 2 | 1.5 / 20.8 | 0.5 / 2.1 |
+| `eB` drift 3 | 18.2 / 35.9 | 25.1 / 21.6 |
+| `fG` drift 2 | 4.8 / 85.6 | 0.8 / 4.8 |
+
+So `fG` drift 2 was a seed artifact, as suspected. **`eB` drift 3 was not**, against what items 25 and 31 to 32 said: the kart was in the air over a bump at the press, stayed up for over 30 updates and landed on another surface (code 32), which a flat model with a hop of fixed length cannot follow. Counted this way 15 of the 16 windows without a late key pass; the exception is `eB` drift 3.
+
+**Limits.** Runs without a memory block show only a late `h`, not a late stick. The files in `experiments/` from before this item are unchanged; `--chains split` writes that form.
+
+## Fresh evaluation of drift model v2 (item 53, live session `drift-v6`, 2026-12-30)
+
+**Session.** `captures/suyu-discovery-fw225-drift-v6/` (ignored): a fresh Suyu launch, Stadium, 150cc Time Trial, Mario, standard equipment, zero coins, the operator present. Game `main` `2C336A9B...`, bridge build `2b16baf5...+mk8lab.2`, firmware 22.5.0, the same field addresses (checked at the grid). The emulator binary is the one of the earlier sessions, but the host is now Fedora 45, which no longer has `libboost_context.so.1.90.0`: the Fedora 44 library was put in `build/deps/fc44-runtime` and found through `LD_LIBRARY_PATH`. Firmware 23.0.1 does not work with 22.5.0 keys (the game stops at "Select a Mii", because Suyu cannot decrypt the `MiiModel` archive).
+
+**Freeze.** Model v2 was frozen in `4d6fb4c` and the plans `tools/plans/drift-eval-v3.json` in `e62f0c2`, before any of these runs. `models/` and `crates/kart-dynamics` did not change in between. **Nothing here was used to fit or tune.** One control run repeats `fE` of `drift-v5`: the same 86 updates of drift and the same boost peak (8.705). It is not in the scores.
+
+**Data quality.** 19 of 19 plans recorded, 21 drifts, one restart per plan. All keys within 2 updates of the delay model, no late key, no wall contact inside a window.
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units).**
+
+| set | v2 | v1 (`b6be626`) |
+|---|---|---|
+| new conditions `gA` to `gM`, 15 drifts | **14 pass** | 10 pass |
+| repeats `fA2` to `fC4`, 6 drifts (conditions already looked at) | 6 pass | 3 pass |
+
+**Free-run RMSE, 6 updates before the press to 45 after the release.**
+
+| set | model | heading (degrees) | position x | position z | speed |
+|---|---|---|---|---|---|
+| new, all 13 runs | no drift | 29.4 | 84.9 | 51.8 | 1.324 |
+| | v1 | 10.0 | 38.0 | 12.2 | 0.976 |
+| | v2 | 9.8 | 31.9 | 10.3 | 0.945 |
+| new, without `gJ` | no drift | 29.9 | 85.4 | 49.2 | 1.091 |
+| | v1 | 4.4 | 15.9 | 8.4 | 0.210 |
+| | v2 | **1.6** | **6.9** | **2.0** | **0.084** |
+| repeats | v1 | 2.9 | 10.1 | 6.9 | 0.178 |
+| | v2 | 1.6 | 5.9 | 0.6 | 0.136 |
+
+The row "without `gJ`" was chosen after looking at the scores. It shows that one failure carries the total, it does not replace the total.
+
+- **The open questions of item 33 are answered as the model predicted:** a half stick starts the same drift (`gE`, `gF`; the largest position errors that pass, 17 and 11), and the direction stays with the first stick when the stick changes in the hop (`gG`, `gH`).
+- **The late keys were late keys.** On time, `fA` and `fC` pass in 6 of 6 repeats, with a position error of at most 13.
+- **Failure: `gJ`, entry at speed 1.9.** No drift starts in the game, the model drifts. The kart lands at speed 2.67. The angle of the hop goes into the direction of motion as at a release (`d` turns by it, swing 0.012 times the angle, grip 0.98 for 18 updates). A real gap of the model, not a tuning error: it has no minimum speed at the landing. 44 updates after the press the kart also reaches something that takes it to speed 9.39, probably a boost panel; this adds to the RMSE after the failure.
+
+**Regression.** No model change in this item.
+
+**Remaining discrepancies.** The minimum speed; stages 2 and 3; grass; the automatic drift. **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval3-*` (`-model-v1` and `-nodrift` are the two baselines). **From here on `gA` to `gM` are training data.**
+
+## Drift model v3 (items 54 and 57, session `drift-v6`, 2026-12-30)
+
+`models/mk8dx-4.0.0-drift.v3.json`, code `crates/kart-dynamics/src/drift.rs`, checks `tools/drift_boost_check.py`, plans `tools/plans/make_drift_stage_plans.py`. Same session, game, emulator and firmware as the evaluation of v2 above. v2 stays in the repository for comparison. **Every capture up to `drift-v6` is training data for v3; nothing in this section is an evaluation.**
+
+### Boost stages and the end of a drift (item 54)
+
+**Experiments.** 24 runs, `iA` to `lG`. The Stadium does have room for stage 3, but most routes failed first. `iA` to `iF` let go of the throttle, which ends the drift. `jA`, `jB`, `kA` and `kB` were driven while a route search loaded the computer, and the slower game ended the run-up 75 units early. `kA2`, `kC` and `kD` touched a boost panel (surface 10 of the course mesh; it takes the kart to 9.39 = 1.2 times 7.825). `lA`, `lD` and `lE` reached their stage and boosted on the road, after a drop in the road at z = 790 in the middle of the drift (the kart flies, and the landing sets the grip to 0.995 for 13 updates). `lB` and `lC` ended in walls. All are kept.
+
+**Observations.**
+
+| stage | charge at the release | gain per update | length (updates, with the release) | runs |
+|---|---|---|---|---|
+| 1 | 263, 267 | 0.1335 | 33 | `fE` in `drift-v5` and `drift-v6` |
+| 2 | 592, 591 | 0.1235 | 96 | `lD`; `lE` has the gain and the cap, a wall hides its end |
+| 3 | 852 | 0.1235 | 159 | `lA`, one run |
+
+- **One cap for all stages: 1.115 times the reference speed**, 8.7249 at 7.8248. `fE` of `drift-v5` stops at 8.7806, which is 1.115 times 7.875; the word at +896 shows that reference from the boost on (hypothesis: one coin, the longitudinal model has 0.05 per coin).
+- Stages 1 and 2 are groups A and B of the `PRMT` row of Mario's standard kart (33, 1.115, 0.1335 and 96, 1.115, 0.1235). v2 had 32 for stage 1, one too few. **Stage 3 is not group C (28, 1.365, 0.207)**, which v2 used. No entry of the row is 159; what group C is remains unknown.
+- After the boost `s` falls by 2% per update to below the reference speed, then the throttle law goes on.
+- On grass a boosted kart is held at 4.3624, half the cap.
+- **Letting go of the throttle ends a drift** at the first update without it, exactly like a release, and gives no boost: `lG` had 380 units of charge (`iA`, `iC`, `iD`, `lF`, `lG`; `iC` at speed 5.72, so the cause is not the speed).
+- **A drift needs `s` above 3.912, half the reference speed.** At the landing: below it the angle of the hop folds into the motion as at a release (`gJ` 2.67, `jA` 3.37, `iG` 3.90, `cT1`). During the drift: `cT2` ended one update after `s` fell below it, one run. This corrects item 17.4: the weak drifts at low speed were such folded hops.
+- **One form for the drift angle:** each update closes a part of the distance to a target, 0.05 to 0.8 in the hop (this is what "0.04, then 0.95 times the last" was) and 0.1 to 0.8 after the landing. Below 3.912 the hop's part is smaller, about proportional to the speed (2% off on `gJ`, 4% on `iG`: an approximation).
+- The angle that folds at a release includes the step of that update; v2 left it out.
+
+**Model change.** The above, except grass, which the simulation has no surface input for. One subsystem, the drift.
+
+**Metrics.** Heading RMSE in degrees on the training windows (`experiments/mk8dx-4.0.0-drift-stage-*`), v2 to v3: `iA` 43.0 to 0.9, `iD` 27.4 to 1.2, `lF` 18.0 to 5.6, `lG` 9.2 to 8.4. `iG` stays at 4.0: it lands at 3.899, 0.013 below the limit, and the model is just above. `iC` and `jA` contain walls or panels, `lA`, `lD` and `lE` the drop; they do not test the drift. The boost lengths and the cap are unit tests.
+
+**Regression, v2 to v3 (heading RMSE).** All 12 non-drift files are byte-identical. `drift-scenarios` 1.070 to 1.068, `drift-eval` 2.323 to 2.326, `drift-eval2` 3.914 to 3.912, `drift-eval3` 9.76 to 8.12 (all of it `gJ`, whose z position gets worse, 10.3 to 25.9 over the set, because the boost panel it reaches is not modelled), repeats 1.588 to 1.588.
+
+**Remaining discrepancies.** No clean full run of a stage 2 or 3 drift: the laws of the drift and of the boost were read separately. Boost panels, grass, walls and drops in a drift. **Assumptions.** A drift that ends by the speed gives no boost (seen only with a low charge). A throttle let go in the hop acts at the landing.
+
+### The automatic drift (item 57)
+
+A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`, `cU1`, `mR4` (older sessions), `ang-*`, `hold-*` and `ev-*` of the wall sessions, and `jA`, `jB`, `kA`, `kB`, `kB2`, `mA`, `mB` of `drift-v6`.
+
+**Observations** (`tools/drift_boost_check.py automatic`; 11 drifts without missing updates).
+
+- **Start.** A sum of the stick at +1780: each update keeps 0.99 of it and adds 0.9 times the stick (0.45 with the half stick, `mB`). It only grows while `s` is above 3.912 and no boost or panel runs. At 30 the drift starts on the next update: 41 updates of full stick from zero, 110 of a half stick by the law (not reached in a run). A press of `h` sets it to 0.
+- **In the drift.** The angle closes 0.02 of the distance to 0.4 per update, at least 0.001 (model against the stored values: 5e-7 rad at most over 143 updates). The ground steering goes on, plus a rotation toward the drift of 0.000125 per update, times the number of updates. No counter-turn, and the lateral velocity decays by 0.75 as on the ground. The speed loses 0.080 per radian of rotation (1098 updates; 10th to 90th percentile 0.078 to 0.081) instead of the turn drag. The charge grows by 2 per update.
+- **End.** The stick away from full, the throttle let go (`mA`), or `s` below 3.912. The angle `a` does not fold into the motion: after n updates it is `a (1 - sin(0.06 n))`, zero after 27 (3e-5 rad), with a swing of 0.04 times the angle that decays by 0.94. The grip stays at 0.75.
+- **It can give a boost.** `jB` ended with 284 units and ran a stage 1 boost of 33 updates (held at 4.3624 on grass). One run.
+- `h` pressed in an automatic drift: the hop starts from the angle the kart has (`cT2`, `cU1`, `mR4`), and its first step is 0.05 of the distance to 0.8.
+
+**Model change.** The above, in the drift subsystem. The state has a new field, the stick sum.
+
+**Metrics (training data), v2 to v3.** `hold-away-a` (296 updates open loop): heading RMSE 0.83 to 0.02 degrees, maximum 6.3 to 0.1. `mA` from the turn on: 1.10 to 0.44, maximum 4.2 to 0.6. `mB` does not improve (24.3 to 24.4): it runs onto grass in the turn.
+
+**Regression.** 11 of the 12 non-drift files are byte-identical. In `wall-dev`, one window of 31 changes (`steering-v1-a8-806`, a long turn): heading 4.91 to 3.54 degrees, speed 4.25 to 4.27. The drift files are as in the section above. The `-nodrift` baselines change, because a turn without `h` now drifts by itself: heading 38.2 to 37.4, 30.2 to 29.8, 29.4 to 29.2 and 49.7 to 51.6. **Baselines written before v3 are v2 baselines.**
+
+**Remaining discrepancies.** The turn drag stops one update earlier in the game. **Assumptions.** The target 0.4 is read from the ratio of the steps and from the exact agreement; the largest angle seen is 0.390. Letting go of the throttle gives no boost here either (seen only below 244). Stages 2 and 3 of an automatic drift were never reached.
+
+## New runs of the training session against drift model v3 (item 59, session `drift-v6`, 2026-12-30)
+
+**Correction: this is not an independent evaluation.** The runs were recorded after the freeze and nothing was tuned on them, but they come from `drift-v6`, the session v3 was fitted on. The rules of this repository ask for a new session. That evaluation is item 60, below.
+
+**Session.** The same Suyu session as the evaluation of v2 (game `main` `2C336A9B...`, bridge build `2b16baf5...+mk8lab.2`, firmware 22.5.0, Stadium, 150cc Time Trial, Mario, standard equipment), after a restart of the race.
+
+**Freeze.** Model v3 was frozen in `77b8c6c` and the plans `tools/plans/drift-eval-v4.json` in `bbb165d`, before any of these runs. `models/` and `crates/` did not change in between, and nothing was tuned afterwards. It is the same session, course and kart as part of the training data; the conditions are new, not the environment.
+
+**Data quality.** 13 of 13 plans recorded, one attempt each. All `h` and stick keys of the `h` windows within 1 update of the delay model. Windows end at the first grass update. `nC` and `nC2` hit a wall before stage 3 (below).
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units).**
+
+| set | v3 | v2 |
+|---|---|---|
+| new conditions, 9 drifts with `h` | **9 pass** | 6 pass |
+| `nC`, `nC2` (conditions already looked at) | 0 of 2 | 0 of 2 |
+
+**Free-run RMSE of the 9 drifts, 6 updates before the press to 45 after the release.**
+
+| model | heading (degrees) | position x | position z | speed |
+|---|---|---|---|---|
+| no drift | 19.5 | 88.0 | 53.3 | 1.227 |
+| v2 | 7.2 | 25.4 | 24.2 | 0.810 |
+| v3 | **2.0** | **6.3** | **9.3** | **0.448** |
+
+- **The gain is in what v3 added.** Heading RMSE v2 to v3: throttle let go 17.7 to 0.3 (`nD`) and 8.1 to 0.9 (`nE`, past stage 1 and still no boost); landing below 3.912 3.8 to 0.4 (`nF`). `nG`, just above it, drifts as predicted. The ordinary parts (`nA`, `nB`, `nJ`, `nK`, `nL`) are the same in both models.
+- **Automatic drift.** It starts on the update the stick sum predicts in 4 of 4 runs (sum 30.39 or 30.42 on the update before). Maximum heading error in the windows from about the turn on: `nH` 3.6 to 0.5 degrees, `nK` 2.8 to 0.2. In the free runs from rest the gain is small (heading RMSE 1.01 to 0.96 in both), because other errors dominate.
+- **Stage 2:** gain and cap as in the model (`nA`, `nB`). Grass ends both about 40 updates into the boost, so its length still comes from `lD`.
+- **Failure: `nC`, `nC2`.** They crossed the drop at z = 790 18 to 27 units to the right of `lA` and hit a wall there. This tests no drift law; the plan was too close to the wall.
+- **Miss: `nI`** (half stick, then full), heading off by 6.8 degrees at most in the window, 14 in the free run (13 in v2). The drift starts on time. The error is made before it: the game turns about 0.44 degrees per update with the half stick, the model 0.90, its full-stick rate. **The ground steering has no half-stick law (item 16)**; `mB` has the same fault, besides the grass.
+
+**Stage 3 repeats, planned after the scores** (`tools/plans/drift-stage3-repeat-v1.json`, `oA` to `oG`, not part of the evaluation). All seven reach stage 3 with the gain and the cap of `lA`. `oA` to `oD` and `oG` touch a boost panel before the end. **`oE` and `oF` run to the end: 159 updates, as `lA`.** The stage 3 length now rests on three runs. `oE` takes a coin on the way (hypothesis) and its cap goes to 8.7806 = 1.115 times 7.875.
+
+**Regression.** No model change in this item.
+
+**Remaining discrepancies.** Half stick on the ground; grass, boost panels, walls and drops, which the simulation has no input for (`nK` reaches a panel in its tail: position z 29); every stage 3 drift crosses the drop. **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval4-*`. **From here on `nA` to `nL` and `oA` to `oG` are training data.**
+
+## Evaluation of drift model v3 in a new session (item 60, session `drift-v7`, 2026-12-30)
+
+**Session.** `captures/suyu-discovery-fw225-drift-v7/` (ignored): a new Suyu launch, the operator present. Game 4.0.0, the same emulator binary (`2b16baf5...+mk8lab.2`) and firmware 22.5.0, Stadium, 150cc Time Trial, Mario, standard kart and tyres, Super Glider. The kart object is at the same address (checked at the grid).
+
+**Freeze.** Model `77b8c6c`, plans `067a655` (`tools/plans/drift-eval-v5.json`), both committed before the session was launched. **No capture of this session was used to fit, and nothing was tuned on it.** The course, character and kart are those of the training data.
+
+**Data quality.** 12 of 12 plans recorded, one attempt each; keys within 2 updates of the delay model, none late.
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units).**
+
+| set | v3 | v2 |
+|---|---|---|
+| new conditions, 9 drifts in 8 runs | **9 pass** | 8 pass |
+| `pM`, stage 3 repeat (conditions already looked at) | fails | fails |
+
+**Free-run RMSE of the 8 runs with `h`, 6 updates before the press to 45 after the release.**
+
+| model | heading (degrees) | position x | position z | speed |
+|---|---|---|---|---|
+| no drift | 20.5 | 83.0 | 51.9 | 1.365 |
+| v2 | 4.7 | 24.4 | 15.5 | 1.008 |
+| v3 | **1.7** | **9.8** | **12.6** | **0.755** |
+
+- **Throttle let go:** `pC` heading RMSE 6.8 (v2) to 0.5. In the hop (`pD`) 9.1 to 0.7: the assumption that it acts at the landing holds in this run. v2 passes `pD` and `pE` in the tolerance table because that table stops at the release; its error comes after it.
+- **Lowest drift speed:** no drift in `pE`, a drift in `pF`, as predicted; `pE` 7.4 to 1.1.
+- **Automatic drift:** it starts at a sum of 30.37 to 30.39 in the three runs that reach 30 (`pH`, `pI`, `pL`). Maximum heading error in the window around the turn: `pH` 2.3 to 0.5, `pL` 1.8 to 0.5, **`pI` 1.5 to 2.5, worse**: a steering offset of 1.5 degrees exists before the drift, and the model starts it 1 to 2 updates early at the end of the window. The free runs from rest hardly change (heading RMSE about 0.9 in both models).
+- **`pG` does not test the start.** The kart takes a coin (reference 7.825 to 7.875). While the coin's short speed-up lasts, about 11 updates, the sum only decays, and it peaks at 29.96. No drift starts, which agrees with the rule. The simulation does not know about coins on the road.
+- **`pL`** passes with the largest errors (5.9 degrees, 29 units), the same in v2: its window is seeded inside the automatic drift, and a scenario seed holds no drift angle. Its tail ends at a wall.
+- **Failure: `pM`** (position error 218 units, heading 10.9 degrees). The kart flies over the drop at z = 790 during the drift, and the model has no height. A stage 3 drift on a flat road was not recorded in any session, so **the whole path of a stage 3 drift is not validated**. Its boost shows the gain and the cap, then a panel.
+
+**Regression.** No model change in this item.
+
+**Remaining discrepancies.** Drops, panels, grass, walls and coins during a drift; half stick on the ground (item 16). **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval5-*`. **From here on `pA` to `pM` are training data.**
+
+## Drift model v4: steering during a boost (2026-12-30)
+
+**Question.** The operator drove v3 and reported two things: a drift with the stick held against it should go nearly straight, and the kart is hard to steer while a release boost runs.
+
+**Reading of the code (hypotheses until a capture confirms them).** `main` build `2C336A9B...`, runtime base `0x80004000`, runtime addresses. Yaw and lateral velocity `0x80188020`, stick filter `0x801905fc`, speed `0x80188d34`, grip helper (extra keep, updates) `0x80189d48`, end of a drift `0x801812e4`.
+- The grip after a release is the base plus 0.23 for 20 updates, or 18 without a stage and for stage 2. Neither the stick nor the boost enters. The boost starts that were read either leave the grip alone or belong to other boost types.
+- While the boost object is active (byte +16 of the object at kart +280), the turn drag is skipped (`0x80188d88`).
+- The steering gains are pairs for high and low speed: 0.653 and 1.031 degrees per update normally, 1.106 and 1.146 in a drift. Another pair (0.716) applies under flags `0x800080`, which position tests set (hypothesis: water), not a boost.
+
+**Checks on existing captures (observation, `drift-v1` to `drift-v7`).**
+- Hold timer on the update of the release: 17 in 41 of 41 releases without a stage, 19 in 13 of 16 of stage 1, 17 in 5 of 5 of stage 2, 19 in 9 of 10 of stage 3. The four others read 17; the cause was not checked for each.
+- Boost with the stick full: the speed gains 0.1235 per update below the cap and stays at 8.725 (`oE`, `oF`, `oG`), as with a neutral stick. v3 took off about 0.03 per update.
+- Stick against a drift: the stored stick yaw agrees with the model within 0.005 degrees per update in 16 stretches, 728 updates, the longest 83.
+
+**Changes, both in the release.** `release.hold_updates` is one value per stage (18, 20, 18, 20), and `boost.turn_drag_scale` is 0. Neither changes the slow turn of the path after a release.
+
+**Metrics (v3 / v4). Every capture here is training data for v4, `drift-v7` included.**
+
+| file | speed RMSE | position x | position z |
+|---|---|---|---|
+| `drift-eval4` | 0.4480 / 0.4479 | 6.298 / 6.269 | 9.267 / 9.234 |
+| `drift-eval5` | 0.7554 / 0.7553 | 9.846 / 9.807 | 12.599 / 12.595 |
+| `drift-stage` | 1.8563 / 1.8572 | 117.13 / 117.18 | 101.46 / 101.58 |
+
+`drift-stage` is slightly worse; its runs cross the drop at z = 790. Tolerance verdicts do not change: `drift-eval5` 9 of 9, `drift-eval4` 9 of 9, `drift-eval3` 14 of 15, `drift-eval2` 6 of 9.
+
+**Regression.** Of 36 scenario files, the 25 without a changed drift score identically. The workspace tests, `cargo fmt` and `clippy` pass.
+
+**Viewer (not physics).** With both arrows down the last one pressed wins; before, the two cancelled to a neutral stick, which may be the first complaint (unconfirmed). The camera still turns 70% toward the travel in a drift and after a release. The operator compared it with two others (the chassis heading from the release on, and always the chassis heading) and kept it: switching at the release moves the camera suddenly, which they say the game does not do. This is a judgement by feel, not a measurement; the two others were removed. It speaks against the camera as the cause of the second complaint.
+
+**Remaining discrepancies.** Every clean boosted release has a neutral stick for about its first 30 updates, so steering early in a boost is not validated. `tools/plans/drift-steer-v1.json` (`qA` to `qK`) records it, frozen with this model. The code suggests that a Mushroom also skips the turn drag; the Mushroom law is unchanged until `qK` is recorded.
+
+**Assumptions.** The turn drag is also skipped in the boosts of stages 1 and 2 (the captures with the stick full show stage 3 only).
+
+## Evaluation of drift model v4: steering in a boost (session `drift-v8`, 2026-12-30)
+
+**Session.** `captures/suyu-discovery-fw225-drift-v8/` (ignored): a new Suyu launch, the operator present. Game 4.0.0, firmware 22.5.0, Stadium, 150cc Time Trial, Mario, standard kart and tyres, Super Glider. The kart object is at the same address (checked at the grid).
+
+**Freeze.** Model v4 and `tools/plans/drift-steer-v1.json` were committed before the launch (HEAD `d6cc38d`). Nothing was tuned on this session. The course, character and kart are those of the training data.
+
+**Data quality.** 11 plans, 12 recordings, no late key. The game stalled for about 1 s before the drift of `qH`, which moved the route into a wall 22 updates after the release; it was repeated as `qH2`. `qH` is kept and scored apart (`-stalled-`). `qF` and `qG` reach the grass 46 and 42 updates after the release.
+
+**Tolerances (timing 4 updates, radius 15%, heading 8 degrees, position 40 units), press to release.** v4 10 of 10, v3 10 of 10; the stalled `qH` passes too. The hold against the drift for 2.6 s (`qI`, `qJ`) gives a path radius of 1354 and 1346 units, model 1336 and 1334.
+
+**After the release** (this is what the session was for; the table above stops at the release). Largest error up to 45 updates, less where a contact ends the window; path and position count from the release. v3 / v4:
+
+| run | boost, stick after the release | path (degrees) | position | speed |
+|---|---|---|---|---|
+| `qA` | stage 1, neutral | 1.0 / 1.0 | 3.1 / 3.1 | 0.10 / 0.10 |
+| `qB` | stage 1, against | 2.1 / 1.4 | 12.0 / 6.3 | 0.60 / 0.31 |
+| `qC` | stage 1, with | 1.9 / 1.0 | 12.1 / 3.3 | 0.77 / 0.25 |
+| `qD` | stage 1, against after 0.25 s | 0.6 / 0.7 | 4.6 / 3.0 | 0.48 / 0.13 |
+| `qE` | none, against | 0.6 / 0.6 | 0.7 / 0.7 | 0.08 / 0.08 |
+| `qF` | stage 2, neutral | 2.8 / 1.7 | 8.8 / 5.4 | 0.08 / 0.09 |
+| `qG` (40 updates) | stage 2, against | 2.6 / 1.3 | 11.4 / 7.7 | 0.58 / 0.29 |
+| `qH2` | stage 1, mirrored, against | 2.7 / 2.0 | 9.1 / 5.2 | 0.48 / 0.54 |
+| `qI` | long hold Right | 0.7 / 0.7 | 2.0 / 2.0 | 0.52 / 0.53 |
+| `qJ` | long hold Left | 2.1 / 2.1 | 6.2 / 6.2 | 0.60 / 0.60 |
+
+- **The slow turn after a boosted release is in the game.** In `qB`, full stick against the old drift from the release on: the path still turns 22 degrees the old way (model 20) and is only 3 degrees back after 40 updates (model 3), while the chassis turns 36 degrees (model 37). The grip law read in the code holds with the stick in use.
+- **Both v4 changes hold on fresh data.** The speed errors of `qB`, `qC`, `qD` and `qG` fall by about half or more, which also covers stages 1 and 2 (an assumption of v4). The grip timer at the release is 2 updates longer for stage 1 (8 of 8 releases) than without a boost (`qE`) and for stage 2 (`qF`, `qG`).
+
+**Regression.** No model change in this item.
+
+**Remaining discrepancies.**
+- At the boost cap with the kart still sliding, the total speed of the model is up to 0.3 too high (`qG` 9.00 against 8.71). Observation: the total speed of the game stays near the cap. Hypothesis: the game limits the whole movement, the model only its forward part.
+- `qK`: steering at full stick while a Mushroom accelerates, the speed gains 0.355 per update on average, the model 0.326, so the model is up to 0.28 behind before the cap. At the cap both stay there. This agrees with the code reading that a Mushroom also skips the turn drag; one run, model unchanged.
+- `qK` after the Mushroom, with the brake held: speed error up to 0.74. The boost ends under the brake, which the model does not treat. The cause was not looked at.
+- A steering offset of 1 to 2 degrees exists before the drift in the stage 1 runs.
+
+**Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-steer-*`. **From here on `qA` to `qK` are training data.**
+
+**Correction (2026-12-30): the speed from rest in `qK` was a scoring mistake, not a model error.** The first version of this section said that the model was 1.2 per update too fast before the Mushroom. The reverse run-up of these plans ends on the grass (z above 2060), where the throttle gives half the road rate, and the scenario had been exported without `--surface-labels`, so the model ran on road. With the grass marked, the error when the Mushroom starts is 0.045 and at most 0.08 on the whole pull. The `-mushroom-` files were exported again; the reference values are unchanged.
+
+The free runs of `drift-eval4` and `drift-eval5` (`-automatic-`) have the same fault. With the grass marked, the speed RMSE of the 8 runs falls from 0.40 to 0.44 down to 0.01 to 0.06, and position z from 25 to 36 units down to 2 to 6. Heading improves or stays in all but `nI` (2.68 to 3.18). Those files are left as they are. The drift windows are not affected: they are seeded at the hop, on the road. **Export free runs with `--surface-labels`.** The labels come from the speed residuals, but the course mesh agrees independently: the ground under the kart has code 134 up to 56 updates into the pull (z 2052), where the speed gain of the game doubles.
+
+**New: mesh code 134 is grass too.** 134 is 6 + 128, and 2028 triangles have it against 163 with code 6. Observation: the grass law fits on it. Hypothesis: the low 5 bits are the surface and 128 is a flag. `tools/drift_scenarios.py --cut-grass` tests for 6 only, so it can miss grass; not changed yet.
+
+## Drift model v5: the cap limits the whole movement (item 62, 2026-12-30)
+
+**Question.** After a boosted release v4 is up to 0.5 too fast while the kart still slides at the boost cap: it caps the speed along the direction of motion and adds the lateral velocity on top.
+
+**Reading of the code** (`main` build `2C336A9B...`, runtime addresses `0x801867e4` to `0x8018689c`). `kart+1080` is the largest of the throttle limit (`kart+1068`), the boost cap (`kart+1076`, 0 without a boost) and 7.6, and falls by at most 0.2 per update. When the component of the movement along the direction of motion is above it, the whole vector is scaled to that length. Only the step of the position is scaled: the stored speed and lateral velocity are not. Two flag tests can skip this or replace the cap; what sets them was not looked at.
+
+**Checks on existing captures (observation, 126 runs of `drift-v3` to `drift-v8`, all training data).**
+- The rule for `kart+1080` holds within 2e-7 on 99.9% of 171114 consecutive updates.
+- A movement belongs to the velocity stored one update before. Where the component is above the cap by more than 0.005 (455 updates), the length of the recorded movement is the cap, with a median error of 0.0012 to 0.0016 for release boosts, boost panels and the falling cap alike.
+- The boost cap is set for 33, 96 and 159 updates from the release on, the lengths of the model.
+
+**Change.** `boost.movement_cap` in `models/mk8dx-4.0.0-drift.v5.json`, nothing else. Constants from the code, nothing fitted.
+
+**Metrics (v4 / v5). Every capture here is training data for v5, `drift-v8` included.** On the 113 updates of 13 drifts that change, the median error of the movement length goes from 0.231 to 0.125, and the share within 0.05 from 2% to 31%.
+
+| run | updates changed | median error of the movement length |
+|---|---|---|
+| `qH2` | 6 | 0.398 / 0.001 |
+| `qI` | 2 | 0.502 / 0.003 |
+| `qJ` | 10 | 0.357 / 0.002 |
+| `gK` | 4 | 0.190 / 0.002 |
+| `qA` | 6 | 0.152 / 0.004 |
+| `qB` | 9 | 0.147 / 0.019 |
+| `qG` | 16 | 0.423 / 0.238 |
+| `pA`, `nB` | 13, 13 | 0.252 / 0.171, 0.238 / 0.172 |
+| `qF`, `nA` | 12, 12 | 0.142 / 0.121, 0.151 / 0.119 |
+
+| file | speed RMSE | position x | position z |
+|---|---|---|---|
+| `drift-steer` | 0.2008 / 0.1931 | 3.767 / 3.685 | 2.287 / 2.288 |
+| `drift-release` | 1.1076 / 1.1000 | 14.231 / 14.185 | 57.779 / 57.716 |
+| `drift-eval5` | 0.7553 / 0.7550 | 9.807 / 9.804 | 12.595 / 12.595 |
+| `drift-eval4` | 0.4479 / 0.4476 | 6.269 / 6.267 | 9.234 / 9.235 |
+
+Tolerance verdicts are identical: `drift-steer` 10 of 10, `drift-eval5` 9 of 9, `drift-eval4` 9 of 9, `drift-eval3` 14 of 15, `drift-eval2` 6 of 9. They stop at the release, before the cap acts. Headings do not change.
+
+**Regression.** Of 41 scenario files, 39 can be scored: 10 with drifts change and 29 score identically. The two `lane-segments` files replay identically. The workspace tests, `cargo fmt` and `clippy` pass.
+
+**Remaining discrepancies.** In `qF`, `qG`, `nA`, `nB` and `pA` most of the changed updates are still off by 0.1 or more, and `qG`, `nB` and `pA` end with errors above 4.5 (v4 the same). `qF` and `qG` reach the grass, which the model does not know in a drift (item 29); the causes in the other three were not checked for each. The ground laws need no cap for this: there the movement along the heading is the speed.
+
+**Assumptions.** At the start of a hop the cap starts from the speed of the kart. A Mushroom that is still running holds the cap at its own; no capture of a drift covers that.
+
+**Not evaluated on fresh data.** Commit v5 before recording the next session (item 72).
+
+## Drift model v6: the laws of the code (items 66 to 70, 2026-12-30)
+
+`models/mk8dx-4.0.0-drift.v6.json`, code `crates/kart-dynamics/src/drift.rs`, checks `tools/drift_rules_check.py`. The laws and constants are read in the code of `main` (build `2C336A9B...`, runtime addresses), one item at a time. **Every capture up to `drift-v8` is training data for v6; the checks of this section are not an evaluation.** The fresh session is a section of its own.
+
+Experiments of all items: offline, the 2 KB memory blocks of `drift-v3` to `drift-v8` (126 runs) and the 41 scenario files of `experiments/`.
+
+### The speed law in a drift (item 68)
+
+**Reading of the code** (`0x80188d34`, `0x80190db8`). Per update, on the speed `s` along the direction of motion, in this order:
+
+1. The turn drag, skipped while a boost runs: `0.002 s min(s q^2 / limit, 1)` in a drift with `h` while the filtered stick `q` is toward the drift, nothing with the stick away, always in an automatic drift, `0.004 s q^2` in the hop and after a release (the ground value).
+2. Above the limit (or the cap of a boost): times 0.98.
+3. The throttle: `min(k (limit - s), 0.085)` times the absolute cosine between the chassis and the velocity, at least 0.1. `k` is 0.015 in a drift with `h` and 0.0105 everywhere else.
+4. The gain of a boost, up to its cap.
+
+**Check against the captures** (`drift_rules_check.py speed`, one step from the stored values). Median difference to the stored speed: 1.6e-7 in a drift (7848 updates, 90% below 5e-7), 1.8e-7 in an automatic drift (721), 1.7e-7 in the hop (412), 1e-7 on the ground (22469). It also holds on grass, with half the limit (118 updates of drift, 2.3e-7). The 1% above 0.02 are explained for drifts on grass (reads during an update, see the second evaluation) and were not looked at one by one elsewhere.
+
+**Change.** The law above for all phases of a drift. Five fitted constants are gone: `counter_gain`, `drag_stick_in`, `drag_stick_out`, `swing_drag` and `yaw_drag`. What they described is the cosine: a kart that slides more gains less.
+
+**Metrics (v5 / this change).** Median over the drifts of each file, error of the length of the movement (RMSE) from the press to the release, and position error at the release:
+
+| file | speed in the drift | position |
+|---|---|---|
+| `drift` | 0.0845 / 0.0528 | 9.8 / 6.0 |
+| `drift-eval` | 0.0589 / 0.0477 | 8.1 / 9.4 |
+| `drift-eval2` | 0.0363 / 0.0253 | 7.5 / 7.4 |
+| `drift-eval3` | 0.0252 / 0.0142 | 3.9 / 3.3 |
+| `drift-eval4` | 0.0581 / 0.0305 | 5.4 / 5.3 |
+| `drift-eval5` | 0.0589 / 0.0413 | 4.0 / 3.5 |
+| `drift-steer` | 0.0388 / 0.0251 | 5.3 / 4.7 |
+| `drift-release` | 0.0593 / 0.0655 | 10.9 / 9.7 |
+
+Worse: position in `drift-eval`, speed in `drift-release` (`mR1` 0.059 to 0.066; the four others improve). In `qA` the error past the hop goes from 0.02 to 0.05 down to 0.002 to 0.004. Headings change by 0.03 degrees or less, except `drift-stage` (heading RMSE 19.1 to 18.7).
+
+**Regression.** Tolerance verdicts are identical: `drift-eval2` 6 of 9, `drift-eval3` 14 of 15, `drift-eval4` 9 of 9, `drift-eval5` 9 of 9, `drift-steer` 10 of 10. Of 41 scenario files 17 score identically; the 24 others hold drifts (or turns long enough for an automatic drift).
+
+**Remaining discrepancies.** Single updates in the hop and at the ends of a boost are one update early or late, with errors of 0.05 to 0.2. During the boost of `qA` the model gains 0.0015 per update too much.
+
+**Assumptions.** The brake in a drift still uses the ground law. The limit in the turn drag is the throttle limit.
+
+### The turn rate of a long automatic drift (item 67)
+
+**Reading of the code** (`0x80181740` to `0x80181780`). The rotation toward the drift grows by 0.000125 rad per update and is held at 0.012, so it stops growing after 96 updates. One flag selects another limit; what sets it was not looked at.
+
+**Check against the captures** (`drift_rules_check.py automatic`). 790 updates of automatic drift; 57 of them, in `cL2` and `jB`, are past the limit. There the stored rotation is the limit to 1e-10; without it the rule is 0.000125 off per update. The stored yaw is the stick's part plus this rotation less the swing (median difference 5e-10).
+
+**Change.** `automatic.yaw_max` = 0.012. v5 had no limit and turned about 10 degrees too far after 150 updates.
+
+**Regression.** 40 of 41 scenario files score identically. The other is `drift-stage`: in `jA`, heading RMSE 30.8 to 22.8 and position 232 / 168 to 258 / 182. This says nothing about the law: `jA` hits a wall 100 updates before.
+
+**Remaining discrepancies.** No existing free run tests the limit: `jB` touches a boost panel and `cL2` reaches the grass before the 97th update. The next session records one. **Assumptions:** none added.
+
+### The stick sum of the hop (item 69)
+
+**Reading of the code** (`0x801820f0`, `0x80180818`). `D+108` is a signed sum of the raw stick. At the press it is 4.5 toward a stick beyond 0.1, else 0; every later hop update adds 1 toward the stick (a half stick counts as a full one). The angle closes 5% of the distance to `0.2 sum` per update, at most 0.07 rad. The target is at most 0.8, times `0.3 + 0.7 s / s_min` below the lowest drift speed `s_min`. At the landing the sign of the sum is the direction. `h` is read only there: without it, or when too slow, the angle folds into the motion with the swing and the grip of a release.
+
+**Check against the captures** (`drift_rules_check.py hop`, 126 runs).
+
+| rule | updates | difference |
+|---|---|---|
+| sum at the press is 0 or 4.5 | 116 | 0 |
+| sum per update is 0 or 1 | 1666 | 0 |
+| angle | 1666 | median 4e-9 rad, 90% 3e-4, 99% 0.033 |
+| direction is the sign of the sum | 112 | 0 |
+| folded landing keeps 0.98 (all too slow, `h` held) | 8 | 2e-8 |
+
+**Not seen in any capture, code only until the next session:** a stick reversed in the hop, and `h` let go in the hop.
+
+**Change.** `hop.stick_sum_press`, `hop.stick_sum_step`, `hop.angle` and `angle.max_step`; `hop.direction_window_updates` is gone. v5 took the first deflection as the direction, always aimed at 0.8, and ended the hop when `h` went up.
+
+**Metrics (before / after).** Heading RMSE, degrees: `pE` 1.07 / 0.79, `gH` 2.62 / 2.43 (better); `gI` 1.08 / 1.31, `nF` 0.32 / 0.37, `gJ` 28.0 / 28.6 (worse; `gJ` was far off already).
+
+`gI` is the one recorded late stick, so its result was looked at. In the capture the stick acts one update before the key delay of the model. With the stick one update earlier (a diagnostic, not stored) the largest error falls from 3.3 to 1.9 degrees with the new law and from 2.7 to 1.3 with the old one. So the key timing explains most of the error, but in this run the new law still scores slightly worse in the free run although its angle is exact per update.
+
+**Regression.** Tolerance verdicts are identical (6 of 9, 14 of 15, 9 of 9, 9 of 9, 10 of 10). 33 of 41 scenario files score identically.
+
+**Remaining discrepancies.** The game lands after 14 updates (82 hops), 15 (36), 16 (2) or more (4); the model has one fixed length. **Assumptions.** A `h` pressed again in the hop counts at the landing like one held throughout.
+
+### The grip after a plain hop (item 70)
+
+**Reading of the code** (`0x80180c64` to `0x80180cd8`). A landing without a drift always takes the same path: the extra grip of 0.23, the swing and the fold of the angle. Only the hold differs: 18 updates with a stick sum, 2 with a sum of 0. So after a plain hop the kept part of the lateral speed is 0.98 for 2 updates, then falls by 0.005 per update back to 0.75 (46 updates).
+
+**Check against captures** (`tools/plain_hop_check.py`, `drift-v1`, recorded before the code was read). The slip is the angle from the direction of travel to the chassis. RMSE over 60 updates from the landing, degrees, before / after:
+
+| hop | first stick after `h` | slip RMSE |
+|---|---|---|
+| `dB` 2nd | 32 updates | 0.77 / 0.23 |
+| `dF` 1st | 21 | 1.54 / 0.29 |
+| `dF` 2nd | 25 | 1.19 / 0.65 |
+| `dI` 2nd | 19 | 6.70 / 5.20 |
+
+In `dF` the slip peaks at 4.8 degrees in the game, 5.0 in the model and 2.0 without the rule. `dF` had suggested the rule; `dB` and `dI` had not been looked at for it. These runs have no memory blocks, so the kept part itself is not checked here.
+
+**Change.** `release.plain_hop_hold_updates` = 2; the landing without a direction no longer returns to the ground laws at once. No constant is fitted.
+
+**Regression.** All 41 scenario files score identically: none holds a hop without a stick.
+
+**Remaining discrepancies.** The heading RMSE of the same windows is slightly worse (`dB` 0.06 / 0.18, `dF` 0.13 / 0.18 and 1.63 / 1.89 degrees): after a hop the model takes the steering of the drift laws, which has no yaw delay. `dI` 2nd slips 11 degrees in the game; the rule gives 6 and the rest is unexplained. **Assumptions:** none added.
+
+### Grass in a drift (item 66)
+
+**Reading of the code** (`0x8018fd1c`, `0x80189d48`, `0x80188020`, `0x80188d34`). A counter (`kart+556`) gains 0.09 per update on grass and is 0 on the road and in the air. At 1, the 12th update, a drift with `h` ends without a boost. An automatic drift does not read it. Grass also changes:
+
+- the throttle limit and the cap of a boost: times 0.5 (`kart+1084`);
+- the speed above that limit, every gain of speed and the kept lateral velocity: times 0.98 (`kart+1092`);
+- the grip (`kart+956`): 0.95 instead of 0.75. The grip moves to the value of the surface by 0.005 per update, up or down; after a drift it is that value plus 0.23, at most 1, and the part used is at most 0.99.
+
+The lowest speed of a drift still uses the limit of the road.
+
+**Check against the captures** (`drift_rules_check.py grass`, 126 runs).
+
+| rule | updates | median difference |
+|---|---|---|
+| 0.5 and 0.98 on grass | 69421 | 2e-8 |
+| counter in a drift | 118 | 4e-9 |
+| no drift with `h` goes on at 1 | 9150 | 0 exceptions |
+| grip on grass / on the road | 9232 / 32766 | 1e-8 / 0 |
+| kept lateral velocity on grass / on the road | 4327 / 19566 | 8e-8 / 1.2e-7 |
+
+Eight drifts with `h` and the throttle held ended with the counter at 1 (`cL1`, `cL3`, `cU1`, `cU2`, `mR4`, `kA`, `kB`, `kB2`). The TODO list said nine: `cT2` ended by its speed, with the counter at 0.45. Two automatic drifts went on past 1 (`cL2`, `cT1`) until they were too slow. In `mR1` a boost enters the grass: 8.648, then 4.362 one update later, which is the halved cap.
+
+**Change.** `off_road`, `path.max_keep` and `release.keep_gain` in the model; `Input.surface` now reaches the drift laws. No constant is fitted. `drift_scenarios.py --surface` labels each update from `kart+1084`.
+
+**Metrics.** New file `experiments/mk8dx-4.0.0-drift-grass-scenarios.v1.ndjson`: 13 drifts of `drift-v3` to `drift-v6` that reach grass, **in sample**. RMSE over 60 updates from the first one on grass, v5 with the same labels / now:
+
+| run | speed | heading, degrees |
+|---|---|---|
+| `cL1` | 0.167 / 0.095 | 6.37 / 0.51 |
+| `cL3` | 0.178 / 0.073 | 4.52 / 0.81 |
+| `cU1` | 0.189 / 0.106 | 2.05 / 2.07 |
+| `cU2` | 0.147 / 0.064 | 5.60 / 1.98 |
+| `mR4` | 0.329 / 0.124 | 5.21 / 3.71 (5 off before the grass) |
+| `kA` | 0.178 / 0.066 | 4.28 / 0.21 |
+| `kB` | 0.162 / 0.061 | 4.83 / 0.24 |
+| `cL2` (automatic) | 0.146 / 0.131 | 1.21 / 0.42 |
+| `cT2` | 0.158 / 0.130 | 1.02 / 1.02 |
+| `fG` | 0.145 / 0.085 | 0.53 / 0.53 |
+| `cR1` | 0.476 / 0.279 | 7.57 / 7.58 (contact) |
+| `mR2` | 1.690 / 1.227 | 6.30 / 6.32 (contact) |
+| `jB` | 1.554 / 1.316 | 39.3 / 46.8 (already 55 off, a boost panel) |
+
+These numbers are for all of v6, not for this item alone.
+
+**Regression.** The 41 older scenario files score identically (none labels a surface in a drift), and the tolerance verdicts too.
+
+**Remaining discrepancies.** The labels and the movement can be one update apart, which gives speed errors of about 0.12 while the speed falls. **Assumptions.** A drift that starts on grass counts from the update after the landing (no landing on grass is recorded). A hop that starts on grass has the grip of grass from the start. After a drift that ends on grass the model stays in the drift laws until the kart is back on the road, because the ground laws have the grip of the road only; a kart that never drifted keeps those. Dirt, sand and the other surfaces were not looked at, only grass.
+
+## Evaluation of drift model v6 in a new session (2026-12-30)
+
+**Experiments.** `captures/suyu-discovery-fw225-drift-v9` (local): a new launch of game 4.0.0, `main` `2C336A9B...`, firmware 22.5.0, 15 runs with memory blocks. The model was frozen in `a5b5ee2`, and the plans, the expected outcomes and the pass criteria (`tools/plans/make_drift_eval6_plans.py`) were committed in `4c7408f` before the launch. Every run is reported.
+
+**Outcomes that came from the code only.** All as predicted:
+
+| runs | prediction | in the game |
+|---|---|---|
+| `sA`, `sA2`, `sB` | `h` let go in the hop: no drift, a fold at the landing | sum 18.5 to 19.5, no drift, keep 0.98, hold 18, swing 0.012 times the angle |
+| `sC` | Left 0.05 s, then Right: drifts Right | sum -4.5 to +4.5, drifts Right |
+| `sC2` | Right 0.05 s, then Left: drifts Left | sum 4.5 to -5.5, drifts Left |
+| `sD` | Right first, Left at the landing: drifts Right | sum 9.5, drifts Right |
+| `sF`, `sG` | plain hop: the grip loss with a hold of 2 | keep 0.98, hold 2 |
+| `sH` | the drift ends at the 12th update on grass in a row | ends with the counter at 1, no boost |
+| `sK` | a boost that enters grass is held at half its cap | speed error on grass 1.28 (v5) / 0.18 (v6) |
+
+**Rules, one step from the stored values** (criterion: median below 1e-5; met by all). Speed 1.3e-7 to 2e-7 in every state of a drift, automatic rotation 2e-10 and its limit 1e-10 (15 updates past it, all in `sJ`; 1.3e-4 without the limit), hop angle 2e-9, grass counter 3e-8, grip 1e-8, kept lateral velocity 1.3e-7.
+
+**Free runs** (`experiments/mk8dx-4.0.0-drift-eval6-scenarios.v1.ndjson`, held out, 13 windows).
+
+| | v5 | v6 |
+|---|---|---|
+| windows within the tolerances | 10 of 13 | **13 of 13** |
+| largest heading error, `sC` / `sC2`, degrees | 91.4 / 57.8 | 2.7 / 3.2 |
+| speed error in the drift, median RMSE | 0.031 | 0.027 |
+| speed error in the 45 updates after the release, median RMSE | 0.152 | 0.015 |
+| slip after a plain hop, `sF` / `sG`, RMSE in degrees | 2.37 / 1.12 | 0.28 / 0.29 |
+
+Worse than v5: `sH`, largest heading error 0.5 / 0.9 degrees and position 3.8 / 6.3; `sI`, speed in the drift 0.295 / 0.328.
+
+**One assumption was wrong.** `sI` lands on grass. The model starts the grass counter after the landing, but the stored counter was already at 0.54 there: the kart rose onto the infield, touched it 6 updates before the hop ended, and the counter ran. The drift ended 6 updates after the landing instead of 12. The window still passes the tolerances (radius 14% off). `cT1` and `cT2` of `drift-v4` show the usual case: over grass the game stores the road from the 7th update of a hop to the landing, and the counter starts on the update after it.
+
+**Not tested.** `sJ2` drove over a boost panel and started no automatic drift. In `sJ` the limit of the rotation was reached at the edge of the grass, so no free run tests it on the road.
+
+### Correction after the evaluation: grass touched in the hop
+
+**Change.** The grass counter of drift model v6 also runs in a hop when the surface input is grass, and a landing with the counter at 1 starts no drift. `Input.surface` is now defined as what the game stores: the road while the kart is in the air. No constant changes. `drift-v9` is training data for this change.
+
+**Metrics.** `sI`, 60 updates from the first one on grass, before / after: speed RMSE 0.344 / 0.072, heading 2.22 / 1.04 degrees, largest position error 26.7 / 7.4. **In sample.**
+
+**Regression.** The 41 older scenario files, the grass file and the automatic file of `drift-v9` score identically; in the drift file of `drift-v9` only `sI` changes.
+
+## Second evaluation of drift model v6 (2026-12-30)
+
+**Experiments.** `captures/suyu-discovery-fw225-drift-v10` (local): a new launch of game 4.0.0, `main` `2C336A9B...`, firmware 22.5.0, 6 runs with memory blocks. The model was frozen in `ee7fb59` and the plans (`tools/plans/make_drift_eval7_plans.py`) in `e4b4855`, both before the launch. Every run is reported. Scenarios: `experiments/mk8dx-4.0.0-drift-eval7-scenarios.v1.ndjson` and `...-eval7-automatic-scenarios.v1.ndjson`, held out.
+
+**Hops at the edge of the grass** (`tA` to `tD`). The four drifts ended with the stored counter at 1, 9 to 12 updates after the landing. The counter runs during the hop in `tA` and `tC`.
+
+| run | stored counter at the landing / model | end, updates after `h` / model | speed RMSE on grass: v6 before the correction / v6 |
+|---|---|---|---|
+| `tA` | 0.09 / 0.18 | 26 / 25 | 0.139 / 0.062 |
+| `tB` | 0 / 0 | 27 / 27 | 0.075 / 0.075 |
+| `tC` | 0.27 / 0.36 | 24 / 23 | 0.215 / 0.072 |
+| `tD` | 0 / 0 | 27 / 27 | 0.090 / 0.096 |
+
+Windows within the tolerances: v5 1 of 4, v6 **4 of 4** (also 4 of 4 before the correction). The correction makes the heading RMSE of `tA` and `tC` slightly worse (0.19 / 0.88 and 0.40 / 0.66 degrees): the drift now ends one update early there instead of late.
+
+**The limit of the automatic rotation** (`tE`, `tE2`). The stored rotation stays at 0.012 for 80 updates, most of them on the road (difference 1e-10; 1.3e-4 per update without the limit). Free run, from the first update on grass after about 185 updates of turn, v5 / v6: heading RMSE 5.16 / 0.27 degrees in `tE` and 6.41 / 2.19 in `tE2`.
+
+**Rules, one step.** All medians are below 1e-5 again (largest 2.2e-7).
+
+**Remaining discrepancies.** 17 updates of drift on grass over all sessions miss the speed rule by about 0.1. In each the position and the speed are still those of the update before: the block was read during an update, so these are reading artefacts. The model takes 15 updates from `h` to the landing; the game takes 14 or 15.
