@@ -1,6 +1,6 @@
 //! The drift: hop, entry, steady drift, charge, release and the mini-turbo.
 //!
-//! Laws and constants come from `models/mk8dx-4.0.0-drift.v3.json` (report sections "Drift model v2" and "Drift model v3"). They follow the
+//! Laws and constants come from `models/mk8dx-4.0.0-drift.v4.json` (report sections "Drift model v2" to "Drift model v4"). They follow the
 //! game's own state variables, read per update from the physics object: a direction of motion `d` with a speed `s` along
 //! it, a drift angle between `d` and the chassis, and a lateral velocity that decays. In every phase
 //!
@@ -114,9 +114,10 @@ struct Charge {
 
 #[derive(Debug, Clone, Deserialize)]
 struct Release {
-    /// The grip after a release: this keep for `hold_updates` (without, with a boost), then `keep_step` less per update.
+    /// The grip after a release: this keep for `hold_updates` (without a boost, then for the boost of each stage), then
+    /// `keep_step` less per update.
     lateral_keep: f64,
-    hold_updates: [u32; 2],
+    hold_updates: Vec<u32>,
     keep_step: f64,
     /// The chassis swings back at `swing_per_angle` times the drift angle at the release, times `swing_keep` per update.
     swing_per_angle: f64,
@@ -164,7 +165,7 @@ struct Header {
     synthetic: bool,
 }
 
-/// The drift laws, from `models/mk8dx-4.0.0-drift.v3.json`.
+/// The drift laws, from `models/mk8dx-4.0.0-drift.v4.json`.
 #[derive(Debug, Clone)]
 pub struct DriftLaw {
     pub id: String,
@@ -185,6 +186,11 @@ impl DriftLaw {
         if p.boost.stages.len() != p.charge.thresholds.len() {
             return Err("drift: one boost stage per charge threshold".into());
         }
+        if p.release.hold_updates.len() != p.boost.stages.len() + 1
+            || p.release.hold_updates.contains(&0)
+        {
+            return Err("drift: one grip hold without a boost and one per boost stage".into());
+        }
         Ok(Self {
             id: header.id,
             game_version: header.game_version,
@@ -194,7 +200,7 @@ impl DriftLaw {
     }
 
     pub fn checked_in() -> Result<Self, String> {
-        Self::from_json(include_str!("../../../models/mk8dx-4.0.0-drift.v3.json"))
+        Self::from_json(include_str!("../../../models/mk8dx-4.0.0-drift.v4.json"))
     }
 
     /// Charge counter step of one update after the landing, with the stick `x` toward the drift (unfiltered).
@@ -641,7 +647,7 @@ impl DriftLaw {
         let r = &self.p.release;
         d.swing = -d.dir * r.swing_per_angle * d.angle;
         d.keep = r.lateral_keep;
-        d.hold = r.hold_updates[usize::from(d.boost.is_some())] - 1;
+        d.hold = r.hold_updates[d.boost.map_or(0, |(stage, _)| stage + 1)] - 1;
         let along = d.speed * d.angle.cos();
         let speed = self.boosted(d, along, input) - self.swing_drag(d) * d.angle.cos();
         let yaw = yaw + d.dir * d.angle + d.swing;

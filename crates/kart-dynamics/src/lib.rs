@@ -1315,7 +1315,7 @@ mod tests {
         assert!(law.main_build_id.starts_with("2c336a9b"));
         assert!(
             DriftLaw::from_json(
-                &include_str!("../../../models/mk8dx-4.0.0-drift.v3.json")
+                &include_str!("../../../models/mk8dx-4.0.0-drift.v4.json")
                     .replace("\"synthetic\": false", "\"synthetic\": true")
             )
             .is_err()
@@ -1582,6 +1582,28 @@ mod tests {
             let top = v.iter().copied().fold(0.0, f64::max);
             // stage 1 ends just before the cap from this entry speed
             assert!((8.72..8.72491).contains(&top), "top speed {top}");
+        }
+    }
+
+    /// The timer at kart +972 on the update of the release, all block captures: 17 without a stage and for stage 2, 19 for
+    /// stages 1 and 3.
+    #[test]
+    fn the_grip_hold_after_a_release_depends_on_the_stage() {
+        let p = params();
+        for (updates, stage, hold) in [
+            (40, None, 17),
+            (70, Some(0), 19),
+            (125, Some(1), 17),
+            (180, Some(2), 19),
+        ] {
+            let mut s = at_speed(5.5);
+            for _ in 0..updates {
+                s = p.step(&s, drift_input(1, true));
+            }
+            s = p.step(&s, drift_input(0, false));
+            let d = s.drift.unwrap();
+            assert_eq!(d.boost.map(|b| b.0), stage);
+            assert_eq!(d.hold, hold, "stage {stage:?}");
         }
     }
 
