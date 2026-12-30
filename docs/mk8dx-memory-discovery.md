@@ -1594,3 +1594,36 @@ The row "without `gJ`" was chosen after looking at the scores. It shows that one
 **Regression.** No model change in this item.
 
 **Remaining discrepancies.** The minimum speed; stages 2 and 3; grass; the automatic drift. **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-eval3-*` (`-model-v1` and `-nodrift` are the two baselines). **From here on `gA` to `gM` are training data.**
+
+## Drift model v3 (items 54 and 57, session `drift-v6`, 2026-12-30)
+
+`models/mk8dx-4.0.0-drift.v3.json`, code `crates/kart-dynamics/src/drift.rs`, checks `tools/drift_boost_check.py`, plans `tools/plans/make_drift_stage_plans.py`. Same session, game, emulator and firmware as the evaluation of v2 above. v2 stays in the repository for comparison. **Every capture up to `drift-v6` is training data for v3; nothing in this section is an evaluation.**
+
+### Boost stages and the end of a drift (item 54)
+
+**Experiments.** 24 runs, `iA` to `lG`. The Stadium does have room for stage 3, but most routes failed first. `iA` to `iF` let go of the throttle, which ends the drift. `jA`, `jB`, `kA` and `kB` were driven while a route search loaded the computer, and the slower game ended the run-up 75 units early. `kA2`, `kC` and `kD` touched a boost panel (surface 10 of the course mesh; it takes the kart to 9.39 = 1.2 times 7.825). `lA`, `lD` and `lE` reached their stage and boosted on the road, after sliding along a wall in the middle of the drift. `lB` and `lC` ended in walls. All are kept.
+
+**Observations.**
+
+| stage | charge at the release | gain per update | length (updates, with the release) | runs |
+|---|---|---|---|---|
+| 1 | 263, 267 | 0.1335 | 33 | `fE` in `drift-v5` and `drift-v6` |
+| 2 | 592, 591 | 0.1235 | 96 | `lD`; `lE` has the gain and the cap, a wall hides its end |
+| 3 | 852 | 0.1235 | 159 | `lA`, one run |
+
+- **One cap for all stages: 1.115 times the reference speed**, 8.7249 at 7.8248. `fE` of `drift-v5` stops at 8.7806, which is 1.115 times 7.875; the word at +896 shows that reference from the boost on (hypothesis: one coin, the longitudinal model has 0.05 per coin).
+- Stages 1 and 2 are groups A and B of the `PRMT` row of Mario's standard kart (33, 1.115, 0.1335 and 96, 1.115, 0.1235). v2 had 32 for stage 1, one too few. **Stage 3 is not group C (28, 1.365, 0.207)**, which v2 used. No entry of the row is 159; what group C is remains unknown.
+- After the boost `s` falls by 2% per update to below the reference speed, then the throttle law goes on.
+- On grass a boosted kart is held at 4.3624, half the cap.
+- **Letting go of the throttle ends a drift** at the first update without it, exactly like a release, and gives no boost: `lG` had 380 units of charge (`iA`, `iC`, `iD`, `lF`, `lG`; `iC` at speed 5.72, so the cause is not the speed).
+- **A drift needs `s` above 3.912, half the reference speed.** At the landing: below it the angle of the hop folds into the motion as at a release (`gJ` 2.67, `jA` 3.37, `iG` 3.90, `cT1`). During the drift: `cT2` ended one update after `s` fell below it, one run. This corrects item 17.4: the weak drifts at low speed were such folded hops.
+- **One form for the drift angle:** each update closes a part of the distance to a target, 0.05 to 0.8 in the hop (this is what "0.04, then 0.95 times the last" was) and 0.1 to 0.8 after the landing. Below 3.912 the hop's part is smaller, about proportional to the speed (2% off on `gJ`, 4% on `iG`: an approximation).
+- The angle that folds at a release includes the step of that update; v2 left it out.
+
+**Model change.** The above, except grass, which the simulation has no surface input for. One subsystem, the drift.
+
+**Metrics.** Heading RMSE in degrees on the training windows (`experiments/mk8dx-4.0.0-drift-stage-*`), v2 to v3: `iA` 43.0 to 0.9, `iD` 27.4 to 1.2, `lF` 18.0 to 5.6, `lG` 9.2 to 8.4. `iG` stays at 4.0: it lands at 3.899, 0.013 below the limit, and the model is just above. `iC`, `jA`, `lA`, `lD` and `lE` contain walls or panels and do not test the drift. The boost lengths and the cap are unit tests.
+
+**Regression, v2 to v3 (heading RMSE).** All 12 non-drift files are byte-identical. `drift-scenarios` 1.070 to 1.068, `drift-eval` 2.323 to 2.326, `drift-eval2` 3.914 to 3.912, `drift-eval3` 9.76 to 8.12 (all of it `gJ`, whose z position gets worse, 10.3 to 25.9 over the set, because the boost panel it reaches is not modelled), repeats 1.588 to 1.588.
+
+**Remaining discrepancies.** No clean full run of a stage 2 or 3 drift: the laws of the drift and of the boost were read separately. Boost panels, grass and walls in a drift. **Assumptions.** A drift that ends by the speed gives no boost (seen only with a low charge). A throttle let go in the hop acts at the landing.

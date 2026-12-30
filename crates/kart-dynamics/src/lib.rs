@@ -562,7 +562,7 @@ impl Params {
     }
 
     /// Advances the kart by one game update: the ground laws, with the drift laws on top when a drift
-    /// is running or `h` goes down at speed (the hop). Without `h` the result is the ground step alone.
+    /// is running, `h` goes down at speed (the hop). Otherwise the result is the ground step alone.
     pub fn step(&self, state: &State, input: Input) -> State {
         let mut next = self.step_ground(state, input);
         next.drift_held = input.drift;
@@ -575,12 +575,11 @@ impl Params {
             stick: state.stick,
         };
         let drifting = match state.drift {
-            Some(d) if d.phase == drift::Phase::Released && pressed => {
+            Some(d) if pressed && !matches!(d.phase, drift::Phase::Hop | drift::Phase::Active) => {
                 self.drift.press(&entry, Some(d)).or(Some(d))
             }
-            Some(d) => Some(d),
             None if pressed => self.drift.press(&entry, None),
-            None => None,
+            d => d,
         };
         let Some(d) = drifting else {
             return next;
@@ -593,6 +592,7 @@ impl Params {
                 steer: input.steer,
                 half_stick: input.half_stick,
                 held: input.drift,
+                throttle: input.throttle,
                 drive: &|v| self.drive(v, input),
                 limit: self.speed_limit(),
                 ground_yaw: &|v| Self::rate_limit(forward, v),
@@ -1284,7 +1284,7 @@ mod tests {
         assert!(law.main_build_id.starts_with("2c336a9b"));
         assert!(
             DriftLaw::from_json(
-                &include_str!("../../../models/mk8dx-4.0.0-drift.v2.json")
+                &include_str!("../../../models/mk8dx-4.0.0-drift.v3.json")
                     .replace("\"synthetic\": false", "\"synthetic\": true")
             )
             .is_err()
@@ -1522,6 +1522,74 @@ mod tests {
         assert_eq!(s.drift.unwrap().phase, drift::Phase::Released);
         s = p.step(&s, drift_input(1, true));
         assert_eq!(s.drift.unwrap().phase, drift::Phase::Hop);
+    }
+
+    /// Drifts for `hold` updates from `speed`, then lets go of `h`; the speeds along the motion from the release on.
+    fn speeds_after(hold: u32, updates: u32) -> Vec<f64> {
+        let p = params();
+        let mut s = at_speed(6.0);
+        for _ in 0..hold {
+            s = p.step(&s, drift_input(1, true));
+        }
+        (0..updates)
+            .map(|_| {
+                s = p.step(&s, drift_input(0, false));
+                s.drift.map_or(s.speed, |d| d.speed)
+            })
+            .collect()
+    }
+
+    /// Runs `fE`, `lD` and `lA` (tools/drift_boost_check.py): the length counts the update of the release.
+    #[test]
+    fn each_boost_stage_has_its_length_and_they_share_a_cap() {
+        for (hold, length) in [(70, 33), (125, 96), (180, 159)] {
+            let v = speeds_after(hold, 200);
+            let end = (1..v.len())
+                .find(|&k| (v[k] / v[k - 1] - 0.98).abs() < 1e-3)
+                .unwrap();
+            assert_eq!(end, length, "held for {hold} updates");
+            let top = v.iter().copied().fold(0.0, f64::max);
+            // stage 1 ends just before the cap from this entry speed
+            assert!((8.72..8.72491).contains(&top), "top speed {top}");
+        }
+    }
+
+    /// Run `lG`: the drift ends at once and the charge (380) gives no boost.
+    #[test]
+    fn letting_go_of_the_throttle_ends_a_drift_without_a_boost() {
+        let p = params();
+        let mut s = at_speed(6.0);
+        for _ in 0..90 {
+            s = p.step(&s, drift_input(1, true));
+        }
+        assert!(s.drift.unwrap().charge > 244.0);
+        s = p.step(
+            &s,
+            Input {
+                throttle: false,
+                ..drift_input(1, true)
+            },
+        );
+        let d = s.drift.unwrap();
+        assert_eq!(d.phase, drift::Phase::Released);
+        assert!(d.boost.is_none());
+        for _ in 0..40 {
+            s = p.step(&s, drift_input(1, true));
+            assert!(s.drift.is_none_or(|d| d.phase != drift::Phase::Active));
+        }
+    }
+
+    /// Run `gJ`: a landing below half the reference speed starts no drift.
+    #[test]
+    fn a_slow_landing_starts_no_drift() {
+        let p = params();
+        let mut s = at_speed(1.9);
+        for _ in 0..16 {
+            s = p.step(&s, drift_input(-1, true));
+        }
+        let d = s.drift.unwrap();
+        assert_eq!(d.phase, drift::Phase::Released);
+        assert_eq!((d.angle, d.charge), (0.0, 0.0));
     }
 
     #[test]

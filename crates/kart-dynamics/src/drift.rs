@@ -1,6 +1,6 @@
 //! The drift: hop, entry, steady drift, charge, release and the mini-turbo.
 //!
-//! Laws and constants come from `models/mk8dx-4.0.0-drift.v2.json` (report section "Drift model v2"). They follow the
+//! Laws and constants come from `models/mk8dx-4.0.0-drift.v3.json` (report sections "Drift model v2" and "Drift model v3"). They follow the
 //! game's own state variables, read per update from the physics object: a direction of motion `d` with a speed `s` along
 //! it, a drift angle between `d` and the chassis, and a lateral velocity that decays. In every phase
 //!
@@ -12,8 +12,8 @@
 //! Everything is in the drift frame: `dir` is +1 for a Left drift and -1 for a Right drift, the stick is signed toward the
 //! drift and angles are positive toward it. Nothing here reads the emulator.
 //!
-//! Not modelled: stages 2 and 3 of the boost beyond the `PRMT` table values (untested, flagged in the model),
-//! drifts on grass or in the air other than the hop, walls, other racers or equipment.
+//! Not modelled: the automatic drift of a long turn without `h`, grass (the game ends a drift after 12 updates on it), the air other than the hop, walls, other racers
+//! or equipment.
 
 use serde::Deserialize;
 
@@ -22,21 +22,32 @@ struct Hop {
     updates_to_landing: u32,
     direction_window_updates: u32,
     min_speed: f64,
-    /// First step of the drift angle (radians) once the direction is set; each later step is `angle_step_keep` times the last.
-    angle_step: f64,
-    angle_step_keep: f64,
+    angle: Angle,
     /// Off the ground the filtered stick goes to `stick_scale` times the stick, at `stick_rate_const + stick_rate_per_speed * s`.
     stick_scale: f64,
     stick_rate_const: f64,
     stick_rate_per_speed: f64,
 }
 
-/// After the landing the drift angle closes `approach` of the distance to `target` per update, at least `min_step` (radians).
+/// The drift angle closes `approach` of the distance to `target` per update, at least `min_step` (radians).
 #[derive(Debug, Clone, Deserialize)]
 struct Angle {
     target: f64,
     approach: f64,
     min_step: f64,
+}
+
+impl Angle {
+    fn step(&self, angle: f64, scale: f64) -> f64 {
+        let left = self.target - angle;
+        (scale * self.approach * left).max(self.min_step).min(left)
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Speeds {
+    /// A drift needs a speed above this part of the throttle limit.
+    reference_scale: f64,
 }
 
 /// Rotation of the direction of motion in a drift, radians per update.
@@ -90,16 +101,21 @@ struct Release {
     swing_per_angle: f64,
     swing_keep: f64,
     swing_drag: f64,
+    /// Below this (radians per update) the swing stops.
+    swing_end: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct BoostStage {
+    /// Counted with the update of the release.
     pub duration_updates: u32,
     pub accel_extra: f64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 struct BoostLaw {
+    /// A boost stops at this multiple of the throttle limit.
+    cap_scale: f64,
     /// Above the throttle limit after a boost the speed is multiplied by this per update.
     overspeed_keep: f64,
     stages: Vec<BoostStage>,
@@ -115,6 +131,7 @@ struct DriftParameters {
     charge: Charge,
     release: Release,
     boost: BoostLaw,
+    speeds: Speeds,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -125,7 +142,7 @@ struct Header {
     synthetic: bool,
 }
 
-/// The drift laws, from `models/mk8dx-4.0.0-drift.v2.json`.
+/// The drift laws, from `models/mk8dx-4.0.0-drift.v3.json`.
 #[derive(Debug, Clone)]
 pub struct DriftLaw {
     pub id: String,
@@ -155,7 +172,7 @@ impl DriftLaw {
     }
 
     pub fn checked_in() -> Result<Self, String> {
-        Self::from_json(include_str!("../../../models/mk8dx-4.0.0-drift.v2.json"))
+        Self::from_json(include_str!("../../../models/mk8dx-4.0.0-drift.v3.json"))
     }
 
     /// Charge counter step of one update after the landing, with the stick `x` toward the drift (unfiltered).
@@ -210,9 +227,8 @@ pub struct DriftState {
     /// Part of the lateral velocity kept per update, and the updates before it starts to fall back.
     pub keep: f64,
     pub hold: u32,
-    /// Angle from the direction of motion to the chassis, radians toward the drift, and its step in the hop.
+    /// Angle from the direction of motion to the chassis, radians toward the drift (toward Left while `dir` is 0).
     pub angle: f64,
-    pub angle_step: f64,
     /// Filtered stick, + is Left as in the ground laws.
     pub stick: f64,
     /// Ramp of the drift's own yaw, 0 to 1.
@@ -257,6 +273,7 @@ pub struct DriftInput<'a> {
     pub half_stick: bool,
     /// `h` is held at this update.
     pub held: bool,
+    pub throttle: bool,
     /// The speed law's drive term (throttle step, coast or brake) for a given speed, from the ground law.
     pub drive: &'a dyn Fn(f64) -> f64,
     pub limit: f64,
@@ -306,7 +323,6 @@ impl DriftLaw {
             keep: self.p.path.lateral_keep,
             hold: 0,
             angle: 0.0,
-            angle_step: self.p.hop.angle_step,
             stick: kart.stick,
             ramp: 0.0,
             counter: 0.0,
@@ -321,11 +337,14 @@ impl DriftLaw {
             k: 0,
             charge: 0.0,
             angle: 0.0,
-            angle_step: self.p.hop.angle_step,
             ramp: 0.0,
             counter: 0.0,
             ..carried
         })
+    }
+
+    pub fn min_drift_speed(&self, limit: f64) -> f64 {
+        self.p.speeds.reference_scale * limit
     }
 
     /// One update of the drift. `prev_heading_deg` is the chassis heading before it. `None` in `next` ends the drift: the
@@ -335,31 +354,38 @@ impl DriftLaw {
         let mut done = false;
         match d.phase {
             Phase::Hop => {
+                let lands = d.k + 1 >= self.p.hop.updates_to_landing;
                 if !input.held {
                     done = true; // `h` released in the hop: no drift.
                     self.roll(&mut d, &input);
+                } else if lands && d.dir != 0.0 && !self.fast_enough(&d, &input) {
+                    self.failed_landing(&mut d, &input);
+                    Self::enter(&mut d, Phase::Released);
                 } else {
                     self.hop(&mut d, &input);
-                    if d.k >= self.p.hop.updates_to_landing {
+                    if lands {
                         done = d.dir == 0.0;
-                        d.phase = Phase::Active;
-                        d.k = 0;
+                        Self::enter(&mut d, Phase::Active);
                     }
                 }
             }
-            Phase::Active if input.held => self.drift(&mut d, &input),
+            Phase::Active if input.held && input.throttle && self.fast_enough(&d, &input) => {
+                self.drift(&mut d, &input);
+            }
             Phase::Active => {
-                self.release(&mut d, &input);
-                d.phase = Phase::Released;
-                d.k = 0;
+                // Only letting go of `h` gives the boost: with the throttle or below the lowest speed the charge is lost.
+                let boosts = !input.held && input.throttle;
+                self.release(&mut d, &input, boosts);
+                Self::enter(&mut d, Phase::Released);
             }
             Phase::Released => {
                 self.roll(&mut d, &input);
                 d.k += 1;
-                done = d.keep <= self.p.path.lateral_keep && d.boost.is_none();
+                done = self.settled(&d, &input);
             }
         }
-        let heading_deg = d.direction_deg + d.dir * d.angle.to_degrees();
+        let side = if d.dir == 0.0 { 1.0 } else { d.dir };
+        let heading_deg = d.direction_deg + side * d.angle.to_degrees();
         let u = unit(d.direction_deg);
         let m = [d.speed * u[0] + d.lateral[0], d.speed * u[1] + d.lateral[1]];
         d.path_speed = m[0].hypot(m[1]);
@@ -376,6 +402,20 @@ impl DriftLaw {
             stick: d.stick,
             next: (!done).then_some(d),
         }
+    }
+
+    fn enter(d: &mut DriftState, phase: Phase) {
+        d.phase = phase;
+        d.k = 0;
+    }
+
+    fn fast_enough(&self, d: &DriftState, input: &DriftInput<'_>) -> bool {
+        d.speed > self.min_drift_speed(input.limit)
+    }
+
+    /// The grip is back, no boost runs and the speed gained by one is gone: the ground laws can go on.
+    fn settled(&self, d: &DriftState, input: &DriftInput<'_>) -> bool {
+        d.keep <= self.p.path.lateral_keep && d.boost.is_none() && d.speed <= input.limit
     }
 
     /// Turns the direction of motion by `yaw` (radians, + is Left). The turn itself does not change the velocity: what the
@@ -397,17 +437,20 @@ impl DriftLaw {
             d.keep = (d.keep - self.p.release.keep_step).max(self.p.path.lateral_keep);
         }
         d.swing *= self.p.release.swing_keep;
+        if d.swing.abs() < self.p.release.swing_end {
+            d.swing = 0.0;
+        }
     }
 
     fn swing_drag(&self, d: &DriftState) -> f64 {
         self.p.release.swing_drag * d.swing.abs() * d.speed
     }
 
-    fn hop(&self, d: &mut DriftState, input: &DriftInput<'_>) {
+    /// The stick filter and the angle in the hop.
+    fn hop_state(&self, d: &mut DriftState, input: &DriftInput<'_>) {
         let h = &self.p.hop;
         let k = d.k;
         d.k += 1;
-        self.grip(d);
         let scale = if input.half_stick { 0.5 } else { 1.0 };
         let x = f64::from(input.steer) * scale;
         if k == 0 {
@@ -418,10 +461,17 @@ impl DriftLaw {
         }
         if d.dir == 0.0 && input.steer != 0 && k <= h.direction_window_updates {
             d.dir = f64::from(input.steer);
+            d.angle *= d.dir;
         } else if d.dir != 0.0 {
-            d.angle += d.angle_step;
-            d.angle_step *= h.angle_step_keep;
+            let slow = (d.speed / self.min_drift_speed(input.limit)).min(1.0);
+            d.angle += h.angle.step(d.angle, slow);
         }
+    }
+
+    fn hop(&self, d: &mut DriftState, input: &DriftInput<'_>) {
+        self.grip(d);
+        self.hop_state(d, input);
+        let h = &self.p.hop;
         let gain = if d.k >= h.updates_to_landing && d.dir != 0.0 {
             // The update of the landing: the drift's gain, on a stick that is not halved yet.
             2.0 * gain(self.p.yaw.gain_in, d.speed)
@@ -467,9 +517,7 @@ impl DriftLaw {
     fn drift(&self, d: &mut DriftState, input: &DriftInput<'_>) {
         self.grip(d);
         let (yaw, ds) = self.drift_yaw(d, input);
-        let a = &self.p.angle;
-        let left = a.target - d.angle;
-        d.angle += (a.approach * left).max(a.min_step).min(left);
+        d.angle += self.p.angle.step(d.angle, 1.0);
         let toward = f64::from(input.steer) * d.dir;
         let full = if input.half_stick { 0.5 } else { 1.0 };
         d.charge += self.charge_step(toward * full);
@@ -480,19 +528,38 @@ impl DriftLaw {
     }
 
     /// The update of the release: the direction of motion jumps to the chassis heading.
-    fn release(&self, d: &mut DriftState, input: &DriftInput<'_>) {
-        let r = &self.p.release;
+    fn release(&self, d: &mut DriftState, input: &DriftInput<'_>, boosts: bool) {
         let (yaw, _) = self.drift_yaw(d, input);
-        d.swing = -d.dir * r.swing_per_angle * d.angle;
+        d.angle += self.p.angle.step(d.angle, 1.0);
+        if boosts {
+            self.start_boost(d);
+        }
+        self.fold(d, d.dir * yaw, input);
+    }
+
+    /// A landing below the lowest drift speed: no drift, the angle of the hop goes into the motion as at a release.
+    fn failed_landing(&self, d: &mut DriftState, input: &DriftInput<'_>) {
+        self.hop_state(d, input);
+        let yaw = (input.ground_yaw)(d.speed).to_radians() * d.stick;
+        self.fold(d, yaw, input);
+    }
+
+    fn start_boost(&self, d: &mut DriftState) {
         d.boost = self
             .stage(d.charge)
             .map(|s| (s, self.boost_stage(s).duration_updates));
+    }
+
+    fn fold(&self, d: &mut DriftState, yaw: f64, input: &DriftInput<'_>) {
+        let r = &self.p.release;
+        d.swing = -d.dir * r.swing_per_angle * d.angle;
         d.keep = r.lateral_keep;
         d.hold = r.hold_updates[usize::from(d.boost.is_some())] - 1;
         let along = d.speed * d.angle.cos();
-        let speed = self.boosted(d, along, input);
-        let yaw = d.dir * (yaw + d.angle) + d.swing;
+        let speed = self.boosted(d, along, input) - self.swing_drag(d) * d.angle.cos();
+        let yaw = yaw + d.dir * d.angle + d.swing;
         d.angle = 0.0;
+        d.charge = 0.0;
         let keep = d.keep;
         Self::turn(d, yaw, along, speed, keep);
     }
@@ -503,24 +570,29 @@ impl DriftLaw {
         let over = speed > input.limit;
         let Some((stage, left)) = d.boost else {
             return if over {
-                (speed * self.p.boost.overspeed_keep).max(input.limit)
+                speed * self.p.boost.overspeed_keep
             } else {
                 speed + drive
             };
         };
         d.boost = (left > 1).then_some((stage, left - 1));
         let drive = if over { drive.max(0.0) } else { drive };
-        speed + drive + self.boost_stage(stage).accel_extra
+        (speed + drive + self.boost_stage(stage).accel_extra)
+            .min(self.p.boost.cap_scale * input.limit)
     }
 
-    /// After a release: the ground steering, the swing back, and the grip that comes back.
+    /// After a drift: the ground steering, the swing back, and the grip that comes back.
     fn roll(&self, d: &mut DriftState, input: &DriftInput<'_>) {
         self.grip(d);
         d.stick = (input.ground_stick)(d.stick, d.speed, input.steer);
         let yaw = (input.ground_yaw)(d.speed).to_radians() * d.stick + d.swing;
         let speed = self.boosted(d, d.speed, input)
             - input.turn_drag * d.speed * d.stick * d.stick
-            - self.swing_drag(d);
+            - if d.phase == Phase::Released {
+                self.swing_drag(d)
+            } else {
+                0.0
+            };
         let keep = d.keep;
         Self::turn(d, yaw, d.speed, speed, keep);
     }

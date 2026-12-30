@@ -71,8 +71,8 @@ def chains(windows, pre=PRE, release=RELEASE_UPDATES):
 
 def stick_received(q, speed, angle, ramp):
     """The stick toward the drift that the game received at each update of a drift, in key units (1, 0.5, 0, -0.5, -1), from
-    the filtered stick: undoes the filters of drift model v2. NaN outside a drift and where no key value fits."""
-    p = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v2.json").read_text())["parameters"]
+    the filtered stick: undoes the filters of the drift model. NaN outside a drift and where no key value fits."""
+    p = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v3.json").read_text())["parameters"]
     side, last = np.sign(angle), np.r_[0, q[:-1]]
     hop = (ramp == 0) & (angle != 0) & np.r_[False, angle[:-1] != 0]
     on = (ramp > 0) & (angle != 0)

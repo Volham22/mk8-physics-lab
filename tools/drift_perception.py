@@ -30,7 +30,7 @@ import drift_law as dl  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PRESS = 5  # input index of the press in a drift scenario (seeded 6 updates before)
-HOP = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v2.json").read_text())["parameters"]["hop"]["updates_to_landing"]
+HOP = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v3.json").read_text())["parameters"]["hop"]["updates_to_landing"]
 
 
 def dump(scen, sid, runner=ROOT / "target/debug/simulation-runner"):

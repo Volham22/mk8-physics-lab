@@ -83,7 +83,7 @@ class ChainAndLateKeyTests(unittest.TestCase):
 
     def test_the_received_stick_is_read_back_from_the_filtered_one(self):
         tool = load_tool("drift_scenarios")
-        p = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v2.json").read_text())["parameters"]
+        p = json.loads((ROOT / "models/mk8dx-4.0.0-drift.v3.json").read_text())["parameters"]
         keys = [1.0] * 15 + [1.0, 0.5, 0.5, -0.5, 0.0, -1.0, 1.0]
         value = {1.0: 1, 0.5: p["yaw"]["half_stick_in"], 0.0: 0, -0.5: p["yaw"]["half_stick_out"], -1.0: -1}
         speed, q, last = 6.0, [], 0.9
