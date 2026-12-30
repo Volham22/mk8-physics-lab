@@ -1785,8 +1785,14 @@ A long turn at full stick starts a drift without `h`. Runs: `cL2`, `cT1`, `cT2`,
 
 **Remaining discrepancies.**
 - At the boost cap with the kart still sliding, the total speed of the model is up to 0.3 too high (`qG` 9.00 against 8.71). Observation: the total speed of the game stays near the cap. Hypothesis: the game limits the whole movement, the model only its forward part.
-- `qK`: steering at full stick while a Mushroom accelerates, the speed gains 0.351 to 0.370 per update, the model 0.250 to 0.319 at slightly higher speeds. At the cap both stay there. This agrees with the code reading that a Mushroom also skips the turn drag; one run, model unchanged.
-- `qK` before the Mushroom: the model is 1.2 per update too fast on the way from rest (4.92 against 3.70). The cause was not looked at.
+- `qK`: steering at full stick while a Mushroom accelerates, the speed gains 0.355 per update on average, the model 0.326, so the model is up to 0.28 behind before the cap. At the cap both stay there. This agrees with the code reading that a Mushroom also skips the turn drag; one run, model unchanged.
+- `qK` after the Mushroom, with the brake held: speed error up to 0.74. The boost ends under the brake, which the model does not treat. The cause was not looked at.
 - A steering offset of 1 to 2 degrees exists before the drift in the stage 1 runs.
 
 **Assumptions:** none added. Files: `experiments/mk8dx-4.0.0-drift-steer-*`. **From here on `qA` to `qK` are training data.**
+
+**Correction (2026-12-30): the speed from rest in `qK` was a scoring mistake, not a model error.** The first version of this section said that the model was 1.2 per update too fast before the Mushroom. The reverse run-up of these plans ends on the grass (z above 2060), where the throttle gives half the road rate, and the scenario had been exported without `--surface-labels`, so the model ran on road. With the grass marked, the error when the Mushroom starts is 0.045 and at most 0.08 on the whole pull. The `-mushroom-` files were exported again; the reference values are unchanged.
+
+The free runs of `drift-eval4` and `drift-eval5` (`-automatic-`) have the same fault. With the grass marked, the speed RMSE of the 8 runs falls from 0.40 to 0.44 down to 0.01 to 0.06, and position z from 25 to 36 units down to 2 to 6. Heading improves or stays in all but `nI` (2.68 to 3.18). Those files are left as they are. The drift windows are not affected: they are seeded at the hop, on the road. **Export free runs with `--surface-labels`.** The labels come from the speed residuals, but the course mesh agrees independently: the ground under the kart has code 134 up to 56 updates into the pull (z 2052), where the speed gain of the game doubles.
+
+**New: mesh code 134 is grass too.** 134 is 6 + 128, and 2028 triangles have it against 163 with code 6. Observation: the grass law fits on it. Hypothesis: the low 5 bits are the surface and 128 is a flag. `tools/drift_scenarios.py --cut-grass` tests for 6 only, so it can miss grass; not changed yet.
