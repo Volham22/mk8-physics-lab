@@ -24,6 +24,83 @@ def load_tool(name):
     return module
 
 
+class FollowPhaseTests(unittest.TestCase):
+    """The waypoint follower of `steering_plan`, on made-up poses."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.plan = load_tool("steering_plan")
+
+    def keys(self, points, position, heading, speed=1.0, tapped=False, **spec):
+        path = self.plan.Path2D(points)
+        return self.plan.follow_keys(
+            {"path": points, **spec}, path, position, heading, speed, tapped
+        )
+
+    def test_bearing_is_zero_toward_minus_z_and_positive_toward_minus_x(self):
+        self.assertAlmostEqual(self.plan.bearing(0, -1), 0.0)
+        self.assertAlmostEqual(self.plan.bearing(-1, 0), 90.0)
+        self.assertAlmostEqual(self.plan.bearing(1, 0), -90.0)
+
+    def test_steers_toward_the_path_and_halves_the_stick_when_close(self):
+        ahead = [[0, 0], [0, -500]]
+        self.assertEqual(self.keys(ahead, (0, 0), 0.0), {"a"})
+        self.assertEqual(self.keys(ahead, (0, 0), 20.0), {"a", "Right"})
+        self.assertEqual(self.keys(ahead, (0, 0), -5.0), {"a", "Left", "d"})
+
+    def test_reverse_keeps_the_nose_back_and_flips_the_keys(self):
+        back = [[0, 0], [0, 500]]
+        self.assertEqual(self.keys(back, (0, 0), 0.0, reverse=True), {"s"})
+        self.assertEqual(self.keys(back, (0, 0), 20.0, reverse=True), {"s", "Left"})
+
+    def test_quiet_circle_holds_the_throttle_with_a_neutral_stick(self):
+        ahead = [[0, 0], [0, -500]]
+        spec = {"max_speed": 3.0, "quiet": [[0, 0, 50]]}
+        self.assertEqual(self.keys(ahead, (0, -10), 30.0, speed=5.0, **spec), {"a"})
+        self.assertEqual(self.keys(ahead, (0, -200), 0.0, speed=5.0, **spec), set())
+        self.assertEqual(self.keys(ahead, (0, -200), 0.0, speed=5.0, tapped=True, **spec), {"a"})
+
+    def test_drives_to_the_end_taps_once_and_stops(self):
+        # a kart that moves 2 units per step down -z, and faster while the throttle is the only key
+        state = {"z": 0.0, "speed": 2.0, "time": 0.0, "keys": set()}
+        pressed = []
+
+        def pose():
+            return (0.0, state["z"]), 0.0, state["speed"]
+
+        def switch(keys):
+            state["keys"] = set(keys)
+            pressed.append(set(keys))
+
+        def sleep(seconds):
+            state["time"] += 0.05
+            state["speed"] = 0.0 if "s" in state["keys"] else state["speed"]
+            state["z"] -= state["speed"]
+
+        spec = {
+            "path": [[0, 0], [0, -100]],
+            "max_seconds": 60,
+            "taps": [{"key": "q", "near": [0, -40], "within": 5}],
+        }
+        why = self.plan.run_follow(spec, pose, switch, clock=lambda: state["time"], sleep=sleep)[0]
+        self.assertEqual(why, "arrived")
+        taps = [i for i, keys in enumerate(pressed) if "q" in keys]
+        self.assertEqual(taps, list(range(taps[0], taps[0] + len(taps))))
+        self.assertLessEqual(len(taps), 4)
+
+        state.update(z=0.0, speed=2.0, time=0.0)
+        why, position = self.plan.run_follow(
+            dict(spec, taps=[], stop=True), pose, switch, clock=lambda: state["time"], sleep=sleep
+        )[:2]
+        self.assertEqual(why, "stopped")
+        self.assertLess(abs(position[1] + 70.0), 5.0)
+
+    def test_a_plan_with_a_follow_phase_is_valid(self):
+        self.plan.validate([{"phase": "p", "follow": {"path": [[0, 0], [1, 1]], "max_seconds": 5}}])
+        with self.assertRaises(ValueError):
+            self.plan.validate([{"phase": "p", "follow": {"path": [[0, 0]], "max_seconds": 5}}])
+
+
 @unittest.skipIf(np is None, "numpy is not installed")
 class SteeringModelTests(unittest.TestCase):
     @classmethod

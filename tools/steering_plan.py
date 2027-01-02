@@ -15,6 +15,8 @@ forward and lowers it in reverse.
 """
 
 import json
+import math
+import struct
 import time
 from pathlib import Path
 
@@ -36,11 +38,132 @@ KEYS = {
 }
 
 
+def wrap(degrees):
+    return (degrees + 180.0) % 360.0 - 180.0
+
+
+def bearing(dx, dz):
+    """Heading of a direction, in the sign of `read_heading_factory`: 0 toward -z, positive toward -x."""
+    return (math.degrees(math.atan2(dx, dz)) + 360.0) % 360.0 - 180.0
+
+
+class Path2D:
+    """A polyline with a progress that only moves forward."""
+
+    def __init__(self, points):
+        self.points = [tuple(map(float, q)) for q in points]
+        self.lengths = [math.dist(a, b) for a, b in zip(self.points, self.points[1:])]
+        if len(self.points) < 2 or min(self.lengths) <= 0:
+            raise ValueError("a path needs two or more distinct points")
+        self.total = sum(self.lengths)
+        self.segment, self.progress = 0, 0.0
+
+    def advance(self, position):
+        """Progress of `position` along the path: its projection on the current segment or the next two."""
+        best = None
+        for k in range(self.segment, min(self.segment + 3, len(self.lengths))):
+            (ax, az), (bx, bz) = self.points[k], self.points[k + 1]
+            u = ((position[0] - ax) * (bx - ax) + (position[1] - az) * (bz - az)) / self.lengths[k] ** 2
+            # the last segment goes on past its end, so the progress can reach and pass the total
+            u = max(u, 0.0) if k == len(self.lengths) - 1 else min(max(u, 0.0), 1.0)
+            d = math.dist(position, (ax + u * (bx - ax), az + u * (bz - az)))
+            if best is None or d < best[0]:
+                best = (d, k, sum(self.lengths[:k]) + u * self.lengths[k])
+        _, self.segment, reached = best
+        self.progress = max(self.progress, reached)
+        return self.progress
+
+    def at(self, s):
+        """The point `s` units along the path; past the end it goes on straight."""
+        k = 0
+        while k < len(self.lengths) - 1 and s > self.lengths[k]:
+            s -= self.lengths[k]
+            k += 1
+        (ax, az), (bx, bz) = self.points[k], self.points[k + 1]
+        u = s / self.lengths[k]
+        return ax + u * (bx - ax), az + u * (bz - az)
+
+
+def follow_keys(spec, path, position, heading, speed, tapped):
+    """The keys of one step of a follow phase (without taps). `position` is (x, z)."""
+    reverse = spec.get("reverse", False)
+    tx, tz = path.at(path.advance(position) + spec.get("lookahead", 100.0))
+    dx, dz = tx - position[0], tz - position[1]
+    error = wrap((bearing(-dx, -dz) if reverse else bearing(dx, dz)) - heading)
+    quiet = any(math.dist(position, (x, z)) <= r for x, z, r in spec.get("quiet", []))
+    keys = {"s" if reverse else "a"}
+    limit = spec.get("max_speed")
+    if limit is not None and not quiet and not tapped and abs(speed) > limit:
+        keys = set()
+    if not quiet and abs(error) > 2.0:
+        # forward, Left raises the heading; in reverse it lowers it
+        keys.add("Left" if (error > 0) != reverse else "Right")
+        if abs(error) < 8.0:
+            keys.add("d")
+    return keys
+
+
+def read_pose_factory(output):
+    """Open a read-only bridge client and return a function giving (x, z), heading and speed."""
+    from mk8lab.client import Client
+
+    fields = json.loads((Path(output) / "profile.json").read_text())["verified_fields"]
+    orientation = int(fields["orientation"]["address"], 16)
+    speed_address = int(fields["forward_speed"]["address"], 16)
+    client = Client((Path(output) / "socket-path").read_text(), timeout=10)
+
+    def read(address, count):
+        reply = client.request("memory.read", {"address": hex(address), "size": 4 * count})
+        return struct.unpack(f"<{count}f", bytes.fromhex(reply["data_hex"]))
+
+    def pose():
+        basis = read(orientation, 12)  # three basis rows, then the position
+        return (basis[9], basis[11]), bearing(basis[6], basis[8]), read(speed_address, 1)[0]
+
+    pose.client = client
+    return pose
+
+
+def run_follow(spec, pose, switch, clock=time.monotonic, sleep=time.sleep):
+    """Drive one follow phase. Returns why it ended and the last pose."""
+    path = Path2D(spec["path"])
+    taps = [dict(t, at=None, done=False) for t in spec.get("taps", [])]
+    end = clock() + spec["max_seconds"]
+    position, heading, speed = pose()
+    while clock() < end:
+        position, heading, speed = pose()
+        now = clock()
+        keys = follow_keys(spec, path, position, heading, speed, any(t["at"] is not None for t in taps))
+        for tap in taps:
+            if tap["at"] is None and math.dist(position, tap["near"]) <= tap["within"]:
+                tap["at"] = now + tap.get("delay_s", 0.0)
+            if tap["at"] is not None and not tap["done"] and now >= tap["at"]:
+                keys.add(tap["key"])
+                tap["done"] = now >= tap["at"] + 0.12
+        if spec.get("stop") and path.total - path.progress <= spec.get("brake_at", 30.0):
+            while clock() < end and abs(speed) > 0.5:
+                switch({"a" if spec.get("reverse") else "s"})
+                sleep(0.004)
+                position, heading, speed = pose()
+            switch(set())
+            return "stopped", position, heading, speed
+        if not spec.get("stop") and path.progress >= path.total:
+            return "arrived", position, heading, speed
+        switch(keys)
+        sleep(0.004)
+    return "timeout", position, heading, speed
+
+
 def validate(phases):
     """Raise ValueError for an unknown key, a bad duration, or a modifier with no stick key."""
     for item in phases:
         name = item.get("phase", "?")
-        if "align" in item:
+        if "follow" in item:
+            spec = item["follow"]
+            Path2D(spec["path"])
+            keys = [t["key"] for t in spec.get("taps", [])]
+            seconds = spec["max_seconds"]
+        elif "align" in item:
             keys, seconds = item["align"]["base"], item["align"]["max_seconds"]
             if set(keys) & {"Left", "Right"}:
                 raise ValueError(f"{name}: alignment base keys must not steer")
@@ -98,6 +221,23 @@ def run(output, label, phases, press, heading=None):
     with path.open("x") as log:
         try:
             for item in phases:
+                follow = item.get("follow")
+                if follow:
+                    begin = time.monotonic_ns()
+                    pose = read_pose_factory(output)
+                    try:
+                        why, position, direction, speed = run_follow(follow, pose, switch)
+                    finally:
+                        pose.client.close()
+                    # the keys stay as they are, so the next phase changes only what differs
+                    # one line per phase, as for the others, written when it ends
+                    log.write(json.dumps({"phase": item["phase"], "keys": [], "begin_ns": begin,
+                                          "intended_s": follow["max_seconds"], "follow": follow, "ended": why,
+                                          "end": {"position": position, "heading": direction, "speed": speed}}) + "\n")
+                    log.flush()
+                    if why == "timeout":
+                        break
+                    continue
                 align = item.get("align")
                 log.write(
                     json.dumps(

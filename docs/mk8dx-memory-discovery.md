@@ -2264,3 +2264,52 @@ The prediction above is rejected, part by part, by any of these:
 ### Not predicted
 
 The mesh under the kart position is **not** the contact: the code tests a ground point that can be an update ahead of it, or reach a panel the position never goes over (item 78). A model fed from the mesh can therefore start one update late. Braking, reverse, a released throttle, drifts, drops and other racers are outside this prediction.
+
+## Boost panels: controlled runs (item 82, session panel-v1, 2027-01-02)
+
+**Question.** Does the prediction of item 81 hold in runs made for it?
+
+**Experiments.** `captures/suyu-discovery-fw225-panel-v1`, one Suyu launch, game 4.0.0, `main` build `2C336A9B...`, 150cc Time Trial on the Stadium, Mario, standard equipment, no coins. The prediction was committed before the launch (`afe2677`). Keys were sent by the one approved driver.
+
+- **Driving.** A new *follow* phase of `tools/steering_plan.py` reads the position, heading and speed (read-only) and steers along a path, with a neutral stick and the throttle down around each panel. Plans: `tools/plans/make_panel_plans.py`. The paths were changed between runs; the `.controls.ndjson` of each run holds the path it drove.
+- **Recording.** One block per sample as before, plus the boost object, which the kart's pointer at `kart+280` gave as `0x216372E308` (the address of the old sessions; `boost+192` read 1.2 at rest): `block_capture.py --also 0x216372E300:256`. **The timers are now read, not inferred.**
+- **Routes.** `P1` is crossed from the grid side after a U-turn (a long straight run-up, against the race direction), or from the bend side in the race direction (two panels). The Stadium's coins are object 1018 of `course_muunt`; several lie beside the panels. A raised block by `P1` is a drop in the race direction and a wall the other way.
+
+| scenario | runs | entry speed | updates on the panel | boosted updates | what ended it |
+|---|---|---|---|---|---|
+| from near rest | `restA`, `restB` | 1.80, 1.73 | 17, 17 | 76, 76 | panel |
+| medium | `medA`, `medB` | 5.60, 5.66 | 12, 11 | 71, 70 | panel |
+| near the limit (after an expired Mushroom) | `limitD`, `limitE` | 7.08, 7.04 | 7, 7 | 66, 66 | panel |
+| from near rest on `P2` | `twoB` | 1.53 | 19 | 78 | panel |
+| `P2`, then `P1` during the boost | `twoC` | 1.46 | 19 and 2 (54 updates apart) | 115 | second panel |
+| Mushroom just before the panel | `mlateA` | | 9 | 90 | Mushroom |
+| Mushroom during the panel boost | `mafterA` | 5.67 | 11 | 116 | Mushroom |
+| Mushroom well before the panel | `mearlyB`, `mearlyE`, `mearlyF` | | 2, 9, 9 | 107, 145, 143 | panel |
+| Mushroom alone | `ctrlB`, `ctrlC`, `fallM` | | | 90 | Mushroom |
+| panel, then a neutral stick to the end | `fallP` | | 20 | 79 | panel |
+
+Notes on single runs: `mearlyB` picked up a coin 15 updates after the contact (the timer is not affected); `mearlyE` and `mearlyF` crossed `P2` with the stick held to one side (it does not change a boosted step). Left out: `probe1` to `probe4` (trial routes), `twoA`, `mearlyA`, `mearlyD`, `mearlyG` (missed the intended panel or hit a wall), `limitA` to `limitC`, `mearlyC` and `southA` (a coin; their boosts end by the rule too), `ctrlA` (the Mushroom was not used).
+
+**Results against the prediction** (`tools/panel_contacts.py --run DIR LABEL...`)
+
+| predicted | measured | |
+|---|---|---|
+| starts on the first contact update, no delay | every panel boost | holds |
+| step `v + 0.0105 (7.825 - v) + 0.35` | 91 steps below 7.825, largest error 0.00001; 25 above it, 0.012 | holds, with one correction below |
+| plateau 9.390 | 9.3900 (9.4500 with a coin) | holds |
+| last boosted update is `c + 59` | every panel-ended boost, by rows (the host clock is off by 1 in `twoC`) | holds |
+| a second panel restarts the timer | `twoC`: 55 + 59 = 114, the last boosted update | holds |
+| with a Mushroom the later end wins, gain stays 0.35 | `mlateA`, `mafterA` (Mushroom), `mearlyB`, `E`, `F` (panel) | holds |
+| `boost+68` top value while on the panel, then down by 1 | **59** on every contact update, 0 on the last boosted one | holds |
+| the fall is a Mushroom's, within 0.1 for 10 updates | `fallP`, `limitE` and `fallM`, neutral stick: **equal to 4 decimals** (9.2022, 9.0182, 8.8378, 8.6610, 8.4878, 8.3181, 8.1517, 7.9887, 7.8289, 7.6739) | holds |
+
+The hypothesis that the panel's boost is the Mushroom's (90 updates, 2-row delay) is **rejected**: same gain and cap, but 60 updates counted from the last contact, from the first contact update on.
+
+**Observations beyond the prediction**
+
+- **Above the base limit the throttle adds nothing** during a boost (the step is 0.35, not 0.35 minus a little). The formula should take `max(0, 0.0105 (7.825 - v))`.
+- A Mushroom is asked for on one update and acts from the next (90 boosted updates after it); a panel acts on the update that asks for it (60 with that one).
+- The fall after a boost depends on the ground and the stick, not on the boost: about 0.4 per update on surface code 6 in `mlateA`, equal to `kA2` of an older session.
+- The kart turns much less at the boost cap than below it, so a line through two panels has to be set up before the first.
+
+**Remaining discrepancies.** The part of the fall that is not traced (item 80). On straight flat road at constant speed two updates can read the same movement and are merged into one row (`fallM`). **Assumptions:** none (no model change). All these runs have been looked at, so they count as **training data** from here on; item 85 needs a new launch.
