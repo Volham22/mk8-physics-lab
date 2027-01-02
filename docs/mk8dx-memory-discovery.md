@@ -2119,3 +2119,34 @@ Windows within the tolerances: v5 1 of 4, v6 **4 of 4** (also 4 of 4 before the 
 **Regression.** No model change. **Assumptions:** none added. **From here on `drift-v12` is training data.**
 
 **Driven by hand (session `drift-v14`, 2026-12-31).** The operator drove Stadium in Suyu with a Switch Pro Controller for four minutes (`captures/suyu-discovery-fw225-drift-v14`, local; the pad was logged through evdev). Their judgement: it looks close to the simulation. The recorded pad inputs were run through the kart of `kart-racer` (flat road) from 5 updates before each hop. Of 15 drifts that ended with a charge of 244 or more, 13 were releases, stages 1 to 3, most with the stick held against the old drift. After those, up to the first contact, the nose is within 2.8 degrees of the game and the path within 3.1 at 15, 30 and 45 updates. The input delay, 17 ms, was the best of four values tried on these runs, so this is not a fully held-out result. In the other two (199.7 s, 203.8 s) `h` was still down: a contact ended the drift. The angle built up before the release differs more, up to 10 degrees in one run (178.1 s); not looked into (slopes, contacts and partial stick are possible). The stored stick yaw in a boost is 0.6532 again (653 updates). `drift-v13` holds no driving: the pad was not mapped.
+
+## Boost panels in the captures already recorded (item 78, 2027-01-02)
+
+**Question.** What does a boost panel do in the runs that already reach one? They were driven for other questions, many in a drift or a drift boost, so what follows is a **prediction** to test in a new session, not an evaluation.
+
+**Experiments.** Offline, `tools/panel_contacts.py` on `kA2`, `kC`, `kD`, `jB`, `nK`, `oA` to `oD`, `oG`, `gJ` (`drift-v6`) and `sJ2` (`drift-v9`), one sample per game update. Game 4.0.0, `main` build `2C336A9B...`, Mario Kart Stadium, 150cc Time Trial, Mario, standard kart, tyres and glider.
+
+**Fields (offsets from the kart object).** The boost object (`kart+280` holds a pointer to it, `0x216372E308` in these sessions) is outside the recorded 2 KB block, so **no boost timer was recorded**. The block does hold: +564 the surface code of the ground under the kart (kept while airborne), +524 the ground flag, +908 the boost gain of the update, +1068 the base speed limit, +1076 the boosted limit (0 without a boost). The names are interpretations, supported by how they move below.
+
+**Observations.** "Updates after" counts from the last grounded contact with code 10 to the last update with the 1.2 limit, both included.
+
+| capture | entry speed | first step | first step minus 0.35 and the throttle law | updates after | first fall | at the end |
+|---|---|---|---|---|---|---|
+| `kA2` first | 6.402 | 0.364 | -0.001 | 60 | -0.225 | road ahead of grass |
+| `kA2` second | 4.209 | 0.388 | 0.000 | 60 | (wall before) | |
+| `kC` | 3.779 | 0.393 | 0.000 | 60 | -0.206 | drift |
+| `kD` | 3.874 | 0.392 | 0.000 | 60 | -0.206 | drift |
+| `jB` | 5.768 | 0.371 | -0.001 | 60 | -0.206 | airborne |
+| `nK` | 4.972 | 0.378 | -0.002 | 60 | -0.188 | airborne |
+| `gJ` | 3.621 | 0.393 | -0.002 | 60 | -0.280 | airborne |
+| `sJ2` | 3.538 | 0.395 | 0.000 | 60 | -0.278 | airborne |
+| `oA` to `oD`, `oG` | 8.725 (in a mini-turbo) | 0.350 | gain alone (above the limit) | 60 | mixed | mostly airborne |
+
+- **Trigger.** The limit and the gain change on the first update on which the game's own code reads 10 with the ground flag set (14 of 14). The mesh triangle under the kart position shows code 10 on the same update or one later. In `kD` and `oC` it never does: the panel was grazed, so **the ground point the game tests is not the kart position**.
+- **Gain and cap.** 0.35 per update on top of the throttle step (the Mushroom measured 0.3504), and alone above the base limit. The limit is 1.2 times the base one, coins included (`sJ2`: 9.45 with one coin).
+- **Duration.** 60 updates after the last grounded contact, in all 14 (by rows; the clock reads 59 in `gJ` and `sJ2`). So a contact restarts the timer on every update. The second pass of `kC` over a panel was airborne and did not restart it. No run enters a second panel while the boost of the first runs.
+- **End.** No run ends a panel boost on plain road going straight, so the fall is **not measured**. In a drift the first fall is 0.206 per update.
+
+**Predictions for the controlled runs.** The panel is not the Mushroom's boost with other values: the same gain and cap, **60 updates instead of 90**, counted from the last contact instead of a use.
+
+**Remaining discrepancies.** The shape of the end, a second panel during a boost, a Mushroom with a panel, entry at rest, reverse and braking. **Assumptions:** none (no model change). From here on these captures count as training data for the panel boost.

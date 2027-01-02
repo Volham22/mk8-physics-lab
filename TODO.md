@@ -24,7 +24,7 @@ Goal: the exact boost a boost panel gives: the speed limit it sets, how fast the
 
 Do them in this order.
 
-78. [ ] **Look at the panel contacts already captured (offline).** `kA2`, `kC`, `kD`, `jB`, `nK`, `oA` to `oD`, `oG`, `sJ2` and probably `gJ` reach a panel. For each, read per update the speed, the limit, the surface under the kart and the boost timer. These give predictions only: the runs were driven for other questions, many during a drift or a drift boost.
+78. [x] **Look at the panel contacts already captured (offline).** 14 contacts: gain 0.35, cap 1.2 and 60 updates after the last grounded contact; the timer itself was not in the recorded block, and no run ends a panel boost on plain road ([results](docs/mk8dx-memory-discovery.md#boost-panels-in-the-captures-already-recorded-item-78-2027-01-02)).
 79. [ ] **Locate the panels on the Stadium.** From the mesh, list the triangles of surface 10 (also 138, if it follows the grass pair 6 and 134), with the position, size and direction of each panel. Pick one with a long straight run before and after it, and a second one to check the first.
 80. [ ] **Read the code path.** From the surface code to the boost: the boost object at `kart+280` (byte +16 is set while boosting), the boost start at `0x8017e870` and the speed update at `0x80188d34` (build `2c336a9b...`). Find the gain, the cap factor, the duration, the decay, and what restarts the timer. Check whether the values come from a `Common/Mush` table. Record addresses, offsets and constants only.
 81. [ ] **Write the prediction.** Before recording, put the values from items 78 and 80 in the report, with what would reject the hypothesis that the panel boost equals the Mushroom boost.
