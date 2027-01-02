@@ -2227,3 +2227,40 @@ While a slot above 8 is active (panel, Mushroom), the ground update sets the sur
 **End.** No value depends on the type of the boost that ended. With `kart+1076` back to 0, step 2 and the engine step bring the speed back. The measured fall of a straight-road Mushroom, about 0.2 per update, is steeper in its later updates than step 2 alone gives: the rest is in the engine step (`0x80184408`, from an acceleration vector), **which was not traced**.
 
 **Remaining discrepancies.** The untraced part of the fall, the two other callers, the flags that drop a request. **Assumptions:** none (no model change).
+
+## Boost panels: prediction before recording (item 81, 2027-01-02)
+
+Written before any controlled panel run exists. Its sources are the 14 contacts of item 78 (**in-sample from now on**) and the code of item 80. Conditions: Mario, standard equipment, zero coins, 150cc Time Trial on the Stadium, throttle held, flat road. `v` is the speed (`kart+892`), one value per update; a *contact update* is one with the ground flag set and surface code 10.
+
+### What is predicted
+
+| | prediction |
+|---|---|
+| start | on the first contact update, with no delay; that update already has the boosted step |
+| step | `v = min(v + 0.0105 (7.825 - v) + 0.35, 9.390)` |
+| end | the contact update `c` that was last gets boosted updates up to `c + 59`; `c + 60` is the first without |
+| a pass of `n` contact updates | `n + 59` boosted updates in all |
+| second panel before the end | same rule from its last contact; the speed stays at 9.390 in between |
+| panel during a Mushroom | nothing changes unless `c + 59` is after the Mushroom's end: then it lasts until `c + 59` |
+| Mushroom during a panel boost | starts as usual (90 updates, 2 input rows after the key); the gain stays 0.35, not 0.70 |
+| fall afterwards | as the Mushroom's on the same road: about 0.2 per update down to about 7.675, then the throttle law |
+| with coins | cap `1.2 (7.825 + 0.05 coins)` |
+
+Fields, if the boost object is recorded too (follow the pointer at `kart+280` in that session): `boost+16` is 1 while boosting, `boost+124` is 10 (11 with a Mushroom), `boost+68` (the panel's timer, slot 10) is at its top value, 60 or 59 depending on the order within the update, on every contact update and then falls by 1 per update, `boost+192` is 1.2.
+
+### What would reject it
+
+**The hypothesis that a panel boost is the Mushroom's boost** (90 updates, 2-row delay) is rejected if the first update without boost is `c + 60` and not 90 after the start. The 14 contacts of item 78 already say so; the controlled runs are the first fresh check.
+
+The prediction above is rejected, part by part, by any of these:
+
+- a rising step more than 0.02 from the formula, on straight flat road with a neutral stick;
+- a plateau more than 0.005 from 9.390 at zero coins;
+- a first update without boost more than 1 update from `c + 60`, which includes a timer that runs from the *first* contact (staying on the panel not restarting it);
+- a start more than 1 update from the first contact update read in the same capture;
+- a boost from a second panel or a Mushroom that does not end at the later of the two ends;
+- a fall that differs from a Mushroom's, recorded in the same session on the same road, by more than 0.1 at any of its first 10 updates.
+
+### Not predicted
+
+The mesh under the kart position is **not** the contact: the code tests a ground point that can be an update ahead of it, or reach a panel the position never goes over (item 78). A model fed from the mesh can therefore start one update late. Braking, reverse, a released throttle, drifts, drops and other racers are outside this prediction.
