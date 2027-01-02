@@ -1,0 +1,119 @@
+{
+ "id": "mk8dx-4.0.0-boost-panel-v1",
+ "version": 1,
+ "game": "Mario Kart 8 Deluxe",
+ "game_version": "4.0.0",
+ "main_build_id": "2c336a9bcf79c3040ce506cdd391b57800000000000000000000000000000000",
+ "synthetic": false,
+ "scope": "Boost panels of Mario Kart Stadium, 150cc Time Trial, Mario, standard kart, tires and glider, zero coins, throttle held. Speed is the signed forward speed in native units per update.",
+ "step": {
+  "update_rate_hz": 60
+ },
+ "law": {
+  "start": "the first update on which the kart is on the ground and on a panel is boosted; no delay",
+  "rise": "while boosting: v = min(v + max(0, road_throttle_step) + accel_extra, cap_scale * limit), the throttle step computed with the base limit (the same step as the Mushroom's)",
+  "duration": "every update on a panel sets the panel timer to duration_updates, that update included: the last boosted update is duration_updates - 1 after the last one on a panel; a second panel restarts the timer",
+  "with_mushroom": "the boost lasts while either the panel timer or the Mushroom runs; the step and the cap do not add",
+  "end": "the fall of the Mushroom model (parameters decay_per_update and floor_scale of the boost model)",
+  "footprint": "the panel is met by a small rectangle about the kart's position (half_length along the heading, half_width across), not by the point under it"
+ },
+ "parameters": {
+  "accel_extra": 0.35,
+  "cap_scale": 1.2,
+  "duration_updates": 60,
+  "start_delay_updates": 0,
+  "footprint_half_length": 2.0,
+  "footprint_half_width": 2.0
+ },
+ "sources": {
+  "accel_extra": "code (0x8017e694), checked by the runs",
+  "cap_scale": "code (the constructor of the boost object, 0x8017e144), checked by the runs and read live",
+  "duration_updates": "code (type 0x20, 0x8017ea40), checked by the runs with the timer read live",
+  "footprint": "fitted to the ground code of the fit runs; a half width of 2 to 4 cannot be told apart"
+ },
+ "measured": {
+  "fit": {
+   "runs": [
+    "restA",
+    "medA",
+    "limitD",
+    "twoC",
+    "mlateA",
+    "mearlyB",
+    "mafterA",
+    "fallP"
+   ],
+   "contacts": 9,
+   "active_on_first_contact_update": 9,
+   "timer_read_on_contact_updates": [
+    59
+   ],
+   "end_minus_rule_rows": {
+    "0": 8
+   },
+   "rise_steps": 81,
+   "rise_steps_above_limit": 15,
+   "rise_max_abs_residual": 1.0044574737744227e-05,
+   "top_speed_over_limit_mean": 1.200000073125189,
+   "ground_rows_about_contacts": 153,
+   "rows_wrong_with_point": 19,
+   "rows_wrong_with_square": 3
+  },
+  "check": {
+   "runs": [
+    "restB",
+    "medB",
+    "limitB",
+    "limitC",
+    "limitE",
+    "twoB",
+    "mearlyC",
+    "mearlyF"
+   ],
+   "contacts": 8,
+   "active_on_first_contact_update": 8,
+   "timer_read_on_contact_updates": [
+    59
+   ],
+   "end_minus_rule_rows": {
+    "0": 8
+   },
+   "rise_steps": 61,
+   "rise_steps_above_limit": 15,
+   "rise_max_abs_residual": 1.3293266296621198e-05,
+   "top_speed_over_limit_mean": 1.200000073125189,
+   "ground_rows_about_contacts": 116,
+   "rows_wrong_with_point": 13,
+   "rows_wrong_with_square": 1
+  }
+ },
+ "in_sample": [
+  "captures/suyu-discovery-fw225-panel-v1/restA",
+  "captures/suyu-discovery-fw225-panel-v1/medA",
+  "captures/suyu-discovery-fw225-panel-v1/limitD",
+  "captures/suyu-discovery-fw225-panel-v1/twoC",
+  "captures/suyu-discovery-fw225-panel-v1/mlateA",
+  "captures/suyu-discovery-fw225-panel-v1/mearlyB",
+  "captures/suyu-discovery-fw225-panel-v1/mafterA",
+  "captures/suyu-discovery-fw225-panel-v1/fallP",
+  "captures/suyu-discovery-fw225-panel-v1/restB",
+  "captures/suyu-discovery-fw225-panel-v1/medB",
+  "captures/suyu-discovery-fw225-panel-v1/limitB",
+  "captures/suyu-discovery-fw225-panel-v1/limitC",
+  "captures/suyu-discovery-fw225-panel-v1/limitE",
+  "captures/suyu-discovery-fw225-panel-v1/twoB",
+  "captures/suyu-discovery-fw225-panel-v1/mearlyC",
+  "captures/suyu-discovery-fw225-panel-v1/mearlyF"
+ ],
+ "evidence": [
+  "captures/suyu-discovery-fw225-panel-v1 (tools/plans/panel-v1.json)",
+  "docs/mk8dx-memory-discovery.md, items 80 to 83",
+  "tools/panel_fit.py publish (this file)"
+ ],
+ "not_covered": [
+  "Speed classes other than 150cc (the code sets a cap of 1.1 in one class)",
+  "Panels met in the air, in a hop or in a drift (two panel boosts of older captures began in a drift and ended by the same rule; the drift's own speed law with a panel is not measured)",
+  "A boost on grass after a hit or a bounce: on ground code 6 some runs keep the full step (as the code reading of the surface factors says) and others lose 0.02 v per update, as on grass without a boost; cause unknown",
+  "Throttle released or brake held during the boost, coins, other racers and equipment, other courses"
+ ]
+}

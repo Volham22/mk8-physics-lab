@@ -2313,3 +2313,25 @@ The hypothesis that the panel's boost is the Mushroom's (90 updates, 2-row delay
 - The kart turns much less at the boost cap than below it, so a line through two panels has to be set up before the first.
 
 **Remaining discrepancies.** The part of the fall that is not traced (item 80). On straight flat road at constant speed two updates can read the same movement and are merged into one row (`fallM`). **Assumptions:** none (no model change). All these runs have been looked at, so they count as **training data** from here on; item 85 needs a new launch.
+
+## Boost panels: the model (item 83, 2027-01-02)
+
+`models/mk8dx-4.0.0-boost-panel.v1.json`, written by `tools/panel_fit.py publish` (game 4.0.0, `main` build `2C336A9B...`). Gain, cap and length come from the code; the runs of `panel-v1` check them. Every run used here is **in-sample**.
+
+**Trigger.** An update with the kart on the ground and on a panel is boosted itself, and sets the panel timer to 60. So staying on the panel restarts it on every update, and the **last boosted update is 59 after the last one on a panel**.
+
+**Reference point.** The ground record does not follow the point under the kart's position: testing that point starts up to 2 updates late and misses grazes of a panel's edge. A small rectangle about the position, 2 units each way along the heading and across it, agrees far better. A half width of 2 to 4 fits about equally, so the exact points the game tests are **not identified**.
+
+| measure | first set (8 runs) | second set (8 runs) |
+|---|---|---|
+| contacts, boosted from their first update | 9 of 9 | 8 of 8 |
+| boosts that end on the rule's row | 8 of 8 | 8 of 8 |
+| rise steps before any hit: count, largest error | 81, 0.00001 | 61, 0.00001 |
+| ground rows around contacts wrong with the point under the position | 19 of 153 | 13 of 116 |
+| the same with the rectangle | 3 of 153 | 1 of 116 |
+
+The rectangle was chosen on the first set. Rows are counted per update: where the host clock jumps by two, the game's timer moves by one.
+
+**The boost step is shared with the Mushroom.** Above the base limit both step by exactly 0.35: the throttle term does not go negative. `models/mk8dx-4.0.0-boost.v1.json` still has it negative (up to 0.016 per update); the code is changed with item 84.
+
+**Correction to item 80 (grass).** "A panel boost is not slowed by grass" rested on the code and on `kA2` holding the cap. The rise of `restA` on ground code 6 agrees with it, but after hits some other runs (`medA`, `medB`, `mearlyF`) step by `0.35 - 0.02 v` on the same ground, which is the grass decay acting during the boost. The cause is **unknown**, and the model does not cover it.
