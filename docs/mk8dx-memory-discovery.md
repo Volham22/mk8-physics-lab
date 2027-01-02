@@ -2150,3 +2150,31 @@ Windows within the tolerances: v5 1 of 4, v6 **4 of 4** (also 4 of 4 before the 
 **Predictions for the controlled runs.** The panel is not the Mushroom's boost with other values: the same gain and cap, **60 updates instead of 90**, counted from the last contact instead of a use.
 
 **Remaining discrepancies.** The shape of the end, a second panel during a boost, a Mushroom with a panel, entry at rest, reverse and braking. **Assumptions:** none (no model change). From here on these captures count as training data for the panel boost.
+
+## Boost panels on the Stadium (item 79, 2027-01-02)
+
+**Question.** Where are the panels, and which can be crossed straight?
+
+**Experiments.** Offline, `tools/panel_map.py` on the local collision mesh (`course_geometry.py`). A panel is a connected group of triangles with surface code 10 (low 5 bits of the attribute). Only attribute 10 exists: there is no 138, and 47 triangles make **six panels**. Headings are in degrees, 0 toward -z (the way the kart faces on the grid), 90 toward +x.
+
+| panel | where | centre x, z | y | triangles | across x along the road | heading along the road |
+|---|---|---|---|---|---|---|
+| `P1` | first bend, last before the grid | 557, 1311 | 1029 to 1060 | 5 | 135 x 79 | 347 |
+| `P2` | first bend, middle | 522, 1673 | 1038 to 1070 | 4 | 131 x 81 | 22 |
+| `P3` | first bend, first | 275, 1945 | 1019 to 1046 | 4 | 130 x 81 | 62 |
+| `P4` | far bend | 2539, -951 | 1010 to 1064 | 12 | 176 x 100 | 55 |
+| `P5` | far bend | 2764, -1446 | 1038 to 1101 | 10 | 154 x 100 | 0 |
+| `P6` | far bend | 2538, -1939 | 1010 to 1066 | 12 | 186 x 100 | 305 |
+
+The long side of the rectangle lies across the road; the headings take the racing direction (from a map of the mesh, not from the game). All six panels are on the outer side of a bend, so **no panel has a long straight run on both sides**. Straight runs on road through the centre, with 30 units of road to both sides:
+
+| panel | longest straight line | longest straight run-up with 300 units after |
+|---|---|---|
+| `P1` | heading 158 (toward the bend): 1360 before, 132 after; crossed the other way, 132 before and **1360 after** | heading 346: 196 before |
+| `P2` | heading 164: 1692 before, 68 after; crossed the other way, **1692 after** | heading 16: 156 before |
+| `P3` | heading 173: 1916 before, 60 after | heading 248: 164 before |
+| `P4` to `P6` | 1240 to 1336 before (far from the grid) | 220 to 252 before |
+
+**Choice.** `P1`: it can be crossed toward the grid with a long straight road after it, so the whole boost and its end are on road with a neutral stick, and it is the nearest panel. The approach comes round the bend and the stick is released before the panel. The check panel is `P2` (also a long run-out, short run-up); `P2` then `P1` are 366 units apart, about 40 updates at the boost cap, for the second panel during a boost.
+
+**Remaining discrepancies.** The lines are geometry only: walls and what a kart can steer are not checked. **Assumptions:** the code tests the surface code and the ground flag only (item 80), so the direction of crossing is taken not to matter; a controlled run has to confirm it.
