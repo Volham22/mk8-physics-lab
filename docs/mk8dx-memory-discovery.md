@@ -2355,3 +2355,18 @@ The rectangle was chosen on the first set. Rows are counted per update: where th
 **Remaining discrepancies.** The largest speed error in a panel window is 0.60, on one update (the start is one update off where the footprint differs from the game's). Heading: `medA` and `medB` get worse (3.4 to 5.0 and 2.8 to 4.4 degrees) with the speed now right, and the Mushroom runs with the stick held stay at 11 to 18 degrees, before and after; the cause was not examined.
 
 **Assumptions.** A panel boost in a drift raises the same cap as a Mushroom (not measured). With both boosts running the Mushroom's fitted step and cap are used (they differ from the panel's by 0.0004 and 0.0001). The footprint is a choice among areas that fit alike.
+
+## Boost panels: evaluation plan, before recording (item 85, 2027-01-02)
+
+The model and code are frozen at `8c6f00a` (item 84). A new Suyu launch, session `panel-eval-v1`, plans `tools/plans/make_panel_eval_plans.py`: entry speeds and lines over the panels that the fit runs did not use, a graze of a panel's edge, and `P3`, which no fit run used. Each plan is run once. A plan that misses its panel may be changed and run again; the change is reported, and the model is not touched.
+
+Measured with `tools/panel_fit.py --run DIR --labels ...` (the game's own terms) and `tools/panel_scenarios.py` with `simulation-runner score` (the model), against the scorer of `ef51146`.
+
+| | passes if |
+|---|---|
+| start | every contact is boosted from its first update |
+| end | the last boosted update is 59 after the last contact, or 90 after a Mushroom is asked for, the later one; within 1 update |
+| rise | each step before any hit is within 0.001 of the formula |
+| footprint | the model's start is within 2 rows of the game's; fewer ground rows are wrong than with the point under the position |
+| speed | pooled speed RMSE of the scenarios with a panel at most 0.30 (0.14 in-sample) and a fifth of the old code's or less |
+| Mushroom alone | speed RMSE no worse than the old code's by more than 0.005 |

@@ -6,6 +6,7 @@ left open: which point about the kart meets the panel. Read-only; needs the capt
 
 Usage:
   panel_fit.py [--run DIR] [publish]    print the measures; `publish` writes the model file
+  panel_fit.py --run DIR --labels a,b   the same measures for other runs (the evaluation, item 85)
 """
 
 import argparse
@@ -63,6 +64,12 @@ def measure(label, run, rate, triangles):
     position = d["position"][:, [0, 2]]
     speed, limit, o = d["speed"], d["limit"], d["object"]
     contact = d["ground"] & (d["surface"] == PANEL_CODE)
+    # Rows from the game's first row on a panel to the model's: the footprint at the recorded position.
+    mine = footprint(position, forward, HALF_LENGTH, HALF_WIDTH, triangles) & d["ground"]
+    start_rows = []
+    for a, b in pc.runs_of(contact):
+        near = [x for x, y in pc.runs_of(mine) if x <= b + 3 and y >= a - 3]
+        start_rows.append(int(near[0] - a) if near else None)
     rows = set()
     for a, b in pc.runs_of(contact):
         rows.update(range(max(a - 4, 0), min(b + 5, len(speed))))
@@ -90,12 +97,12 @@ def measure(label, run, rate, triangles):
             if not d["ground"][k] or speed[k] >= cap - 1e-3 or d["update"][k] - d["update"][k - 1] != 1:
                 continue
             if o["timer_mushroom"][max(k - 1, 0)] or speed[k] < speed[k - 1]:
-                continue  # the Mushroom's own rise
+                continue  # the Mushroom's own rise, or a drop
             want = min(speed[k - 1] + max(0.0, rate * (limit[k] - speed[k - 1])) + GAIN, cap)
             steps.append((float(speed[k] - want), bool(speed[k - 1] > limit[k])))
     return {
         "rows": len(rows), "wrong": wrong, "steps": steps,
-        "end_minus_rule": ends,
+        "end_minus_rule": ends, "start_rows": start_rows,
         "start": [int(o["active"][c] == 1) for c, _ in pc.runs_of(contact)],
         "top": [float(speed[b["first"] : b["last"] + 1].max() / b["limit"]) for b in boosts if not b["coins"]],
         "timer_on_contact": sorted({int(v) for v in o["timer_panel"][contact]}),
@@ -118,8 +125,9 @@ def summary(labels, run, rate, triangles):
         "end_minus_rule_rows": {str(v): join("end_minus_rule").count(v) for v in sorted(set(join("end_minus_rule")))},
         "rise_steps": len(steps),
         "rise_steps_above_limit": sum(above for _, above in steps),
-        "rise_max_abs_residual": float(np.abs(residual).max()),
-        "top_speed_over_limit_mean": float(np.mean(join("top"))),
+        "rise_max_abs_residual": float(np.abs(residual).max()) if len(residual) else None,
+        "top_speed_over_limit_mean": float(np.mean(join("top"))) if join("top") else None,
+        "model_start_minus_game_rows": {str(v): join("start_rows").count(v) for v in set(join("start_rows"))},
         "ground_rows_about_contacts": sum(m["rows"] for m in all_),
         "rows_wrong_with_point": sum(m["wrong"]["point"] for m in all_),
         "rows_wrong_with_square": sum(m["wrong"]["square"] for m in all_),
@@ -129,10 +137,16 @@ def summary(labels, run, rate, triangles):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--run", default=str(pc.ROOT / SESSION))
+    parser.add_argument("--labels", help="summarise these runs instead of the fit and check sets")
     parser.add_argument("command", nargs="?", choices=["publish"])
     args = parser.parse_args()
     rate = json.loads(LONGITUDINAL.read_text())["parameters"]["mario"]["rate"]
     triangles = panel_triangles()
+    if args.labels:
+        if args.command:
+            parser.error("the model is not written from other runs")
+        print(json.dumps(summary(args.labels.split(","), args.run, rate, triangles), indent=1))
+        return
     measured = {"fit": summary(FIT, args.run, rate, triangles), "check": summary(CHECK, args.run, rate, triangles)}
     print(json.dumps(measured, indent=1))
     if args.command != "publish":
