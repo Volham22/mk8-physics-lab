@@ -2178,3 +2178,52 @@ The long side of the rectangle lies across the road; the headings take the racin
 **Choice.** `P1`: it can be crossed toward the grid with a long straight road after it, so the whole boost and its end are on road with a neutral stick, and it is the nearest panel. The approach comes round the bend and the stick is released before the panel. The check panel is `P2` (also a long run-out, short run-up); `P2` then `P1` are 366 units apart, about 40 updates at the boost cap, for the second panel during a boost.
 
 **Remaining discrepancies.** The lines are geometry only: walls and what a kart can steer are not checked. **Assumptions:** the code tests the surface code and the ground flag only (item 80), so the direction of crossing is taken not to matter; a controlled run has to confirm it.
+
+## Boost panels in the code (item 80, 2027-01-02)
+
+**Question.** What is the path from surface code 10 to a boost, and with which values?
+
+**Experiments.** Reading the local decompile (4.0.0, `main` build `2C336A9B...`, runtime base `0x80004000`). Only addresses, offsets and constants are recorded here. The field names are interpretations. `kart` is the kart physics object, `boost` the object `kart+280` points to.
+
+### Trigger
+
+The ground update (`0x8018edc0`) asks for a boost when the ground flag (`kart+524`) is set and the surface code (`kart+564`) is 10: `0x8018ef50` to `0x8018ef6c` call `0x8017e830(boost, type 0x20, 1)`. It does so **on every such update**. The request is dropped when `[[boost+8]+460] & 0x40200000` is not zero (flags of the vehicle, not decoded). Another type `0x20` request (`0x8018f718`) and a type `0x200` one (`0x8018f9fc`) come from conditions that were not traced.
+
+Surface code 10 has no case of its own in the surface factor switch, so a panel drives like road.
+
+### Timers
+
+Boost start (`0x8017e870`) gives each type a duration and a slot:
+
+| type | what | duration, updates | slot |
+|---|---|---|---|
+| `0x1` | Mushroom | 90 (matches the measurement) | 11 |
+| `0x20` | boost panel (`0x8017ea40`) | **60** | 10 |
+| `0x4`, `0x8`, `0x10` | mini-turbos | `boost+144`, `+156`, `+168` | 3 to 5 |
+
+Each slot has its own countdown (`boost+28+4*slot`), raised to the new duration by a request and never lowered, and decremented once per update (`0x8017e30c`). The **current slot** (`boost+124`) is the highest one still running; when none is, the active byte `boost+16` is cleared. So:
+
+- a panel restarts its timer to 60 on every update on the panel, and the 60 updates count from the last one;
+- a panel during a Mushroom runs underneath it (slot 10 below 11): the Mushroom keeps its values, and the boost ends when the later of the two ends;
+- a panel has priority over every mini-turbo, and its 1.2 cap then replaces the lower one.
+
+### Gain and cap
+
+The parameters of the current slot (`0x8017e61c`) for slots 10 and 11 are the same code (`0x8017e694`): gain **0.35** (an immediate) and cap factor `boost+192`, which the constructor of the object sets to **1.2** (`0x8017e144` to `0x8017e168`). Speed class 3 replaces it with 1.1 (`0x801857dc`); the four classes of that switch are taken to be 50cc to 200cc. **None of the panel values comes from a `Common/Mush` table.**
+
+Each update, while a boost is active and the cap factor is above 1 (`0x801877e4` to `0x80187844`): `kart+1076 = max(kart+1068, 7.6) * cap` and `kart+908 = gain`. Without a boost both are 0.
+
+### Speed update
+
+In `0x80188d34` (`s` is `kart+892`):
+
+1. While boosting, `s < -4` is multiplied by 0.95.
+2. If `s` is above both the base and the boosted limit, it is multiplied by **0.98** (`0x80188dcc`). This also happens without a boost.
+3. The engine step is added (`0x80184bc0`).
+4. While `kart+908 > 0`: `s = min(s + gain * kart+1092, kart+1076 * kart+1084)`, reduced by `1 - kart+544` when that is positive.
+
+While a slot above 8 is active (panel, Mushroom), the ground update sets the surface factors `kart+1084` to `+1100` to 1 (`0x8018ef10` to `0x8018ef4c`), so **a panel boost is not slowed by grass**. `kA2` agrees: it holds 9.39 on surface code 6 until the timer ends.
+
+**End.** No value depends on the type of the boost that ended. With `kart+1076` back to 0, step 2 and the engine step bring the speed back. The measured fall of a straight-road Mushroom, about 0.2 per update, is steeper in its later updates than step 2 alone gives: the rest is in the engine step (`0x80184408`, from an acceleration vector), **which was not traced**.
+
+**Remaining discrepancies.** The untraced part of the fall, the two other callers, the flags that drop a request. **Assumptions:** none (no model change).
