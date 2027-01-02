@@ -73,7 +73,7 @@ def measure(label, run, rate, triangles):
     rows = set()
     for a, b in pc.runs_of(contact):
         rows.update(range(max(a - 4, 0), min(b + 5, len(speed))))
-    rows = np.array([k for k in sorted(rows) if d["ground"][k]])
+    rows = np.array([k for k in sorted(rows) if d["ground"][k]], dtype=int)
     wrong = {}
     for name, size in (("point", (0.0, 0.0)), ("square", (HALF_LENGTH, HALF_WIDTH))):
         hit = footprint(position[rows], forward[rows], *size, triangles)

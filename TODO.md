@@ -31,7 +31,7 @@ Do them in this order.
 82. [x] **Record controlled runs.** Session `panel-v1`: the prediction of item 81 held in every part, with the timer read directly; one correction (no throttle step above the base limit) ([runs and results](docs/mk8dx-memory-discovery.md#boost-panels-controlled-runs-item-82-session-panel-v1-2027-01-02)).
 83. [x] **Fit the law and write the model.** `models/mk8dx-4.0.0-boost-panel.v1.json`: boosted from the first update on the panel, 0.35 per update to 9.390, last boosted update 59 after the last contact, met by a small area about the kart rather than one point ([fit](docs/mk8dx-memory-discovery.md#boost-panels-the-model-item-83-2027-01-02)).
 84. [x] **Implement it.** `Surface::BoostPanel` in `kart-dynamics`, set from the mesh by the exporter; panels in `kart-rapier` and one invented panel in `kart-viewer`; boost model v2 (no throttle step above the limit) ([changes and scores](docs/mk8dx-memory-discovery.md#boost-panels-in-the-model-item-84-2027-01-02)).
-85. [ ] **Evaluate on a new session**, after the model is committed: other entry speeds and angles, and the second panel. Report speed error before and after, regressions, remaining discrepancies and assumptions.
+85. [x] **Evaluate on a new session.** Session `panel-eval-v2`, model frozen: speed RMSE on panel scenarios 3.66 before, 0.19 after; the timing law holds, the footprint is the weak part (one 1-update graze missed) ([results](docs/mk8dx-memory-discovery.md#boost-panels-evaluation-on-fresh-data-item-85-session-panel-eval-v2-2027-01-02)).
 
 Later, once the straight-line law holds, as separate changes: panels entered while braking, off the throttle, reversing or in the air; panels in a drift (item 29); other racers, coins, courses and panel types.
 

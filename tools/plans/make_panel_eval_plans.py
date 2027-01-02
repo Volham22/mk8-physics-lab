@@ -14,6 +14,12 @@ from make_panel_plans import (QUIET_P2, QUIET_SOUTH, REVERSE, RUN_UP, SOUTH, TO_
 LEAD = RUN_UP[:6]  # up to (382, 1095)
 # P1 nearly along +z by its left edge (which runs from (487, 1287) to (500, 1359)): a graze
 GRAZE = LEAD + [[445, 1185], [480, 1258], [491, 1320], [500, 1390], [530, 1500], [560, 1620], [520, 1750], [420, 1850]]
+# The first graze run crossed P1 squarely (the follower cuts inside its path), so two more runs with the line moved to
+# the left by 28 and 40 units, added after the runs and before anything was scored.
+def graze(left):
+    return LEAD + [[x - left if 1150 < z < 1450 else x, z] for x, z in GRAZE[len(LEAD):]]
+
+
 # P1 at about 60 degrees toward +x instead of 30
 ANGLE = LEAD + [[425, 1190], [470, 1260], [535, 1305], [600, 1345], [650, 1420], [650, 1600], [560, 1740], [420, 1850]]
 # P2 from further back than any fit run: a stop before the bend
@@ -27,6 +33,8 @@ PLANS = {
     "slow": north(RUN_UP + [[514, 1310], [582, 1420], [640, 1520], [590, 1700], [420, 1850]], max_speed=3.0, seconds=40),
     "fast": north(RUN_UP + [[514, 1310], [582, 1420], [640, 1520], [590, 1700], [420, 1850]], max_speed=6.5, seconds=30),
     "graze": north(GRAZE, max_speed=4.3, seconds=34),
+    "graze_left": north(graze(28), max_speed=4.3, seconds=34),
+    "graze_far": north(graze(40), max_speed=4.3, seconds=34),
     "angle": north(ANGLE, max_speed=4.3, seconds=34),
     "two_back": plan(BACK_UP, pause("settle", 1.0), drive("creep", BACK, max_speed=2.5, lookahead=60, stop=True, brake_at=20),
                      pause("stopped", 1.0), drive("cross", FROM_BACK, [QUIET_P2, QUIET_SOUTH], lookahead=50, max_speed=4.0), seconds=46),

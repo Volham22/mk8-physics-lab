@@ -2370,3 +2370,44 @@ Measured with `tools/panel_fit.py --run DIR --labels ...` (the game's own terms)
 | footprint | the model's start is within 2 rows of the game's; fewer ground rows are wrong than with the point under the position |
 | speed | pooled speed RMSE of the scenarios with a panel at most 0.30 (0.14 in-sample) and a fifth of the old code's or less |
 | Mushroom alone | speed RMSE no worse than the old code's by more than 0.005 |
+
+## Boost panels: evaluation on fresh data (item 85, session panel-eval-v2, 2027-01-02)
+
+**Question.** Does the frozen model (`8c6f00a`, plans and criteria `bdaa5bb`) hold on runs it was not built from?
+
+**Experiments.** `captures/suyu-discovery-fw225-panel-eval-v2`, a new Suyu launch, game 4.0.0, `main` build `2C336A9B...`, 150cc, Mario, standard equipment. Twelve runs of `tools/plans/panel-eval-v1.json`. Speed at the first contact from 0.8 to the boost cap, the lines of the plans, a graze of `P1`'s edge and `P3`. (A first launch, `panel-eval-v1`, recorded nothing: the key prompt was not accepted.)
+
+Scenarios and scores: `experiments/mk8dx-4.0.0-panel-eval-scenarios.v1.ndjson`, `...-score-before.v1.json` (scorer of `ef51146`), `...-score-after.v1.json`.
+
+**Results against the criteria**
+
+| | result | |
+|---|---|---|
+| start | 12 of 12 contacts boosted from their first update, timer read 59 | pass |
+| end | 11 of 11 panel boosts end on the rule's row, the Mushroom's end where it is later | pass |
+| rise | throttle held: 106 steps, all within 0.001. `grazefar`: 27 steps off by 0.09 to 0.18 | **pass within the model's scope only** |
+| footprint | model's start 0 rows from the game's in 8 contacts, 1 row late in 3; **one contact of one update missed**; 4 of 219 ground rows wrong, 14 with the point under the position | pass, but for the missed contact |
+| speed | panel scenarios (11, 1055 updates): RMSE 3.655 before, **0.186** after | pass |
+| Mushroom alone | 0.1153 before, 0.1160 after (one scenario, 155 updates) | pass |
+
+| group | scenarios, updates | speed RMSE before / after | heading RMSE before / after |
+|---|---|---|---|
+| panel | 9, 772 | 4.083 / 0.174 | 9.56 / 3.92 |
+| panel and Mushroom | 2, 283 | 2.082 / 0.217 | 4.83 / 2.10 |
+| Mushroom alone | 1, 155 | 0.115 / 0.116 | 0.11 / 0.11 |
+| coin boost (not modelled) | 1, 78 | 0.145 / 0.145 | 0.87 / 0.87 |
+
+**The run outside the scope.** `grazefar` missed `P1`, wandered and met `P3` after the plan had ended, with the throttle released. Its step is `0.35 - 0.02 v`: the coast law plus the boost's 0.35 (33 of 36 steps within 0.001). The simulator already does this; the model file lists a released throttle as not covered.
+
+**Remaining discrepancies**
+
+- **The reference speed of the scenarios is about one update late.** At the rows where the speed changes, it is nearer the block read of the row before than of the same row in 163 of 215 rows here (216 of 235 in `panel-v1`). The model therefore reads one step (0.36) ahead through a rise. The block reads put position and speed in one read and show no such lead. The references were not changed; every scenario file made from the steering capture has this property.
+- `south`: the boost ran out while the kart was off the ledge. The scenario does not mark the flight, and the run had a coin (limit 7.875).
+- The 1-update contact that the footprint missed (`twoitem`, on `P1` during a boost) would have restarted the timer.
+- Heading errors of 2 to 7 degrees remain; not examined.
+
+**Deviations from the plan.** `graze` crossed `P1` squarely (the follower cuts inside its path), so `graze_left` and `graze_far` were added after the ten runs and before anything was scored; `grazeleft` grazed the edge (5 updates). Two tool bugs were fixed after recording, neither in the model: `panel_fit.py` failed on a run without a contact, and `panel_scenarios.py` filed a coin's boost under the Mushroom. `south`, `grazeleft` and `grazefar` picked up a coin.
+
+**Assumptions** are those of item 84. **Regression:** no model or code of the simulator changed since item 84.
+
+**Conclusion.** The law (start, step, cap, length, restart, the later end with a Mushroom) holds on fresh data. The footprint is the weakest part: it is a fit, right to one update or better in 11 of 12 contacts, and blind to a very short graze. These runs have now been looked at, so a further change needs a new session.

@@ -82,7 +82,8 @@ def build(run, label, status, triangles, delay_ms):
             continue
         panel = any(r["surface"] == "boost_panel" for r in rows[s + 1 : e])
         item = any(r.get("item") for r in rows[s + 1 : e])
-        kind = "boost_" + ("panel_and_mushroom" if panel and item else "panel" if panel else "mushroom")
+        # neither: a boost the model does not have (a coin gives a small one), reported apart
+        kind = "boost_" + ("panel_and_mushroom" if panel and item else "panel" if panel else "mushroom" if item else "other")
         sc = hs.scenario(f"{label}-boost{n + 1}", kind, label, s, e, u, frames, heading, rows, delay_ms)
         sc["fit_status"] = {"steering": status, "boost": status}
         sc["surface"] = "road"
