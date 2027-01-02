@@ -18,11 +18,6 @@ Every physics change reports the experiments, the metrics before and after, the 
 
 Only open work is listed, in the order of each section: what a player is likely to notice comes first (a judgement, not a measurement). Item numbers are kept from the earlier list because code, tools and reports cite them, so there are gaps and new items take a new number. Finished items are in the [discovery report](docs/mk8dx-memory-discovery.md) and in Git history (`git show 9239e5f:TODO.md` is the last full list).
 
-## Needs the operator (no new recording)
-
-36. [ ] **Look at the drift picture and drive it.** The assistant has not seen the viewer. Replay drifts and note what is visible: chassis swing after a release, chained hop, sparks, boost flame (`cargo run -p kart-viewer -- --replay experiments/mk8dx-4.0.0-drift-eval2-scenarios.v1.ndjson fB-drift`, also `eE-drift`, `fG-drift`, `fH-drift`). Then try drifts by feel on the figure-8 road (`--figure8`, not yet driven by a person; from item 56).
-44. [ ] **Wall perception check.** `cargo run -p kart-viewer -- --replay experiments/mk8dx-4.0.0-wall-eval-scenarios.v1.ndjson wall-eval-v1-ev-L-0.42-s7-341 --wall-law`, then the same without `--wall-law` (blue = recording, red slab = wall).
-
 ## Drift
 
 Items 66 to 72, and the notes marked "Code" in the others, come from comparing drift model v4 with the game code (2026-12-30, build `2c336a9b...`). Finished ones are in the [section on drift model v6](docs/mk8dx-memory-discovery.md#drift-model-v6-the-laws-of-the-code-items-66-to-70-2026-12-30). Laws may be taken from the code, but each one must be validated against real captures. "Confirmed" means the rule reproduces the per-update block captures of `drift-v3` to `drift-v8` (126 runs, all training data); "code only" means no capture covers it yet. `kart+N` is an offset in the kart physics object, `D+N` one in the drift object at `kart+1560`. Never commit game code or assets, only addresses, offsets and constants.
