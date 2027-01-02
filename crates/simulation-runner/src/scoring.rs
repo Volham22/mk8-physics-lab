@@ -36,7 +36,7 @@ pub struct InputRow {
     pub throttle: bool,
     pub brake: bool,
     pub steer: i8,
-    /// "road" (the default) or "off_road": the surface under the kart for this update.
+    /// "road" (the default), "off_road" or "boost_panel": the surface under the kart for this update.
     #[serde(default)]
     pub surface: String,
     /// The Mushroom is used at this update.
@@ -173,10 +173,10 @@ fn input_of(row: &InputRow) -> Input {
         throttle: row.throttle,
         brake: row.brake,
         steer: row.steer,
-        surface: if row.surface == "off_road" {
-            Surface::OffRoad
-        } else {
-            Surface::Road
+        surface: match row.surface.as_str() {
+            "off_road" => Surface::OffRoad,
+            "boost_panel" => Surface::BoostPanel,
+            _ => Surface::Road,
         },
         item: row.item,
         airborne: row.airborne,

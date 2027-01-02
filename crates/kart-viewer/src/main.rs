@@ -27,7 +27,8 @@
 //! colours are a choice), grey smoke puffs leave the rear wheels during the steady drift (a choice,
 //! not measured), and a flame shows behind the kart while a release boost runs. The motion itself is the drift
 //! model v5 of `kart-dynamics` (report sections "Drift model v2" to "Drift model v5"), including the chassis swing back after a release
-//! and a new hop pressed during one. Not modelled: walls, grass, slopes and boost panels in a drift.
+//! and a new hop pressed during one. The ramps and figure-8 places have a boost panel (orange) on their start straight, right of the
+//! start line, at an invented place. Not modelled: walls, grass, slopes, and the drift's own speed law over a panel.
 
 mod figure8;
 
@@ -76,6 +77,17 @@ fn test_ramps() -> Vec<Ramp> {
     ]
 }
 
+/// Boost panels of the viewer's own scenes, as x and z ranges on the flat plane: one on the start straight of the ramps and
+/// of the figure-8, right of the start line, before the first hill and the crossing. Invented places, not panels of a course.
+const PANELS: [([f32; 2], [f32; 2]); 1] = [([12.0, 42.0], [-200.0, -170.0])];
+
+fn panels_of(place: Place) -> &'static [([f32; 2], [f32; 2])] {
+    match place {
+        Place::Ramps | Place::Figure8 => &PANELS,
+        Place::Plane | Place::Excitebike => &[],
+    }
+}
+
 /// A recorded drive to replay: the model is driven by the recorded key inputs from the recorded seed state, and a ghost
 /// follows the recorded heading and position, so the two can be compared by eye (TODO item 17.10).
 struct ReplayData {
@@ -116,6 +128,11 @@ impl ReplayData {
                     drift: r["drift"].as_bool().unwrap_or(false),
                     half_stick: r["stick_scale"].as_f64().is_some_and(|s| s < 0.75),
                     item: r["item"].as_bool().unwrap_or(false),
+                    surface: match r["surface"].as_str() {
+                        Some("off_road") => kd::Surface::OffRoad,
+                        Some("boost_panel") => kd::Surface::BoostPanel,
+                        _ => kd::Surface::Road,
+                    },
                     ..kd::Input::default()
                 })
                 .collect();
@@ -190,7 +207,8 @@ impl Sim {
             Place::Ramps => (Ground::with_ramps(&test_ramps()), TEST_START),
             Place::Plane | Place::Figure8 => (Ground::with_ramps(&[]), TEST_START),
         };
-        let kart = Self::build(&ground, gravity_on, start);
+        let mut kart = Self::build(&ground, gravity_on, start);
+        kart.set_boost_panels(Self::panels(place));
         Self {
             kart,
             ground,
@@ -236,6 +254,17 @@ impl Sim {
 
     fn reset(&mut self) {
         self.kart = Self::build(&self.ground, self.gravity_on, self.start);
+        self.kart.set_boost_panels(Self::panels(self.place));
+    }
+
+    fn panels(place: Place) -> kd::BoostPanels {
+        let triangles = panels_of(place)
+            .iter()
+            .flat_map(|(x, z)| {
+                kd::BoostPanels::rectangle(x.map(f64::from), z.map(f64::from)).triangles
+            })
+            .collect();
+        kd::BoostPanels { triangles }
     }
 }
 
@@ -502,6 +531,18 @@ fn setup(
 
     if sim.place == Place::Figure8 {
         figure8::spawn(&mut commands, &mut meshes, &mut materials);
+    }
+    for (x, z) in panels_of(sim.place) {
+        commands.spawn((
+            Mesh3d(meshes.add(Cuboid::new(x[1] - x[0], 0.1, z[1] - z[0]))),
+            MeshMaterial3d(materials.add(StandardMaterial {
+                base_color: Color::srgb(1.0, 0.6, 0.05),
+                emissive: LinearRgba::rgb(0.9, 0.35, 0.0),
+                ..default()
+            })),
+            // Above the paint of the figure-8 road.
+            Transform::from_xyz((x[0] + x[1]) * 0.5, 0.15, (z[0] + z[1]) * 0.5),
+        ));
     }
 
     // Posts along both sides of the line every 100 units, to see speed and distance.
@@ -863,7 +904,7 @@ fn drift_effects(
             material.0 = materials.stages[s].clone();
         }
     }
-    let boosting = drift.is_some_and(|d| d.boost.is_some()) || sim.kart.state().boost_timer > 0;
+    let boosting = drift.is_some_and(|d| d.boost.is_some()) || sim.kart.state().boosting();
     for mut visibility in &mut flame {
         *visibility = if boosting {
             Visibility::Inherited
@@ -996,7 +1037,7 @@ fn hud(
         } else {
             "on road"
         },
-        if state.boost_timer > 0 { "ON" } else { "off" },
+        if state.boosting() { "ON" } else { "off" },
         drift,
         gravity,
     );
@@ -1097,6 +1138,26 @@ mod tests {
         assert!(camera.angle_between(chassis) > 0.4);
         kart.step(input(0, false));
         assert!(kart.state().drift.is_some_and(|d| d.boost.is_some()));
+    }
+
+    /// The viewer's panel: straight from the start misses it, a kart over it is boosted.
+    #[test]
+    fn the_panel_of_the_ramps_place_boosts_a_kart_that_drives_over_it() {
+        let throttle = kd::Input {
+            throttle: true,
+            ..kd::Input::default()
+        };
+        let drive = |x: f64| {
+            let mut sim = Sim::new(true, Place::Ramps);
+            sim.start = ([x, 0.0, 60.0], 180.0);
+            sim.reset();
+            (0..120).any(|_| {
+                sim.kart.step(throttle);
+                sim.kart.state().boosting()
+            })
+        };
+        assert!(!drive(TEST_START.0[0]));
+        assert!(drive(27.0));
     }
 
     #[test]

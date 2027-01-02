@@ -31,7 +31,7 @@ pub use bevy_rapier3d;
 pub use kart_dynamics;
 
 use bevy_rapier3d::rapier::prelude::*;
-use kart_dynamics::{Input, Params, STEP_SECONDS, State};
+use kart_dynamics::{BoostPanels, Input, PanelLaw, Params, STEP_SECONDS, State, Surface};
 
 /// Half extents of the kart's box in native units. The scale of native units against metres is
 /// unknown, so this is a choice and only has to keep the box above the ground.
@@ -289,6 +289,9 @@ pub struct RapierKart {
     takeoff_rise: f64,
     /// A wall contact for the next update (`set_wall_contact`): the law and the horizontal wall normal on the road side.
     pending_contact: Option<(kart_dynamics::WallLaw, [f64; 2])>,
+    /// The boost panels of the place (`set_boost_panels`) and the panel law.
+    panels: BoostPanels,
+    panel_law: PanelLaw,
 }
 
 impl RapierKart {
@@ -366,7 +369,15 @@ impl RapierKart {
             air_updates: 0,
             takeoff_rise: 0.0,
             pending_contact: None,
+            panels: BoostPanels::default(),
+            panel_law: PanelLaw::checked_in().expect("checked-in boost panel model"),
         }
+    }
+
+    /// The boost panels of the place (none by default), as triangles seen from above in absolute coordinates. A kart on the
+    /// road whose footprint meets one drives that update on [`Surface::BoostPanel`].
+    pub fn set_boost_panels(&mut self, panels: BoostPanels) {
+        self.panels = panels;
     }
 
     /// Replaces the air law (the checked-in one by default); used to compare variants.
@@ -450,6 +461,21 @@ impl RapierKart {
                 .drag_active(self.air_updates, self.takeoff_rise, self.gravity_per_update)
                 .then_some(self.air_law.drag_per_update);
             self.air_updates += 1;
+        }
+        if !input.airborne && input.surface == Surface::Road {
+            // The update is boosted if the kart is on a panel where it ends, as the model would drive without one.
+            let body = self.body_position();
+            let ahead = [
+                body[0] + self.state.movement[0],
+                body[1],
+                body[2] + self.state.movement[2],
+            ];
+            if self
+                .panels
+                .touched(&self.panel_law, ahead, self.state.heading_deg)
+            {
+                input.surface = Surface::BoostPanel;
+            }
         }
         let before = self.state.clone();
         self.state = self.params.step(&self.state, input);
@@ -608,6 +634,37 @@ mod tests {
     fn kart() -> RapierKart {
         let params = Params::checked_in(Racer::Mario, 0, SteeringFit::Refit).unwrap();
         RapierKart::new(params, State::at_rest([185.6, 0.0, 60.0], 180.0))
+    }
+
+    #[test]
+    fn a_boost_panel_on_the_way_boosts_the_kart() {
+        let drive = Input {
+            throttle: true,
+            ..Input::default()
+        };
+        // The kart starts at z = 60 and heads along -z; the panel is 30 units long from z = -100.
+        let mut with = kart();
+        with.set_boost_panels(BoostPanels::rectangle([170.0, 200.0], [-130.0, -100.0]));
+        let mut without = kart();
+        let mut first = None;
+        for i in 0..400 {
+            with.step(drive);
+            without.step(drive);
+            if first.is_none() && with.state().speed > without.state().speed + 0.2 {
+                first = Some((i, with.body_position()[2]));
+            }
+            if first.is_some_and(|(k, _)| i == k + 40) {
+                assert!(
+                    (with.state().speed - 9.39).abs() < 0.01,
+                    "{}",
+                    with.state().speed
+                );
+            }
+        }
+        let (_, z) = first.expect("boosted");
+        // The first boosted update ends on the panel, its front edge met by the 2-unit footprint.
+        assert!((-108.0..=-98.0).contains(&z), "z {z}");
+        assert!(!with.state().boosting() && with.state().speed < 7.83);
     }
 
     #[test]

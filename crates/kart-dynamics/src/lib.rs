@@ -6,8 +6,8 @@
 //!
 //! Scope of the measurements: 150cc Solo Time Trial, Mario or Baby Mario with default equipment,
 //! flat road, keyboard (full-deflection digital) input (and, for the drift laws, the `d` half stick). The
-//! Mushroom boost, the gravity and air laws and the drift ([`drift`]: hop, steady drift, charge, release and the stage 1
-//! mini-turbo) are modelled. Not modelled: collisions, off-road surfaces, drift stages 2 and 3 beyond table values, slopes in
+//! Mushroom boost, the boost panels ([`panel`]), the gravity and air laws and the drift ([`drift`]: hop, steady drift,
+//! charge, release and the stage 1 mini-turbo) are modelled. Not modelled: collisions, off-road surfaces, drift stages 2 and 3 beyond table values, slopes in
 //! a drift, other racers and equipment, other partial stick values. See the model files'
 //! `not_covered` lists.
 
@@ -22,14 +22,17 @@ const STEERING: &str = include_str!("../../../models/mk8dx-4.0.0-steering.v2.jso
 const REVERSE_BRAKE: &str = include_str!("../../../models/mk8dx-4.0.0-reverse-brake.v1.json");
 const FRAMES: &str = include_str!("../../../models/mk8dx-4.0.0-frames.v1.json");
 const SURFACE: &str = include_str!("../../../models/mk8dx-4.0.0-surface.v1.json");
-const BOOST: &str = include_str!("../../../models/mk8dx-4.0.0-boost.v1.json");
+const BOOST: &str = include_str!("../../../models/mk8dx-4.0.0-boost.v2.json");
+const BOOST_PANEL: &str = include_str!("../../../models/mk8dx-4.0.0-boost-panel.v1.json");
 const GRAVITY: &str = include_str!("../../../models/mk8dx-4.0.0-gravity.v1.json");
 const AIR: &str = include_str!("../../../models/mk8dx-4.0.0-air.v1.json");
 const WALL: &str = include_str!("../../../models/mk8dx-4.0.0-wall.v1.json");
 const INPUT_PATH: &str = include_str!("../../../models/mk8dx-4.0.0-input-path.v1.json");
 
 pub mod drift;
+pub mod panel;
 pub use drift::{DriftLaw, DriftState};
+pub use panel::{BoostPanels, PanelLaw};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Racer {
@@ -53,6 +56,9 @@ pub enum Surface {
     Road,
     /// Grass beside the Mario Kart Stadium straight, the only off-road surface measured.
     OffRoad,
+    /// A boost panel: road that starts a boost on every update the kart spends on it. The world decides it
+    /// with [`BoostPanels::touched`], for a kart on the ground.
+    BoostPanel,
 }
 
 /// What the player holds during one update, and what is under the kart, as the game sees it.
@@ -103,6 +109,8 @@ pub struct State {
     pub position: [f64; 3],
     /// Updates left of a Mushroom, including the start delay; 0 when none is active.
     pub boost_timer: u32,
+    /// Updates left of a boost panel's boost; 0 when none is active.
+    pub panel_timer: u32,
     /// The speed is falling from the boosted cap to the floor.
     pub boost_decay: bool,
     /// The drift, from the hop to the end of the release boost; `None` when not drifting.
@@ -114,6 +122,11 @@ pub struct State {
 }
 
 impl State {
+    /// A Mushroom or a boost panel is active (or a Mushroom is about to act).
+    pub fn boosting(&self) -> bool {
+        self.boost_timer > 0 || self.panel_timer > 0
+    }
+
     pub fn at_rest(position: [f64; 3], heading_deg: f64) -> Self {
         Self {
             speed: 0.0,
@@ -124,6 +137,7 @@ impl State {
             movement: [0.0; 3],
             position,
             boost_timer: 0,
+            panel_timer: 0,
             boost_decay: false,
             drift: None,
             drift_held: false,
@@ -154,7 +168,7 @@ struct LongitudinalParams {
     baby_mario: RacerLongitudinal,
 }
 
-/// The Mushroom law, from `models/mk8dx-4.0.0-boost.v1.json`.
+/// The Mushroom law, from `models/mk8dx-4.0.0-boost.v2.json`.
 #[derive(Debug, Clone, Deserialize)]
 struct BoostParams {
     accel_extra: f64,
@@ -375,6 +389,7 @@ pub struct Params {
     brake: BrakeParams,
     surface: SurfaceParams,
     boost: BoostParams,
+    panel: PanelLaw,
     drift: DriftLaw,
     steering: SteeringParams,
     lateral_gain: f64,
@@ -401,6 +416,7 @@ impl Params {
                 FRAMES,
                 SURFACE,
                 BOOST,
+                BOOST_PANEL,
             ],
             racer,
             coins,
@@ -408,11 +424,11 @@ impl Params {
         )
     }
 
-    /// Builds the parameters from the five model documents (longitudinal, steering,
-    /// reverse and brake, frames, surface, boost). They must agree on game version and build ID and none may be
+    /// Builds the parameters from the seven model documents (longitudinal, steering,
+    /// reverse and brake, frames, surface, boost, boost panel). They must agree on game version and build ID and none may be
     /// synthetic.
     pub fn from_json(
-        docs: [&str; 6],
+        docs: [&str; 7],
         racer: Racer,
         coins: u32,
         fit: SteeringFit,
@@ -449,6 +465,7 @@ impl Params {
         let frames: FramesParams = parse(&values[3], "frames")?;
         let surface: SurfaceParams = parse(&values[4]["parameters"], "surface")?;
         let boost: BoostParams = parse(&values[5]["parameters"], "boost")?;
+        let panel: PanelLaw = parse(&values[6]["parameters"], "boost panel")?;
         let racer_long = match racer {
             Racer::Mario => longitudinal.mario,
             Racer::BabyMario => longitudinal.baby_mario,
@@ -463,6 +480,7 @@ impl Params {
             brake,
             surface,
             boost,
+            panel,
             drift: DriftLaw::checked_in()?,
             steering,
             lateral_gain: frames.lateral_decay.gain_per_update,
@@ -559,6 +577,7 @@ impl Params {
             movement,
             position,
             boost_timer: 0,
+            panel_timer: 0,
             boost_decay: false,
             drift: None,
             drift_held: false,
@@ -615,6 +634,8 @@ impl Params {
                 ground_boost_cap: if (1..=self.boost.duration_updates).contains(&state.boost_timer)
                 {
                     self.boost.cap_scale * self.speed_limit()
+                } else if state.panel_timer > 0 || input.surface == Surface::BoostPanel {
+                    self.panel.cap_scale * self.speed_limit()
                 } else {
                     0.0
                 },
@@ -648,7 +669,7 @@ impl Params {
         }
         let speed = state.drift.map_or(state.speed, |d| d.speed);
         let counts = speed > self.drift.min_drift_speed(self.speed_limit())
-            && state.boost_timer == 0
+            && !state.boosting()
             && !input.airborne
             && !drifting.is_some_and(|d| d.boost.is_some());
         let stick = f64::from(input.steer) * if input.half_stick { 0.5 } else { 1.0 };
@@ -679,11 +700,13 @@ impl Params {
             speed = v_prev * keep;
         }
 
-        // Mushroom: a use starts a boost after a delay; a second use while boosting restarts the
-        // timer. The boost adds a constant step to the throttle law up to a cap, and when it ends
-        // the speed falls at a constant rate to a floor, then the throttle law resumes.
+        // Boosts. A Mushroom starts after a delay and a second use restarts its timer; an update on a
+        // panel is boosted itself and restarts the panel's. The boost lasts while either runs, and the two
+        // do not add: a constant step on the throttle law up to a cap. When it ends the speed falls at a
+        // constant rate to a floor, then the throttle law resumes.
         let bp = &self.boost;
         let mut boost_timer = state.boost_timer;
+        let mut panel_timer = state.panel_timer;
         let mut boost_decay = state.boost_decay;
         if input.item {
             boost_timer = if boost_timer > 0 && boost_timer <= bp.duration_updates {
@@ -693,9 +716,29 @@ impl Params {
             };
             boost_decay = false;
         }
+        if input.surface == Surface::BoostPanel {
+            panel_timer = self.panel.duration_updates;
+            boost_decay = false;
+        }
         let limit = self.speed_limit();
-        if boost_timer > 0 && boost_timer <= bp.duration_updates {
-            speed = (speed + bp.accel_extra).min(bp.cap_scale * limit);
+        let mushroom = boost_timer > 0 && boost_timer <= bp.duration_updates;
+        if mushroom || panel_timer > 0 {
+            // Above the limit the throttle adds nothing to the boost's step (on grass the decay of the
+            // overspeed stays, as before).
+            let above = input.throttle
+                && !input.brake
+                && v_prev > limit
+                && input.surface != Surface::OffRoad
+                && input.air_drag.is_none();
+            if above {
+                speed -= self.drive(v_prev, input);
+            }
+            let (step, cap_scale) = if mushroom {
+                (bp.accel_extra, bp.cap_scale)
+            } else {
+                (self.panel.accel_extra, self.panel.cap_scale)
+            };
+            speed = (speed + step).min(cap_scale * limit);
         } else if boost_decay {
             let floor = bp.floor_scale * limit;
             speed = (v_prev - bp.decay_per_update).max(floor);
@@ -703,11 +746,14 @@ impl Params {
                 boost_decay = false;
             }
         }
-        if boost_timer > 0 {
-            boost_timer -= 1;
-            if boost_timer == 0 {
-                boost_decay = true;
-            }
+        let was_boosting = mushroom || panel_timer > 0;
+        boost_timer = boost_timer.saturating_sub(1);
+        panel_timer = panel_timer.saturating_sub(1);
+        if was_boosting
+            && panel_timer == 0
+            && (boost_timer == 0 || boost_timer > bp.duration_updates)
+        {
+            boost_decay = true;
         }
 
         // Stick and yaw rate, using the new speed. Turns follow the sign of the speed.
@@ -760,6 +806,7 @@ impl Params {
             movement,
             position,
             boost_timer,
+            panel_timer,
             boost_decay,
             drift: state.drift,
             drift_held: state.drift_held,
@@ -981,7 +1028,7 @@ mod tests {
         let p = params();
         assert_eq!(p.game_version, "4.0.0");
         assert!(p.main_build_id.starts_with("2c336a9b"));
-        assert_eq!(p.model_ids.len(), 6);
+        assert_eq!(p.model_ids.len(), 7);
     }
 
     #[test]
@@ -1102,6 +1149,98 @@ mod tests {
         assert!(boosted >= 85);
         // After the boost the throttle law holds the speed near the base limit.
         assert!(s.speed > 7.6 && s.speed < 7.83);
+    }
+
+    const ON_PANEL: Input = Input {
+        surface: Surface::BoostPanel,
+        ..THROTTLE
+    };
+
+    /// The speeds of `updates` updates from `speed`, with the input of update `k`.
+    fn speeds(speed: f64, updates: usize, input: impl Fn(usize) -> Input) -> Vec<f64> {
+        let p = params();
+        let mut s = State::at_rest([0.0; 3], 180.0);
+        s.speed = speed;
+        (0..updates)
+            .map(|k| {
+                s = p.step(&s, input(k));
+                s.speed
+            })
+            .collect()
+    }
+
+    /// Updates with a speed at or above the speed before them, at the boost cap: the last of them.
+    fn last_at_the_cap(v: &[f64]) -> usize {
+        v.iter()
+            .rposition(|v| (v - 1.2 * 7.825).abs() < 2e-3)
+            .unwrap()
+    }
+
+    #[test]
+    fn a_panel_boosts_the_update_on_it_and_the_59_after() {
+        let v = speeds(5.0, 70, |k| if k == 0 { ON_PANEL } else { THROTTLE });
+        // Run restA and its kind: the update on the panel is boosted itself.
+        assert!((v[0] - (5.0 + 0.0105 * 2.825 + 0.35)).abs() < 1e-9);
+        assert_eq!(last_at_the_cap(&v), 59);
+        assert!(v[60] < v[59] - 0.15);
+    }
+
+    #[test]
+    fn staying_on_a_panel_or_meeting_another_restarts_its_timer() {
+        let stay = speeds(5.0, 90, |k| if k < 12 { ON_PANEL } else { THROTTLE });
+        assert_eq!(last_at_the_cap(&stay), 11 + 59);
+        // Run twoC: a second panel 55 updates after the first.
+        let second = speeds(5.0, 140, |k| {
+            if k == 0 || k == 55 {
+                ON_PANEL
+            } else {
+                THROTTLE
+            }
+        });
+        assert_eq!(last_at_the_cap(&second), 55 + 59);
+    }
+
+    #[test]
+    fn above_the_limit_the_boost_step_is_the_extra_alone() {
+        let v = speeds(8.0, 2, |_| ON_PANEL);
+        assert!((v[0] - 8.35).abs() < 1e-9 && (v[1] - 8.7).abs() < 1e-9);
+        // The Mushroom steps the same way.
+        let item = Input {
+            item: true,
+            ..THROTTLE
+        };
+        let v = speeds(8.0, 5, |k| if k == 0 { item } else { THROTTLE });
+        assert!((v[3] - v[2] - 0.3503845241469197).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_panel_and_a_mushroom_end_at_the_later_of_the_two() {
+        let item = Input {
+            item: true,
+            ..THROTTLE
+        };
+        // The Mushroom outlasts the panel: asked at update 0, it acts from update 2 for 90 updates.
+        let v = speeds(5.0, 120, |k| match k {
+            0 => item,
+            20 => ON_PANEL,
+            _ => THROTTLE,
+        });
+        assert_eq!(last_at_the_cap(&v), 91);
+        // The panel outlasts the Mushroom.
+        let v = speeds(5.0, 160, |k| match k {
+            0 => item,
+            70 => ON_PANEL,
+            _ => THROTTLE,
+        });
+        assert_eq!(last_at_the_cap(&v), 70 + 59);
+        // A Mushroom during a panel boost: no gap before it acts.
+        let v = speeds(9.0, 160, |k| match k {
+            0 => ON_PANEL,
+            10 => item,
+            _ => THROTTLE,
+        });
+        assert_eq!(last_at_the_cap(&v), 10 + 91);
+        assert!(v[2..102].iter().all(|v| (v - 9.39).abs() < 2e-3));
     }
 
     #[test]

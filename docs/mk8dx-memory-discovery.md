@@ -2335,3 +2335,23 @@ The rectangle was chosen on the first set. Rows are counted per update: where th
 **The boost step is shared with the Mushroom.** Above the base limit both step by exactly 0.35: the throttle term does not go negative. `models/mk8dx-4.0.0-boost.v1.json` still has it negative (up to 0.016 per update); the code is changed with item 84.
 
 **Correction to item 80 (grass).** "A panel boost is not slowed by grass" rested on the code and on `kA2` holding the cap. The rise of `restA` on ground code 6 agrees with it, but after hits some other runs (`medA`, `medB`, `mearlyF`) step by `0.35 - 0.02 v` on the same ground, which is the grass decay acting during the boost. The cause is **unknown**, and the model does not cover it.
+
+## Boost panels in the model (item 84, 2027-01-02)
+
+**Code.** `kart-dynamics`: the surface `Surface::BoostPanel`, a panel timer beside the Mushroom's, and `panel::BoostPanels` (triangles seen from above, met by the footprint of the panel model). The dynamics crate takes no mesh and no address. `kart-rapier`: `RapierKart::set_boost_panels`, which tests the footprint where the update ends. `simulation-runner` reads `"boost_panel"` from scenarios; `tools/panel_scenarios.py` sets it from the local mesh at the recorded position. `kart-viewer`: one panel of its own on the start straight of the ramps and figure-8 places (an invented place, not game data).
+
+**Boost step.** `models/mk8dx-4.0.0-boost.v2.json`: above the base limit the throttle adds nothing, for the Mushroom too. Same parameters as v1.
+
+**Experiments.** The scorer at `ef51146` (a panel is plain road) against the new one, on the same scenarios. The boosts of `panel-v1`, which the model was built from (**in-sample**; item 85 is the evaluation):
+
+| group | scenarios, updates | speed RMSE before / after | heading RMSE before / after |
+|---|---|---|---|
+| panel | 9, 936 | 3.751 / 0.140 | 4.96 / 2.79 |
+| panel and Mushroom | 3, 289 | 0.984 / 0.155 | 11.35 / 11.42 |
+| Mushroom alone | 5, 783 | 0.160 / 0.160 | 14.21 / 14.21 |
+
+**Regression.** Of the 42 checked-in scenario files, 38 score identically. The four that change hold Mushroom runs (`boost-dev`, `boost-eval`, `drift-steer-mushroom`, `wall-eval`); their pooled speed RMSE moves by 0.0001 at most and no scenario by more than 0.0007. The workspace tests pass.
+
+**Remaining discrepancies.** The largest speed error in a panel window is 0.60, on one update (the start is one update off where the footprint differs from the game's). Heading: `medA` and `medB` get worse (3.4 to 5.0 and 2.8 to 4.4 degrees) with the speed now right, and the Mushroom runs with the stick held stay at 11 to 18 degrees, before and after; the cause was not examined.
+
+**Assumptions.** A panel boost in a drift raises the same cap as a Mushroom (not measured). With both boosts running the Mushroom's fitted step and cap are used (they differ from the panel's by 0.0004 and 0.0001). The footprint is a choice among areas that fit alike.
